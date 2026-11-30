@@ -657,23 +657,27 @@ export class AudioStreamHandler {
       CallRepository.findById(callId)
         .then(async (call) => {
           const prismaInstance = (await import('../lib/prisma')).prisma;
-          const agent = await prismaInstance.agent.findUnique({
-            where: { id: call.agentId },
-            select: { name: true, languageMode: true, firstMessage: true, agentConfig: true, direction: true }
-          });
           // The OTHER party: on inbound calls recipientPhoneNumber is our own number (audit #39: an
           // opt-out then never reached the caller's DNC entry).
           const otherParty = String(call.callDirection || '').toLowerCase() === 'inbound'
             ? (call.fromPhoneNumber || call.recipientPhoneNumber)
             : call.recipientPhoneNumber;
-          const sessionId = await orchestrator.attachPrewarmedVoiceSession(
-            callId,
-            call.agentId,
-            otherParty,
-            (audioBase64: string) => {
-              this.sendAudioToVobiz(callId, audioBase64);
-            }
-          );
+          // The agent lookup (greeting text) and the attach run together: the opening line waits
+          // for neither one after the other.
+          const [agent, sessionId] = await Promise.all([
+            prismaInstance.agent.findUnique({
+              where: { id: call.agentId },
+              select: { name: true, languageMode: true, firstMessage: true, agentConfig: true, direction: true }
+            }),
+            orchestrator.attachPrewarmedVoiceSession(
+              callId,
+              call.agentId,
+              otherParty,
+              (audioBase64: string) => {
+                this.sendAudioToVobiz(callId, audioBase64);
+              }
+            ),
+          ]);
           return { sessionId, agent, call };
         })
         .then(({ sessionId, agent, call }) => {

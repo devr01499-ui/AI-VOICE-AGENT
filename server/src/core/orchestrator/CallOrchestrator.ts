@@ -144,6 +144,9 @@ class ConversationState implements IConversationState {
   }
 }
 
+/** A ringing-time AI session waits at most this long for the person to answer (then closes). */
+export const DIAL_PREWARM_TTL_MS = 75_000;
+
 interface PrewarmedSession {
   callId: string;
   agentId: string;
@@ -153,6 +156,8 @@ interface PrewarmedSession {
   readyPromise: Promise<string>;
   bufferedAudio: string[];
   ttlTimeout: NodeJS.Timeout;
+  /** The call ended before the session finished connecting: close it as soon as it is ready. */
+  cancelled?: boolean;
 }
 
 /** Platform ceiling for any single call (cost and abuse protection). */
@@ -365,6 +370,13 @@ export class CallOrchestrator extends EventEmitter {
       await CallRepository.updateStatus(call.id, 'ringing');
       eventBus.publish(PROVIDER_EVENTS.CALL_STARTED, { callId: call.id });
 
+      // Open the AI session while the phone rings, so the agent can speak the moment the person
+      // answers (it used to start only on the answer webhook: 1-2 s of silence after "hello?").
+      // Nothing is billed, timed or announced until the audio stream opens (deferLive).
+      this.prewarmVoiceSession(call.id, agentId, phoneNumber, { ttlMs: DIAL_PREWARM_TTL_MS, deferLive: true }).catch((err) => {
+        logger.warn('CallOrchestrator: ringing-time prewarm failed; the answer webhook starts the session instead', { callId: call.id, error: String(err) });
+      });
+
     } catch (err) {
       stateMachine.transitionTo('failed');
       await CallRepository.updateStatus(call.id, 'failed');
@@ -382,7 +394,7 @@ export class CallOrchestrator extends EventEmitter {
     agentId: string,
     phoneNumber: string,
     onAudioDelta?: (audioBase64: string) => void,
-    opts: { isReconnect?: boolean; handoff?: HandoffContext } = {}
+    opts: { isReconnect?: boolean; handoff?: HandoffContext; deferLive?: boolean } = {}
   ): Promise<string> {
     logger.info('CallOrchestrator: startVoiceSession', { callId, agentId, isReconnect: Boolean(opts.isReconnect), handoff: Boolean(opts.handoff) });
     // On a reconnect the call is already live: keep its state (audit #24).
@@ -912,24 +924,35 @@ export class CallOrchestrator extends EventEmitter {
       return sessionIdForReconnect;
     }
 
-    const startedAt = new Date();
-    await CallRepository.updateStatus(callId, 'in_progress', { startTime: startedAt });
+    // Marks the call live: start time (billing), hard time limits, call_started webhook.
+    const goLive = async (): Promise<void> => {
+      const startedAt = new Date();
+      callSession.startedAt = startedAt.getTime();
+      await CallRepository.updateStatus(callId, 'in_progress', { startTime: startedAt });
 
-    // Hard time limits on a live call (they were never enforced): the agent's "max duration",
-    // capped by the call's own limit and the platform ceiling; and "end on silence".
-    const callRow = await prisma.call.findUnique({ where: { id: callId }, select: { maxDuration: true } }).catch(() => null);
-    this.armCallTimers(callId, {
-      maxDurationSeconds: resolveMaxCallSeconds(callSettings.maxDurationSeconds, callRow?.maxDuration),
-      silenceSeconds: resolveSilenceSeconds(callSettings.endCallOnSilenceSeconds),
-    });
+      // Hard time limits on a live call (they were never enforced): the agent's "max duration",
+      // capped by the call's own limit and the platform ceiling; and "end on silence".
+      const callRow = await prisma.call.findUnique({ where: { id: callId }, select: { maxDuration: true } }).catch(() => null);
+      this.armCallTimers(callId, {
+        maxDurationSeconds: resolveMaxCallSeconds(callSettings.maxDurationSeconds, callRow?.maxDuration),
+        silenceSeconds: resolveSilenceSeconds(callSettings.endCallOnSilenceSeconds),
+      });
 
-    // Agent webhook: call_started (fire-and-forget; never delays the call).
-    void WebhookDispatcher.dispatch({
-      agentId,
-      userId: activeAgent?.userId,
-      eventType: 'call_started',
-      payload: { callId, agentId, phoneNumber, startedAt: startedAt.toISOString() },
-    });
+      // Agent webhook: call_started (fire-and-forget; never delays the call).
+      void WebhookDispatcher.dispatch({
+        agentId,
+        userId: activeAgent?.userId,
+        eventType: 'call_started',
+        payload: { callId, agentId, phoneNumber, startedAt: startedAt.toISOString() },
+      });
+    };
+    if (opts.deferLive) {
+      // Opened while the phone is still ringing: nothing is billed, timed or announced until the
+      // carrier's audio stream opens (attachPrewarmedVoiceSession runs pendingGoLive).
+      callSession.pendingGoLive = goLive;
+    } else {
+      await goLive();
+    }
 
     const sessionId = `pipecat-sess-${Date.now()}`;
     logger.info('CallOrchestrator: sessionId generated', { callId, sessionId });
@@ -944,7 +967,8 @@ export class CallOrchestrator extends EventEmitter {
   async prewarmVoiceSession(
     callId: string,
     agentId: string,
-    phoneNumber: string
+    phoneNumber: string,
+    opts: { ttlMs?: number; deferLive?: boolean } = {}
   ): Promise<void> {
     if (this.activeCalls.has(callId) || this.prewarmedSessions.has(callId)) {
       return;
@@ -968,7 +992,7 @@ export class CallOrchestrator extends EventEmitter {
           this.clearCallTimers(callId);
         }
       }
-    }, 15000);
+    }, opts.ttlMs ?? 15000);
 
     const readyPromise = this.startVoiceSession(
       callId,
@@ -979,11 +1003,12 @@ export class CallOrchestrator extends EventEmitter {
         if (pw) {
           pw.bufferedAudio.push(audioBase64);
         }
-      }
+      },
+      { deferLive: opts.deferLive }
     );
 
     // Register immediately so attachPrewarmedVoiceSession knows prewarm is already in-flight!
-    this.prewarmedSessions.set(callId, {
+    const record: PrewarmedSession = {
       callId,
       agentId,
       phoneNumber,
@@ -992,11 +1017,24 @@ export class CallOrchestrator extends EventEmitter {
       readyPromise,
       bufferedAudio,
       ttlTimeout,
-    });
+    };
+    this.prewarmedSessions.set(callId, record);
 
     readyPromise.then((sessionId) => {
-      const pw = this.prewarmedSessions.get(callId);
       const session = this.activeCalls.get(callId);
+      if (record.cancelled) {
+        // The call ended (busy, no answer, hung up) while the model session was still connecting.
+        logger.info('CallOrchestrator: call ended before the prewarmed session was ready; closing it', { callId });
+        session?.pipecatRunner?.stop().catch(() => {});
+        // The call has ended: whatever session this prewarm created is a leftover.
+        if (session) {
+          this.activeCalls.delete(callId);
+          this.disposeFarewellWatchdog(callId);
+          this.clearCallTimers(callId);
+        }
+        return;
+      }
+      const pw = this.prewarmedSessions.get(callId);
       if (pw) {
         if (session && session.pipecatRunner) {
           pw.pipecatRunner = session.pipecatRunner;
@@ -1009,6 +1047,23 @@ export class CallOrchestrator extends EventEmitter {
       this.prewarmedSessions.delete(callId);
       logger.warn('CallOrchestrator: prewarm failed, will fallback to on-demand start', { callId, error: String(err) });
     });
+  }
+
+  /**
+   * Starts marking a ringing-time session live without holding up the greeting (the opening line must
+   * not wait for database writes). Errors are logged.
+   */
+  private startGoLive(callId: string): void {
+    this.runPendingGoLive(callId).catch((err) => logger.error('CallOrchestrator: marking the answered call live failed', { callId, error: String(err) }));
+  }
+
+  /** Marks a ringing-time session live once the carrier's audio stream is open (runs once). */
+  private async runPendingGoLive(callId: string): Promise<void> {
+    const session = this.activeCalls.get(callId);
+    const goLive = session?.pendingGoLive;
+    if (!session || !goLive) return;
+    session.pendingGoLive = undefined;
+    await goLive();
   }
 
   /**
@@ -1035,6 +1090,8 @@ export class CallOrchestrator extends EventEmitter {
           this.activeCalls.set(callId, session);
         }
 
+        this.startGoLive(callId);
+
         if (pw.bufferedAudio.length > 0) {
           logger.info('CallOrchestrator: delivering pre-buffered audio chunks to telephony', { callId, count: pw.bufferedAudio.length });
           for (const chunk of pw.bufferedAudio) {
@@ -1056,6 +1113,7 @@ export class CallOrchestrator extends EventEmitter {
     if (existing && existing.pipecatRunner) {
       existing.pipecatRunner.setOutputSink(onAudioDelta);
       existing.audioSink = onAudioDelta;
+      this.startGoLive(callId);
       logger.info('CallOrchestrator: existing active call session attached to telephony', { callId });
       return existing.providerSessionId || `pipecat-sess-${callId}`;
     }
@@ -1425,6 +1483,7 @@ export class CallOrchestrator extends EventEmitter {
 
     const prewarmed = this.prewarmedSessions.get(callId);
     if (prewarmed) {
+      prewarmed.cancelled = true; // still connecting: it closes itself when ready
       clearTimeout(prewarmed.ttlTimeout);
       prewarmed.pipecatRunner?.stop().catch(() => {});
       this.prewarmedSessions.delete(callId);
