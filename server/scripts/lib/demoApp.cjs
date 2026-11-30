@@ -50,6 +50,7 @@ function buildApp({ corsOrigin } = {}) {
   app.use('/api/v2/webhooks/transfer', d('routes/transferWebhooks').default);
   app.use('/api/v2/recordings', d('routes/webhooks').recordingStreamRouter);
   app.use('/api/v2/contact', d('routes/contact').default);
+  app.use('/api/v2/site-chat', d('routes/siteChat').default);
   app.use('/api/v2/analytics', requireAuth, d('routes/analytics').default);
   app.use('/api/v2/qa', requireAuth, d('routes/qa').default);
   app.use('/api/v2/alerting', requireAuth, d('routes/alerting').default);

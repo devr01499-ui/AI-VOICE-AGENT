@@ -6,7 +6,7 @@ export default function Privacy() {
           ATTORNEY-GRADE PRIVACY POLICY
         </span>
         <h1 className="text-4xl md:text-5xl font-extrabold text-[#121212] leading-tight">Privacy Policy</h1>
-        <p className="text-xs font-bold text-[#5E5D57] font-mono">Last Updated: July 20, 2026</p>
+        <p className="text-xs font-bold text-[#5E5D57] font-mono">Last Updated: December 1, 2026</p>
       </div>
 
       <div className="prose prose-lg text-[#262523] text-sm md:text-base leading-relaxed space-y-8 bg-[#EBE9E2] border border-[#CBC8BE] p-8 md:p-12 rounded-[2px]">
@@ -146,6 +146,14 @@ export default function Privacy() {
         </p>
         <p>
           When an AI agent hands a live call to a person, the call is connected to the phone number the customer configured, showing the customer&apos;s Claritiy number as caller ID. We record which number or agent the call was handed to, the outcome (answered, busy or no answer) and, for a hand-off to another AI agent, a short summary of the conversation so the caller does not have to repeat themselves.
+        </p>
+
+        <h3 className="font-sora text-xl font-bold text-ink mt-6 mb-3">Website Assistant (Chat and Voice) and Contact Requests</h3>
+        <p>
+          Our website has an AI assistant you can type or talk to. What you type or say is sent to our AI service provider only to produce the answer, together with passages from our own website; we do not store the text of these chats or any audio. Your browser keeps the current chat in its session storage until you close the tab. To prevent abuse we keep daily counts of messages and voice minutes, and a one-way code derived from your IP address (not the address itself) for rate limits. Please do not share sensitive personal information in the chat.
+        </p>
+        <p>
+          If you ask us to contact you through the assistant, we store the details you enter (name, phone number and/or email, company and message), the consent you gave with its exact wording and time, and whether you used chat or voice. We use them only to answer your enquiry, by phone, WhatsApp or email, and our team is notified by email. These details are deleted automatically 12 months after your last update, or earlier if you ask us to delete them (write to us through the Contact page).
         </p>
 
         <h3 className="font-sora text-xl font-bold text-ink mt-6 mb-3">Automatically Collected Information</h3>

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminFetch } from '../lib/api';
 import { fmtDateTime } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
+import { SiteChatSettingsPanel } from './SiteChatAdmin';
 import { AlertTriangle, ArrowLeft, Bot, ChevronLeft, ChevronRight, RefreshCw, Save, Search, Sparkles, Users } from 'lucide-react';
 
 /** Gemini (AI) usage: overall, per account, website chatbot, and the price list used for cost estimates. */
@@ -474,7 +475,7 @@ export const AiUsagePage: React.FC<{ onSelectCustomer?: (id: string) => void; ch
           </div>
           <DailyBars rows={data.chatbot.byDay} title="Chatbot tokens per day" />
           <Breakdown title="Text vs voice" rows={data.chatbot.bySource.map((s) => ({ key: s.source, name: label(s.source), agg: s }))} />
-          {chatbotPanel}
+          {chatbotPanel ?? <SiteChatSettingsPanel days={days} />}
         </div>
       )}
       {data && tab === 'pricing' && (

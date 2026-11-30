@@ -8,6 +8,8 @@ export interface EmbeddingMeter {
   userId: string | null;
   source: GeminiUsageSource;
   refId?: string;
+  /** Bill a platform feature to its own key (website chatbot); default: the platform key. */
+  apiKey?: string;
 }
 
 export type EmbeddingTaskType = 'RETRIEVAL_QUERY' | 'RETRIEVAL_DOCUMENT' | 'SEMANTIC_SIMILARITY';
@@ -80,7 +82,7 @@ export async function getEmbedding(
   title?: string,
   meter?: EmbeddingMeter
 ): Promise<number[]> {
-  const { vector, billedChars } = await embedOne(text, taskType, title);
+  const { vector, billedChars } = await embedOne(text, taskType, title, meter?.apiKey);
   if (billedChars) recordEmbeddingUsage(billedChars, 1, meter);
   return vector;
 }
@@ -101,7 +103,8 @@ function recordEmbeddingUsage(chars: number, requests: number, meter?: Embedding
 async function embedOne(
   text: string,
   taskType: EmbeddingTaskType,
-  title?: string
+  title?: string,
+  apiKeyOverride?: string
 ): Promise<{ vector: number[]; billedChars: number }> {
   const normalized = `${taskType}:${text.trim().toLowerCase()}`;
 
@@ -114,7 +117,7 @@ async function embedOne(
 
   cacheMisses++;
 
-  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+  const apiKey = (apiKeyOverride && apiKeyOverride.trim()) || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
   if (!apiKey) {
     // Fake vectors are for automated tests only. Anywhere else they would mark documents "ready"
     // with meaningless vectors, so search would silently return nothing useful.
@@ -228,7 +231,7 @@ export async function getEmbeddingsBatch(
       const task = queue.shift();
       if (!task) break;
 
-      const one = await embedOne(task.text, taskType, task.title);
+      const one = await embedOne(task.text, taskType, task.title, meter?.apiKey);
       if (one.billedChars) { billedChars += one.billedChars; billedRequests++; }
       results[task.index] = one.vector;
       completed++;

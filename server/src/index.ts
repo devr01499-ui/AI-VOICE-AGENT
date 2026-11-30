@@ -68,6 +68,8 @@ import { KnowledgeBaseService } from './services/KnowledgeBaseService';
 import { startPaymentReconciliation } from './services/PaymentReconciliationService';
 import { mountUserRoutes } from './routes/user';
 import contactRoutes from './routes/contact';
+import siteChatRoutes, { isSiteChatOriginAllowed } from './routes/siteChat';
+import { redeemVoiceTicket, runSiteVoiceSession } from './services/siteChat/SiteVoiceSession';
 import teamRoutes from './routes/team';
 import apikeysRoutes from './routes/apikeys';
 import calendarRoutes from './routes/calendar';
@@ -363,6 +365,7 @@ app.use('/api/v2/webhooks', razorpayWebhookRouter);
 app.use('/api/v2/calendar', calendarRoutes);
 app.post('/api/v2/telephony/webhook', WebhookController.handleTelephonyWebhook);
 app.use('/api/v2/contact', contactRoutes);
+app.use('/api/v2/site-chat', siteChatRoutes);
 app.use('/api/v2/kyc', kycRoutes);
 app.use('/api/v2/billing', requireAuth, billingRoutes);
 app.use('/api/v2/chat-history', requireAuth, chatHistoryRoutes);
@@ -484,6 +487,12 @@ async function bootstrap(): Promise<void> {
 
   const sandboxHandler = new SandboxStreamHandler();
   sandboxHandler.initialize(wssSandbox);
+
+  // Website chatbot voice (public; single-use ticket from POST /api/v2/site-chat/voice-session)
+  const wssSiteVoice = new WebSocketServer({
+    noServer: true,
+    maxPayload: WS_MAX_AUDIO_MESSAGE_BYTES,
+  });
 
   // Sliding window replay cache for transcript ticket nonces
   const transcriptTicketNonceCache = new Map<string, number>();
@@ -632,6 +641,18 @@ async function bootstrap(): Promise<void> {
           logger.error('Error during WebSocket upgrade authentication', { error: String(err) });
           socket.write('HTTP/1.1 500 Internal Server Error\r\n\r\n');
           socket.destroy();
+        });
+      } else if (pathname === '/api/v2/site-chat/voice') {
+        const origin = request.headers.origin as string | undefined;
+        const ticket = redeemVoiceTicket(url.searchParams.get('ticket') || '');
+        if (!isSiteChatOriginAllowed(origin) || !ticket) {
+          logger.warn('WebSocket upgrade rejected for website voice chat', { reason: ticket ? 'origin' : 'ticket' });
+          socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+          socket.destroy();
+          return;
+        }
+        wssSiteVoice.handleUpgrade(request, socket, head, (ws) => {
+          void runSiteVoiceSession(ws, ticket);
         });
       } else {
         logger.warn('WebSocket upgrade request rejected — unhandled path', { pathname });
@@ -876,6 +897,8 @@ async function bootstrap(): Promise<void> {
     try {
       await audioHandler.closeAll();
       wss.close();
+      // Website voice chats end (each settles its minutes and usage on close).
+      wssSiteVoice.clients.forEach((c) => { try { c.close(1001, 'server_restart'); } catch { /* closed */ } });
     } catch {
       // Ignore
     }

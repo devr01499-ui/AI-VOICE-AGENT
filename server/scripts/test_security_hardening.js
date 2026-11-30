@@ -446,7 +446,8 @@ async function main() {
     assert.strictEqual(limits.WS_MAX_TRANSCRIPT_MESSAGE_BYTES, 64 * 1024);
     const src = require('fs').readFileSync(require('path').join(__dirname, '../src/index.ts'), 'utf8');
     const servers = src.match(/new WebSocketServer\(\{[\s\S]*?\}\)/g) || [];
-    assert.strictEqual(servers.length, 3);
+    // carrier audio, live transcript, browser tester, website voice chat (feat/website-chatbot)
+    assert.strictEqual(servers.length, 4);
     for (const s of servers) assert.ok(/maxPayload: WS_MAX_/.test(s), s);
     // The cap is enforced by the ws library: an oversized message closes the socket with 1009.
     const { WebSocketServer, WebSocket } = require('ws');
