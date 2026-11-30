@@ -7,6 +7,7 @@ require('./lib/testDbGuard.cjs'); // MUST stay first: blocks any non-test databa
  * names, people and phone numbers (+91 90000 xxxxx placeholders, not real subscribers).
  * Usage:
  *   TEST_DATABASE_URL=... node scripts/demo_backend.js [port] [frontendOrigin]
+ *   DEMO_PLAN=enterprise (optional) seeds the demo user on another plan (default professional).
  */
 const crypto = require('crypto');
 const { prisma } = require('../dist/lib/prisma');
@@ -31,7 +32,7 @@ async function seed() {
     await prisma.user.delete({ where: { id: USER.id } }).catch(() => {});
   }
   const u = USER.id;
-  await prisma.user.create({ data: { id: u, email: USER.email, fullName: USER.fullName, passwordHash: 'x', accountType: 'professional', callingBalanceMinutes: 2865, minutesRemainingSeconds: 2865 * 60, hasConsentedTerms: true, planExpiresAt: new Date(Date.now() + 25 * 86400000) } });
+  await prisma.user.create({ data: { id: u, email: USER.email, fullName: USER.fullName, passwordHash: 'x', accountType: process.env.DEMO_PLAN || 'professional', callingBalanceMinutes: 2865, minutesRemainingSeconds: 2865 * 60, hasConsentedTerms: true, planExpiresAt: new Date(Date.now() + 25 * 86400000) } });
   const agent = await prisma.agent.create({ data: { userId: u, name: 'Lotus Dental Receptionist', status: 'active', agentType: 'prompt', systemPrompt: 'You are Priya, the receptionist of Lotus Dental Clinic in Pune. Greet callers warmly in English or Hindi, answer questions about timings and fees from the knowledge base, and book appointments on the clinic calendar. Never give medical advice; offer a call-back from the dentist instead.', agentConfig: JSON.stringify({ callSettings: { recordingEnabled: false } }), direction: 'inbound' } });
   const agent2 = await prisma.agent.create({ data: { userId: u, name: 'COD Order Confirmation', status: 'active', agentType: 'prompt', systemPrompt: 'You call customers of Kesar Naturals who chose cash on delivery. Confirm the order, the delivery address and a good time to deliver, in Hindi or English.', agentConfig: '{}', direction: 'outbound' } });
   await prisma.agent.create({ data: { userId: u, name: 'EMI Due-Date Reminder', status: 'draft', agentType: 'prompt', systemPrompt: 'Remind borrowers politely that their EMI is due in three days. Verify identity before sharing any amount.', agentConfig: '{}', direction: 'outbound' } });

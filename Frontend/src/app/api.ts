@@ -1089,6 +1089,20 @@ export interface DetailedReport extends Omit<ReportListItem, 'call'> {
   }>;
 }
 
+/** "Re-analyse the last 30 days": decided by the server (Enterprise only, 6 runs per month). */
+export interface BulkReanalysisStatus {
+  allowed: boolean;
+  refusal: 'PLAN_NOT_INCLUDED' | 'MONTHLY_LIMIT_REACHED' | 'RUN_IN_PROGRESS' | 'CONCURRENT_RUN' | null;
+  message: string | null;
+  unlimited: boolean;
+  limit: number;
+  used: number;
+  remaining: number | null;
+  resetsAt: string;
+  days: number;
+  maxCalls: number;
+}
+
 export interface ReportsSummary {
   totalCalls: number;
   analyzedCalls: number;
@@ -1158,6 +1172,12 @@ export const reportsApi = {
       method: 'POST',
       body: JSON.stringify(payload)
     });
+  },
+  getBulkReanalysisStatus: async () => {
+    return await apiFetch<BulkReanalysisStatus>('/api/v2/reports/reanalyze-recent');
+  },
+  startBulkReanalysis: async () => {
+    return await apiFetch<{ queued: number; counted: boolean; status: BulkReanalysisStatus }>('/api/v2/reports/reanalyze-recent', { method: 'POST', body: '{}' });
   },
   reanalyze: async (callId: string, payload?: { blueprintId?: string; priority?: number }) => {
     return await apiFetch<{ message: string; jobId: string }>(`/api/v2/reports/${callId}/reanalyze`, {
