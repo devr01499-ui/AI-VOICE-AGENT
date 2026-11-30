@@ -133,11 +133,11 @@ export const UsagePage: React.FC<UsagePageProps> = ({ onSelectCustomer }) => {
             <span className="text-[11px] font-mono uppercase tracking-wider">Gemini Token Telemetry</span>
             <Sparkles className="h-4 w-4 text-zinc-500" />
           </div>
-          <div className="text-sm font-bold font-mono text-zinc-400">
-            Unavailable
+          <div className="text-sm font-bold font-mono text-emerald-400">
+            Tracked
           </div>
           <p className="mt-1.5 text-[10px] text-zinc-500 leading-relaxed">
-            Provider tracking not configured. No Gemini token usage table exists in schema.
+            Tokens per account, feature and model are on the AI Usage page.
           </p>
         </div>
       </div>

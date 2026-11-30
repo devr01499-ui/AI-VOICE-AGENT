@@ -15,6 +15,7 @@ import { Settings } from './pages/Settings';
 import { ControlPanel } from './pages/ControlPanel';
 import { KycList } from './pages/KycList';
 import { UsagePage } from './pages/UsagePage';
+import { AiUsagePage } from './pages/AiUsagePage';
 import { Login } from './pages/Login';
 import { MfaEnroll } from './pages/MfaEnroll';
 
@@ -136,6 +137,8 @@ const AdminRouter: React.FC = () => {
         return <CallsList onSelectCustomer={(id) => navigate(`/customers/${id}`)} />;
       case '/usage':
         return <UsagePage onSelectCustomer={(id) => navigate(`/customers/${id}`)} />;
+      case '/ai-usage':
+        return <AiUsagePage onSelectCustomer={(id) => navigate(`/customers/${id}`)} />;
       case '/numbers':
         return <NumbersList onSelectCustomer={(id) => navigate(`/customers/${id}`)} />;
       case '/payments':

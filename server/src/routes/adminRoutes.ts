@@ -18,6 +18,7 @@ import { NotificationService, ANNOUNCEMENT_TYPE } from '../services/Notification
 import { PAYMENT_REVIEW_TYPE, parseIssueMeta, closeIssuesForPayment, notifyCustomerOfRefund } from '../services/PaymentIssueService';
 import rateLimit from 'express-rate-limit';
 import { isPlatformAccount, kycSummary } from '../utils/kycStatus';
+import { CHATBOT_SOURCES, clampDays, getPriceList, savePriceList, usageByAccount, usageForAccount, usageOverview, validatePriceList } from '../services/usage/GeminiUsageReport';
 
 /** Built per use, so a test (or a key rotation) that swaps the gateway client is honoured. */
 const billing = () => new BillingService();
@@ -1646,9 +1647,9 @@ adminRouter.get('/usage', requireStaff('metrics:view'), async (req: StaffAuthent
               note: 'Tracked via MinutesLedger call_usage debits. Reconciliation job with Vobiz vendor API is not yet automated.',
             },
             gemini: {
-              source: 'Not Tracked',
+              source: 'Gemini usage records',
               isLiveSynced: false,
-              note: 'Unavailable. Gemini token metrics are not intercepted or persisted in database.',
+              note: 'Tokens per account and feature are on the AI Usage page (as reported by Google; costs are estimates from your price list).',
             },
           },
         },
@@ -3225,5 +3226,81 @@ adminRouter.post('/customers/:id/kyc/recheck', requireStaff('kyc:recheck'), asyn
   } catch (err: any) {
     logger.error('[ADMIN_API] KYC re-check failed', { customerId: id, error: err.message });
     res.status(502).json({ error: 'CARRIER_UNAVAILABLE', message: 'The carrier did not answer. Nothing was changed; try again in a minute.' });
+  }
+});
+
+// ─── Gemini (AI) usage ──────────────────────────
+// Tokens per account, per feature, per model and per day (IST), plus the website chatbot.
+// Costs are estimates from the owner's price list; Google's bill is the final word.
+
+const UUIDISH_RE = /^[A-Za-z0-9-]{8,64}$/;
+
+/** GET /api/v2/admin/ai-usage?days=30 : platform-wide overview. */
+adminRouter.get('/ai-usage', requireStaff('metrics:view'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const days = clampDays(req.query.days);
+    const [overview, chatbot, pricing] = await Promise.all([
+      usageOverview({ days }),
+      usageOverview({ days, sources: CHATBOT_SOURCES }),
+      getPriceList(),
+    ]);
+    res.status(200).json({ success: true, data: { ...overview, chatbot: { total: chatbot.total, byDay: chatbot.byDay, bySource: chatbot.bySource }, pricing } });
+  } catch (err: any) {
+    logger.error('[ADMIN_API] Failed to load AI usage', { error: err.message });
+    res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Failed to load AI usage' });
+  }
+});
+
+/** GET /api/v2/admin/ai-usage/accounts?days=30&page=1&q= : accounts ranked by tokens. */
+adminRouter.get('/ai-usage/accounts', requireStaff('metrics:view'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const page = Math.max(1, Math.min(10_000, parseInt(String(req.query.page || '1'), 10) || 1));
+    const pageSize = Math.max(1, Math.min(100, parseInt(String(req.query.pageSize || '25'), 10) || 25));
+    const q = typeof req.query.q === 'string' ? req.query.q.slice(0, 100) : undefined;
+    res.status(200).json({ success: true, data: await usageByAccount({ days: clampDays(req.query.days), page, pageSize, q }) });
+  } catch (err: any) {
+    logger.error('[ADMIN_API] Failed to load AI usage by account', { error: err.message });
+    res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Failed to load AI usage by account' });
+  }
+});
+
+/** GET /api/v2/admin/ai-usage/accounts/:id?days=30 : one account. */
+adminRouter.get('/ai-usage/accounts/:id', requireStaff('metrics:view'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  const id = paramOf(req);
+  if (!UUIDISH_RE.test(id)) {
+    sendValidation(res, ['Unknown account id.']);
+    return;
+  }
+  try {
+    const data = await usageForAccount(id, clampDays(req.query.days));
+    if (!data.account && data.total.requests === 0) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'Account not found' });
+      return;
+    }
+    res.status(200).json({ success: true, data });
+  } catch (err: any) {
+    logger.error('[ADMIN_API] Failed to load AI usage for account', { error: err.message });
+    res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Failed to load AI usage for this account' });
+  }
+});
+
+/** PUT /api/v2/admin/ai-usage/pricing { rates: { model: { inputPerM, outputPerM, audioInputPerM?, audioOutputPerM? } }, reason } */
+adminRouter.put('/ai-usage/pricing', requireStaff('settings:manage'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  const reason = reasonOf(req.body);
+  if (!reason) {
+    sendValidation(res, ['A reason (at least 3 characters) is required.']);
+    return;
+  }
+  const check = validatePriceList(req.body?.rates);
+  if (!check.ok) {
+    sendValidation(res, check.errors);
+    return;
+  }
+  try {
+    await savePriceList(check.value, { ...auditBase(req), reason });
+    res.status(200).json({ success: true, data: await getPriceList() });
+  } catch (err: any) {
+    logger.error('[ADMIN_API] Failed to save AI price list', { error: err.message });
+    res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Failed to save the price list' });
   }
 });

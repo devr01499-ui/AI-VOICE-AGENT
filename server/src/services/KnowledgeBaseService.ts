@@ -147,7 +147,8 @@ export class KnowledgeBaseService {
         chunks.map((c) => ({ text: c.content, title: `${kb.name} - ${c.metadata.section}` })),
         'RETRIEVAL_DOCUMENT',
         EMBEDDING_CONCURRENCY_PER_JOB,
-        (completed, total) => { void setProgress(15 + Math.round((completed / total) * 75)); }
+        (completed, total) => { void setProgress(15 + Math.round((completed / total) * 75)); },
+        { userId, source: 'kb_indexing', refId: kbId }
       );
 
       await prisma.$transaction(async (tx) => {

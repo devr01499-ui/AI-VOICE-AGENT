@@ -12,6 +12,7 @@ import { textModelCandidates as geminiTextModelCandidates } from '../../config/g
 import { prisma } from '../../lib/prisma';
 import { logger } from '../../utils/logger';
 import { EncryptionService } from '../../utils/EncryptionService';
+import { GeminiUsageMeter, GeminiUsageSource, GoogleUsageMetadata, tokensFromGoogleUsage } from '../usage/GeminiUsageMeter';
 
 export interface TextGenerationRequest {
   model: string;
@@ -32,8 +33,11 @@ export interface ChatTurn {
   text: string;
 }
 
+/** A transport returns the text, or the text plus Google's usage block (tests may return a bare string). */
+export type TextGenerationResult = string | { text: string; usage?: GoogleUsageMetadata | null };
+
 export interface TextModelTransport {
-  generate(request: TextGenerationRequest): Promise<string>;
+  generate(request: TextGenerationRequest): Promise<TextGenerationResult>;
 }
 
 /** Error kinds the routes turn into clear HTTP answers. */
@@ -71,7 +75,7 @@ const geminiTransport: TextModelTransport = {
       : await model.generateContent(req.prompt);
     const blockReason = result.response.promptFeedback?.blockReason;
     if (blockReason) throw new TextModelError('blocked', `Request blocked by the model safety filter (${blockReason}).`);
-    return result.response.text();
+    return { text: result.response.text(), usage: (result.response as any).usageMetadata ?? null };
   },
 };
 
@@ -89,15 +93,29 @@ export function textModelCandidates(): string[] {
 
 /** The workspace's own Gemini key if saved, else the platform key, else null. */
 export async function resolveTextModelApiKey(workspaceId: string): Promise<string | null> {
+  return (await resolveKeyWithOwner(workspaceId))?.key ?? null;
+}
+
+async function resolveKeyWithOwner(workspaceId: string): Promise<{ key: string; owner: 'platform' | 'customer' } | null> {
   try {
     const owner = await prisma.user.findUnique({ where: { id: workspaceId }, select: { geminiApiKey: true } });
     const own = EncryptionService.decryptIfEncrypted(owner?.geminiApiKey);
-    if (own && own.trim()) return own.trim();
+    if (own && own.trim()) return { key: own.trim(), owner: 'customer' };
   } catch (e) {
     logger.warn('textModel: could not read workspace API key, using platform key', { error: String(e) });
   }
   const platform = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENAI_API_KEY || process.env.GOOGLE_API_KEY;
-  return platform && platform.trim() ? platform.trim() : null;
+  return platform && platform.trim() ? { key: platform.trim(), owner: 'platform' } : null;
+}
+
+/** Feature label for the usage records (admin console). */
+export function usageSourceForPurpose(purpose: string): GeminiUsageSource {
+  const p = String(purpose || '').toLowerCase();
+  if (p === 'call_report') return 'call_report';
+  if (p === 'prompt-coach') return 'prompt_coach';
+  if (p.startsWith('test-lab')) return 'test_lab';
+  if (p === 'agent-builder' || p === 'agent-chat' || p === 'test-llm') return 'agent_builder';
+  return 'other';
 }
 
 function classify(err: unknown): TextModelErrorKind {
@@ -135,6 +153,15 @@ export interface GenerateTextOptions {
   history?: ChatTurn[];
   /** Models to try in order (default: the builder model list). */
   models?: string[];
+  /**
+   * Platform features with no customer account (website chatbot): this key is used instead of the
+   * workspace lookup, and usage is recorded with no account (userId null).
+   */
+  platformApiKey?: string;
+  /** Usage label; derived from `purpose` when not given. */
+  usageSource?: GeminiUsageSource;
+  /** Call id or conversation id stored with the usage record. */
+  usageRefId?: string;
 }
 
 /** Turns from the browser into a valid conversation: known roles, text only, size-capped, starting with the user. */
@@ -162,8 +189,11 @@ export function sanitizeChatHistory(raw: unknown, maxTurns = 40, maxChars = 4000
  * is retried once on the same model before moving on. Safety blocks are not retried.
  */
 export async function generateText(opts: GenerateTextOptions): Promise<{ text: string; model: string }> {
-  const apiKey = await resolveTextModelApiKey(opts.workspaceId);
-  if (!apiKey) throw new TextModelError('not_configured', 'No AI model key is configured.');
+  const resolved = opts.platformApiKey && opts.platformApiKey.trim()
+    ? { key: opts.platformApiKey.trim(), owner: 'platform' as const }
+    : opts.platformApiKey !== undefined ? null : await resolveKeyWithOwner(opts.workspaceId);
+  if (!resolved) throw new TextModelError('not_configured', 'No AI model key is configured.');
+  const apiKey = resolved.key;
 
   let lastKind: TextModelErrorKind = 'unavailable';
   for (const model of (opts.models && opts.models.length ? opts.models : textModelCandidates())) {
@@ -171,7 +201,7 @@ export async function generateText(opts: GenerateTextOptions): Promise<{ text: s
       const started = Date.now();
       const timeoutMs = opts.timeoutMs ?? 25_000;
       try {
-        const text = await withTimeout(
+        const out = await withTimeout(
           activeTransport.generate({
             model,
             apiKey,
@@ -186,6 +216,17 @@ export async function generateText(opts: GenerateTextOptions): Promise<{ text: s
           timeoutMs + 1_000,
         );
         logger.info('textModel: generated', { purpose: opts.purpose, model, attempt, ms: Date.now() - started });
+        const text = typeof out === 'string' ? out : out?.text;
+        const tokens = typeof out === 'string' ? null : tokensFromGoogleUsage(out?.usage);
+        GeminiUsageMeter.record({
+          userId: opts.platformApiKey !== undefined ? null : opts.workspaceId || null,
+          source: opts.usageSource ?? usageSourceForPurpose(opts.purpose),
+          model,
+          keyOwner: resolved.owner,
+          ...(tokens ?? { inputTokens: Math.ceil((opts.systemInstruction.length + opts.prompt.length) / 4), outputTokens: Math.ceil(String(text ?? '').length / 4) }),
+          estimated: !tokens,
+          refId: opts.usageRefId ?? null,
+        });
         return { text: String(text ?? ''), model };
       } catch (err) {
         lastKind = classify(err);

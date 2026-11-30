@@ -23,6 +23,7 @@ import { callTimingTracker } from '../../utils/CallTimingTracker';
 import { buildFinalSystemInstruction } from '../../utils/systemInstructionBuilder';
 import { getCallableSecondsRemaining } from '../../utils/balanceUtils';
 import { EncryptionService } from '../../utils/EncryptionService';
+import { GoogleUsageMetadata, LiveUsageTally, recordLiveUsage } from '../../services/usage/GeminiUsageMeter';
 
 /** Sampling temperature for every live call (audit #143). */
 export const LIVE_CALL_TEMPERATURE = 0.5;
@@ -38,6 +39,8 @@ import type {
 
 interface GeminiServerEvent {
   setupComplete?: Record<string, unknown>;
+  /** Token counts; may come with any message. The one on turnComplete is the turn's final count. */
+  usageMetadata?: GoogleUsageMetadata;
   /** Session-resumption handle updates (enabled with setup.sessionResumption). */
   sessionResumptionUpdate?: { newHandle?: string; resumable?: boolean };
   serverContent?: {
@@ -145,6 +148,8 @@ interface ActiveSession {
   hasEmittedFirstAudio?: boolean;
   turnIndex?: number;
   recentTurns?: string[];
+  /** Gemini token usage of this session (admin console), recorded when the session ends. */
+  usage?: LiveUsageTally;
 }
 
 export function validateSetupMessage(setupMessage: any): { valid: boolean; error?: string } {
@@ -905,7 +910,7 @@ export class GeminiLiveProvider implements IRealtimeProvider {
       if (activeSess?.balanceInterval) {
         clearInterval(activeSess.balanceInterval);
       }
-      this.activeSessions.delete(sessionId);
+      this.dropSession(sessionId);
 
       const handler = this.setupCompletePromises.get(sessionId);
       if (handler) {
@@ -928,7 +933,7 @@ export class GeminiLiveProvider implements IRealtimeProvider {
       await setupCompletePromise;
       logger.info('GeminiLiveProvider: session setup complete', { callId, sessionId });
     } catch (err) {
-      this.activeSessions.delete(sessionId);
+      this.dropSession(sessionId);
       this.setupCompletePromises.delete(sessionId);
       try {
         ws.close(1000);
@@ -1062,9 +1067,24 @@ export class GeminiLiveProvider implements IRealtimeProvider {
         error: err instanceof Error ? err.message : String(err),
       });
     } finally {
-      this.activeSessions.delete(sessionId);
+      this.dropSession(sessionId);
       logger.info('GeminiLiveProvider: session closed', { sessionId });
     }
+  }
+
+  /** Removes a session and records its Gemini usage (once: the tally is emptied when recorded). */
+  private dropSession(sessionId: string): void {
+    const s = this.activeSessions.get(sessionId);
+    if (s) {
+      recordLiveUsage(s.usage, {
+        userId: s.userId ?? null,
+        source: String(s.callId || '').startsWith('sandbox-') ? 'browser_test' : 'voice_call',
+        model: s.targetModel || 'unknown',
+        keyOwner: s.apiKey && s.apiKey !== this.apiKey ? 'customer' : 'platform',
+        refId: s.callId ?? null,
+      });
+    }
+    this.activeSessions.delete(sessionId);
   }
 
   // ─── Private Event Handling ──────────────────────────
@@ -1161,6 +1181,10 @@ export class GeminiLiveProvider implements IRealtimeProvider {
     const session = this.activeSessions.get(sessionId);
     if (!session) return;
     const callbacks = session.callbacks;
+
+    // Usage: in memory only (written when the session ends), so the audio path never waits on it.
+    if (event.usageMetadata) (session.usage ??= new LiveUsageTally()).observe(event.usageMetadata);
+    if (event.serverContent?.turnComplete) session.usage?.endTurn();
 
     // CRITICAL GATE: Handle immediate user barge-in interruption
     if (event.serverContent?.interrupted === true) {
@@ -1386,7 +1410,7 @@ export class GeminiLiveProvider implements IRealtimeProvider {
 
               newWs.on('close', (code: number) => {
                 logger.info('GeminiLiveProvider: Resumed socket closed', { sessionId, code });
-                this.activeSessions.delete(sessionId);
+                this.dropSession(sessionId);
               });
 
               resolve(true);

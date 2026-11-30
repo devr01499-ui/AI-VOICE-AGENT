@@ -201,7 +201,10 @@ export class HybridSearchService {
 
     // 1. Query vector (RETRIEVAL_QUERY task type)
     const tStartEmbed = Date.now();
-    const queryVector = await getEmbedding(effectiveQuery, 'RETRIEVAL_QUERY');
+    const queryVector = await getEmbedding(effectiveQuery, 'RETRIEVAL_QUERY', undefined, {
+      userId: options.workspaceId || options.userId || null,
+      source: 'kb_search',
+    });
     const embeddingMs = Date.now() - tStartEmbed;
 
     // 2. Hybrid query in PostgreSQL

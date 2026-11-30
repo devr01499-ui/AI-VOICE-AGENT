@@ -49,6 +49,7 @@ import { eventBus, PROVIDER_EVENTS } from './core/provider-sdk/provider.events';
 import { GLOBAL_TELEPHONY_CAP } from './utils/concurrency';
 import { eventLoopMonitor } from './utils/eventLoopMonitor';
 import { drainActiveCalls } from './utils/gracefulShutdown';
+import { GeminiUsageMeter } from './services/usage/GeminiUsageMeter';
 
 let isShuttingDown = false;
 
@@ -878,6 +879,9 @@ async function bootstrap(): Promise<void> {
     } catch {
       // Ignore
     }
+
+    // Save buffered Gemini usage records (voice sessions above have just been closed)
+    await GeminiUsageMeter.flush();
 
     // Disconnect database
     try {
