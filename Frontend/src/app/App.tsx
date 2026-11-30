@@ -1864,6 +1864,15 @@ interface DashBatchProps {
   onNavigate?: (section: string) => void;
 }
 
+/**
+ * Contacts that were tried but never connected: no answer + busy + failed (the server puts every
+ * contact in exactly one bucket). "Failed" alone left unanswered and busy contacts out of the overview.
+ */
+function notReachedCount(c: any): number {
+  if (typeof c.notAnswered === "number" || typeof c.busy === "number") return (c.failed ?? 0) + (c.busy ?? 0) + (c.notAnswered ?? 0);
+  return c.failed ?? c.failedCount ?? 0;
+}
+
 function DashBatch({ onNavigate }: DashBatchProps) {
   // "Concurrent" only when a plan allows more than one call at once (today every plan is 1).
   const concurrentAllowed = maxConcurrency(usePublicPlans()) > 1;
@@ -2187,7 +2196,7 @@ function DashBatch({ onNavigate }: DashBatchProps) {
         {[
           { label: "Total contacts", value: campaigns.reduce((s, c) => s + (c.total || c.totalContacts || 0), 0).toLocaleString(), icon: Users },
           { label: "Connected", value: campaigns.reduce((s, c) => s + (c.connected ?? 0), 0).toLocaleString(), icon: CheckCircle2 },
-          { label: "Failed", value: campaigns.reduce((s, c) => s + (c.failed ?? c.failedCount ?? 0), 0).toLocaleString(), icon: AlertCircle },
+          { label: "Not reached", value: campaigns.reduce((s, c) => s + notReachedCount(c), 0).toLocaleString(), icon: AlertCircle },
           { label: "Running now", value: campaigns.filter(c => c.status === "running").length, icon: Activity }
         ].map(s => {
           const Icon = s.icon;
@@ -2215,7 +2224,7 @@ function DashBatch({ onNavigate }: DashBatchProps) {
           <table className="w-full">
             <thead>
               <tr className="border-b border-transparent text-[var(--nm-text)]">
-                {["Campaign", "Status", "Progress", "Connected", "Failed", "Created", "Actions"].map(h => (
+                {["Campaign", "Status", "Progress", "Connected", "Not reached", "Created", "Actions"].map(h => (
                   <th key={h} className="text-left px-5 py-4 text-xs font-bold" style={{fontFamily:"'Outfit', sans-serif"}}>{h.toUpperCase()}</th>
                 ))}
               </tr>
@@ -2226,7 +2235,7 @@ function DashBatch({ onNavigate }: DashBatchProps) {
                 const called = c.called || c.completedCount || 0;
                 // Answered calls only: "connected" must not fall back to the attempted count (audit #84).
                 const connected = c.connected ?? 0;
-                const failed = c.failed ?? c.failedCount ?? 0; // server sends "failed" (audit #83)
+                const failed = notReachedCount(c);
                 const pct = total > 0 ? Math.round((called / total) * 100) : 0;
                 return (
                   <tr key={c.id} className="hover:nm-pressed transition-all">
