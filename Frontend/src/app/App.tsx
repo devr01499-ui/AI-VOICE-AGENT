@@ -6163,7 +6163,10 @@ export default function App() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8 }}
           transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-          className="pt-20"
+          // min-h-screen: while a page's code is still loading this box is empty, and without a
+          // minimum height the footer sat in the first screen and then jumped down when the page
+          // arrived (CLS 0.9 on every public page; Google's "good" is under 0.1).
+          className="pt-20 min-h-screen"
         >
           <Suspense fallback={<BrandSplash />}>
             {page === "home" && <Home setPage={handleNavigate} />}
