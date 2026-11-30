@@ -61,6 +61,7 @@ import { ProtectedRoute } from "./components/auth/ProtectedRoute";
 import BrandSplash from "./components/common/BrandSplash";
 import { resolveRoute, pathForPage, type Page } from "./lib/routes";
 import { initialAuthRedirect } from "./lib/authRedirect";
+import SiteChatMount from "./components/siteChat/SiteChatMount";
 import { PUBLIC_PLANS, maxConcurrency, usePublicPlans } from './lib/plans';
 const Home = lazy(() => import("./pages/Home"));
 const Solutions = lazy(() => import("./pages/Solutions"));
@@ -6212,6 +6213,16 @@ export default function App() {
       </AnimatePresence>
 
       <Footer setPage={handleNavigate} />
+      {/* Website assistant: public pages only (the logged-out /dashboard sign-in screen is excluded). */}
+      {(page as string) !== "dashboard" && (
+        <SiteChatMount
+          onNavigate={(path) => {
+            const r = resolveRoute(path);
+            if (r.page === "voice-ai-index") setCurrentTopicId(r.topicId);
+            handleNavigate(r.page, r.industryId ?? r.contentId ?? undefined);
+          }}
+        />
+      )}
     </div>
   );
 }
