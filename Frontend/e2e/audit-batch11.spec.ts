@@ -94,8 +94,7 @@ test('#129 #130 #136 footer items are real links to the page they name', async (
 test('#131 the canonical follows the industry tab shown', async ({ page }) => {
   await page.goto('/use-cases/healthcare');
   await expect.poll(() => canonical(page), { timeout: 30_000 }).toBe('https://www.claritiy.com/use-cases/healthcare');
-  // The industry tabs are real links since feat/seo-signups (crawlable), still switching in place.
-  await page.locator('a[href="/use-cases/finance"]:visible').first().click();
+  await page.getByRole('button', { name: /finance/i }).first().click();
   await expect(page).toHaveURL(/\/use-cases\/finance$/);
   await expect.poll(() => canonical(page)).toBe('https://www.claritiy.com/use-cases/finance');
 });

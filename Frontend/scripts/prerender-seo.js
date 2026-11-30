@@ -50,18 +50,7 @@ const FACTS = {
   validity: String(VALIDITY_DAYS),
   grace: String(GRACE_DAYS),
 };
-// Same values as src/app/lib/contentFacts.ts (the page side).
-const RATES = PLANS.map((pl) => Math.round((pl.price / pl.minutes) * 100) / 100);
-FACTS.perMinuteRange = `between ₹${Math.min(...RATES).toFixed(2)} and ₹${Math.max(...RATES).toFixed(2)}`;
 const fill = (text) => String(text).replace(/\{(\w+)\}/g, (m, key) => FACTS[key] ?? m);
-
-// Blog posts and search landing pages, shared with pages/ContentPage.tsx.
-const CONTENT = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../src/app/data/contentPages.json'), 'utf-8')).pages;
-// Industry pages /use-cases/:id, shared with pages/UseCases.tsx.
-const USE_CASES = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../src/app/data/useCases.json'), 'utf-8')).topics;
-
-// Social preview image (1200x630) for every page: link previews on WhatsApp, LinkedIn and X.
-const OG_IMAGE = { url: `${SITE}/og/claritiy-voice.png`, width: 1200, height: 630, alt: 'Claritiy Voice: AI voice agents for Indian businesses, in Hindi, English and 5 more languages' };
 
 // The FAQ page's questions and answers, read from pages/FAQ.tsx so the FAQPage schema lists exactly
 // what the page shows (audit #122: the schema had no mainEntity, which makes it invalid).
@@ -108,37 +97,7 @@ const h2 = (t) => `<h2 style="font-size: 1.5rem; font-weight: 700; color: #11182
 const p = (t) => `<p style="font-size: 1.05rem; line-height: 1.75; color: #374151; margin-bottom: 1rem;">${t}</p>`;
 const wrap = (inner) => `<div style="max-width: 1000px; margin: 0 auto; padding: 2rem 1rem; font-family: system-ui, -apple-system, sans-serif;">${inner}</div>`;
 const NAV_LINKS = [['/', 'Home'], ['/guide', 'Product guide'], ['/pricing', 'Pricing'], ['/how-it-works', 'How it works'], ['/solutions', 'Solutions'], ['/use-cases', 'Use cases'], ['/voices', 'Voices'], ['/faq', 'FAQ'], ['/docs', 'Developer docs'], ['/blog', 'Blog'], ['/contact', 'Contact']];
-// Pages people search for by need; linked from every crawler page so each one is reachable.
-const NEED_LINKS = [['/ai-receptionist', 'AI receptionist'], ['/ai-telecaller', 'AI telecaller'], ['/hindi-ai-voice-agent', 'Hindi AI voice agent'], ['/conversational-ivr', 'Conversational IVR alternative'], ['/ai-voice-agent-software', 'AI voice agent software'], ['/blog/ai-voice-agent-cost-india', 'AI voice agent cost in India']];
-const navLinks = () => `<nav style="display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 2rem; border-top: 1px solid #E5E7EB; padding-top: 1.5rem;">${NAV_LINKS.map(([href, text]) => a(href, text)).join('\n')}</nav>
-      <nav aria-label="By need" style="display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 1rem;">${NEED_LINKS.map(([href, text]) => a(href, text)).join('\n')}</nav>
-      <nav aria-label="By industry" style="display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 1rem;">${USE_CASES.map((t) => a(`/use-cases/${t.id}`, escHtml(t.label))).join('\n')}</nav>`;
-const h1 = (t) => `<h1 style="font-size: 2.25rem; font-weight: 800; color: #0D1117; margin-bottom: 1rem;">${escHtml(t)}</h1>`;
-const h3 = (t) => `<h3 style="font-size: 1.1rem; font-weight: 700; margin-top: 1rem;">${t}</h3>`;
-const crumbs = (items) => `<nav style="margin-bottom: 1.5rem; font-size: 0.875rem;">${items.map(([href, text], i) => (i === items.length - 1 ? `<span style="color: #6B7280;">${escHtml(text)}</span>` : a(href, escHtml(text)))).join(' &gt; ')}</nav>`;
-const breadcrumbLd = (items) => ({ '@type': 'BreadcrumbList', itemListElement: items.map(([href, name], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `${SITE}${href}` })) });
-const faqLd = (items) => ({ '@type': 'FAQPage', mainEntity: items.map((f) => ({ '@type': 'Question', name: fill(f.q), acceptedAnswer: { '@type': 'Answer', text: fill(f.a).replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1') } })) });
-
-/** **bold** and [text](/path) inside content text; everything else is escaped. */
-const inlineMd = (text) => escHtml(fill(text))
-  .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-  .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, t, href) => a(href, t));
-const tableHtml = (head, rows) => `<table style="width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.95rem;"><thead><tr>${head.map((h) => `<th scope="col" style="text-align: left; border-bottom: 2px solid #D1D5DB; padding: 0.5rem;">${escHtml(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => (i === 0 ? `<th scope="row" style="text-align: left; border-bottom: 1px solid #E5E7EB; padding: 0.5rem;">${inlineMd(c)}</th>` : `<td style="border-bottom: 1px solid #E5E7EB; padding: 0.5rem;">${inlineMd(c)}</td>`)).join('')}</tr>`).join('')}</tbody></table>`;
-const PLAN_TABLE_HTML = () => tableHtml(['Plan', 'Price', 'Minutes', 'Effective price per minute'], PLANS.map((pl) => [pl.name, inr(pl.price), pl.minutes.toLocaleString('en-IN'), `₹${(Math.round((pl.price / pl.minutes) * 100) / 100).toFixed(2)}`]));
-const ctaHtml = () => `<section style="background: #121212; color: #FFFFFF; padding: 1.5rem; margin-top: 2rem;"><p style="font-size: 1.25rem; font-weight: 700; margin: 0 0 0.5rem;">Build your first agent free</p><p style="margin: 0 0 1rem;">Create an account, pick a template and chat with your agent in the browser. Real calls start when you buy a plan, ${escHtml(FACTS.lowestPlan)}, with a local +91 number after KYC.</p><a href="/signup" style="color: #34D399; font-weight: 700;">Create free account</a> · <a href="/pricing" style="color: #34D399; font-weight: 700;">See pricing</a></section>`;
-/** The blocks of a content page, the same ones pages/ContentPage.tsx renders. */
-const renderBlocks = (blocks) => blocks.map((b) => {
-  if (b.h2) return h2(escHtml(b.h2));
-  if (b.p) return p(inlineMd(b.p));
-  if (b.ul) return ul(b.ul.map(inlineMd));
-  if (b.ol) return `<ol style="padding-left: 1.25rem; line-height: 1.8; color: #374151;">${b.ol.map((t) => `<li>${inlineMd(t)}</li>`).join('')}</ol>`;
-  if (b.table) return tableHtml(b.table.head, b.table.rows);
-  if (b.planTable) return PLAN_TABLE_HTML();
-  if (b.dialogue) return `<div style="border: 1px solid #E5E7EB; padding: 1rem; margin: 1rem 0;">${b.dialogue.map((d) => p(`<strong>${escHtml(d.speaker)}:</strong> ${escHtml(d.text)}`)).join('')}</div>`;
-  if (b.faq) return `${h2('Frequently Asked Questions')}${b.faq.map((f) => `${h3(`Q: ${escHtml(fill(f.q))}`)}${p(`A: ${inlineMd(f.a)}`)}`).join('')}`;
-  if (b.cta) return ctaHtml();
-  throw new Error(`prerender-seo: unknown content block ${JSON.stringify(b).slice(0, 80)}`);
-}).join('\n      ');
+const navLinks = () => `<nav style="display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 2rem; border-top: 1px solid #E5E7EB; padding-top: 1.5rem;">${NAV_LINKS.map(([href, text]) => a(href, text)).join('\n')}</nav>`;
 const planList = () => ul(PLANS.map((pl) => `<strong>${pl.name}</strong>: ${inr(pl.price)} for ${pl.minutes.toLocaleString('en-IN')} minutes (${inr(Math.round((pl.price / pl.minutes) * 100) / 100)} per minute effective), ${callsAtOnce(pl.concurrency)}, ${pl.kbDocuments.toLocaleString('en-IN')} knowledge-base documents`));
 
 // ── Core Static Marketing Pages ──────────────────────────────────────────────
@@ -201,47 +160,18 @@ const corePages = [
   },
   { path: 'how-it-works', summary: 'During a call, the phone network streams the caller\'s audio to a speech-to-speech AI model, the agent follows your instructions and your knowledge base, and the finished call (transcript, outcome and extracted details) reaches your dashboard and your systems.' },
   { path: 'solutions', summary: 'Ready-made agent workflows for clinics, D2C brands, lenders, real estate, logistics and support teams: what the agent says, what it checks, and what it sends to your systems after the call.' },
-  {
-    path: 'use-cases',
-    summary: 'Call flows and agent templates for healthcare, finance, e-commerce, real estate, insurance, logistics, BPO and SaaS teams, with the steps each call follows.',
-    customBody: () => wrap(`
-      ${crumbs([['/', 'Home'], ['/use-cases', 'Use cases']])}
-      ${h1(SEO_PAGES['use-cases'].h1)}
-      ${p('Call flows and agent templates for healthcare, finance, e-commerce, real estate, insurance, logistics, BPO and SaaS teams, with the steps each call follows.')}
-      ${USE_CASES.map((t) => `${h2(a(`/use-cases/${t.id}`, escHtml(t.label)))}${p(`<strong>${escHtml(t.headline)}.</strong> ${escHtml(t.subhead)}`)}`).join('')}
-      ${navLinks()}
-    `),
-    jsonLd: () => [breadcrumbLd([['/', 'Home'], ['/use-cases', 'Use cases']])],
-  },
+  { path: 'use-cases', summary: 'Call flows and agent templates for healthcare, finance, e-commerce, real estate, insurance, logistics, BPO and SaaS teams, with the steps each call follows.' },
   { path: 'voices', summary: `30 AI voices, male and female, that speak ${LANGUAGES}. Pick a voice per agent in the agent editor and hear it before you choose.` },
   { path: 'docs', summary: 'Use the REST API to place calls and read transcripts, and receive every finished call on your server through webhooks signed with HMAC-SHA256 (X-Claritiy-Signature).' },
-  {
-    path: 'faq',
-    summary: 'Answers about pricing and minutes, languages, KYC and phone numbers, call recording and consent, TRAI calling hours, integrations and how to get started.',
-    // Every question and answer the page shows, so the FAQPage schema matches visible text.
-    customBody: () => wrap(`
-      ${crumbs([['/', 'Home'], ['/faq', 'FAQ']])}
-      ${h1(SEO_PAGES.faq.h1)}
-      ${FAQ_ITEMS.map((it) => `${h3(escHtml(it.q))}${p(escHtml(it.a))}`).join('')}
-      ${ctaHtml()}
-      ${navLinks()}
-    `),
-  },
+  { path: 'faq', summary: 'Answers about pricing and minutes, languages, KYC and phone numbers, call recording and consent, TRAI calling hours, integrations and how to get started.' },
   { path: 'contact', summary: 'Talk to the Claritiy Voice team on WhatsApp (+91 97073 37259) or by email (support@claritiy.com) about your calls, numbers and setup.' },
   { path: 'privacy', summary: 'How we handle personal data: TLS encryption in transit, encrypted storage of sensitive credentials, optional PII redaction in transcripts, and call recording only when you switch it on, with a spoken notice and a retention period.' },
   { path: 'terms', summary: 'The terms that govern use of the Claritiy Voice platform, its calling services and the one-time minute plans.' },
   { path: 'security', summary: 'How call data is protected: TLS encryption in transit, encrypted credentials, team roles and access control, audit logs, PII redaction options and automatic data retention.' },
-  {
-    path: 'blog',
-    summary: 'Practical guides for Indian businesses on order confirmation calls, clinic scheduling and payment reminders with AI voice agents.',
-    customBody: () => wrap(`
-      ${crumbs([['/', 'Home'], ['/blog', 'Blog']])}
-      ${h1(SEO_PAGES.blog.h1)}
-      ${p('Practical guides for Indian businesses on order confirmation calls, clinic scheduling, payment reminders and what AI calling costs.')}
-      ${Object.entries(CONTENT).filter(([, c]) => c.kind === 'blog').map(([slug, c]) => `${h2(a(`/${slug}`, escHtml(SEO_PAGES[slug].h1)))}${p(inlineMd(c.summary))}`).join('')}
-      ${navLinks()}
-    `),
-  },
+  { path: 'blog', summary: 'Practical guides for Indian businesses on order confirmation calls, clinic scheduling and payment reminders with AI voice agents.' },
+  { path: 'blog/how-to-reduce-cod-rto', summary: 'A practical guide to confirming cash-on-delivery orders with an automated call before dispatch: what to ask, when to call, and how to act on the answer.' },
+  { path: 'blog/healthcare-ai-calling', summary: 'How clinics use AI voice agents to answer every call, book appointments on the clinic calendar and remind patients, without giving medical advice.' },
+  { path: 'blog/fintech-collections-ai', summary: 'How lenders send polite EMI due-date reminders with AI voice agents: identity checks first, calls only in permitted hours, and a clear record of every call.' },
   { path: 'voice-ai-index', summary: 'Short guides to how AI voice agents handle calling, compliance, integrations and industry use cases.' },
   {
     path: 'ai-voice-agent-software',
@@ -353,14 +283,9 @@ function injectMetadata(html, { url, title, description, h1, summary, bodyHtml, 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Claritiy Voice" />
   <meta property="og:locale" content="en_IN" />
-  <meta property="og:image" content="${OG_IMAGE.url}" />
-  <meta property="og:image:width" content="${OG_IMAGE.width}" />
-  <meta property="og:image:height" content="${OG_IMAGE.height}" />
-  <meta property="og:image:alt" content="${OG_IMAGE.alt}" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${title.replace(/"/g, '&quot;')}" />
   <meta name="twitter:description" content="${description.replace(/"/g, '&quot;')}" />
-  <meta name="twitter:image" content="${OG_IMAGE.url}" />
 ${canonicalTag}`;
 
   let schemaScript = '';
@@ -439,83 +364,6 @@ for (const page of corePages) {
   fs.writeFileSync(destFile, html, 'utf-8');
 }
 console.log(`✅ Pre-rendered ${corePages.length} core pages!`);
-
-const writePage = (rel, html) => {
-  const dir = path.resolve(distDir, rel);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.resolve(dir, 'index.html'), html, 'utf-8');
-};
-
-// ── 1b. Blog posts and search landing pages (data/contentPages.json) ──────────
-for (const [slug, c] of Object.entries(CONTENT)) {
-  const seo = SEO_PAGES[slug];
-  if (!seo) throw new Error(`prerender-seo: no seoPages.json entry for "/${slug}"`);
-  const url = `${SITE}/${slug}`;
-  const isBlog = c.kind === 'blog';
-  const trail = isBlog ? [['/', 'Home'], ['/blog', 'Blog'], [`/${slug}`, seo.h1]] : [['/', 'Home'], ['/solutions', 'Solutions'], [`/${slug}`, seo.h1]];
-  const faqs = c.blocks.filter((b) => b.faq).flatMap((b) => b.faq);
-  const mainNode = isBlog
-    ? { '@type': 'BlogPosting', headline: seo.h1, description: seo.description, url, mainEntityOfPage: url, inLanguage: 'en-IN', datePublished: c.published, dateModified: c.updated, image: OG_IMAGE.url, author: { '@type': 'Organization', name: 'Claritiy Voice Team', url: SITE }, publisher: { '@id': `${SITE}/#organization` } }
-    : { '@type': 'WebPage', name: seo.h1, description: seo.description, url, inLanguage: 'en-IN', about: { '@id': `${SITE}/#software` }, publisher: { '@id': `${SITE}/#organization` } };
-  const jsonLd = { '@context': 'https://schema.org', '@graph': [mainNode, breadcrumbLd(trail), ...(faqs.length ? [faqLd(faqs)] : []), ...(isBlog ? [] : [SOFTWARE]), ORGANIZATION] };
-  const bodyHtml = wrap(`
-      ${crumbs(trail)}
-      ${isBlog ? `<p style="font-size: 0.85rem; color: #6B7280;">Claritiy Voice Team · ${escHtml(c.readTime || '')} · Updated ${escHtml(c.updated || c.published || '')}</p>` : `<p style="font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #059669;">${escHtml(c.eyebrow || '')}</p>`}
-      ${h1(seo.h1)}
-      ${p(`<strong>${isBlog ? 'Direct answer' : 'In short'}:</strong> ${inlineMd(c.summary)}`)}
-      ${renderBlocks(c.blocks)}
-      ${c.related && c.related.length ? `${h2('Related')}${ul(c.related.map(([href, label]) => a(href, escHtml(label))))}` : ''}
-      ${navLinks()}
-  `);
-  writePage(slug, injectMetadata(templateHtml, { url, title: seo.title, description: seo.description, h1: seo.h1, summary: c.summary, bodyHtml, jsonLd }));
-}
-console.log(`✅ Pre-rendered ${Object.keys(CONTENT).length} blog posts and landing pages!`);
-
-// ── 1c. Industry pages /use-cases/:id (data/useCases.json) ────────────────────
-for (const t of USE_CASES) {
-  const rel = `use-cases/${t.id}`;
-  const seo = SEO_PAGES[rel];
-  if (!seo) throw new Error(`prerender-seo: no seoPages.json entry for "/${rel}"`);
-  const url = `${SITE}/${rel}`;
-  const trail = [['/', 'Home'], ['/use-cases', 'Use cases'], [`/${rel}`, t.label]];
-  const bodyHtml = wrap(`
-      ${crumbs(trail)}
-      ${h1(seo.h1)}
-      ${h2(escHtml(t.headline))}
-      ${p(escHtml(t.subhead))}
-      ${ul(t.stats.map((st) => `<strong>${escHtml(st.value)}</strong>: ${escHtml(st.label)}`))}
-      ${h2('How a call works')}
-      <ol style="padding-left: 1.25rem; line-height: 1.8; color: #374151;">${t.wiremap.map((n) => `<li><strong>${escHtml(n.label)}:</strong> ${escHtml(n.desc)}</li>`).join('')}</ol>
-      ${t.subTopics.map((sub) => `
-      ${h2(escHtml(sub.title))}
-      ${p(`<strong>The problem:</strong> ${escHtml(sub.problem)}`)}
-      ${p(`<strong>How the agent handles it:</strong> ${escHtml(sub.solution)}`)}
-      ${p(`<strong>Template:</strong> ${escHtml(sub.templateName)} · ${escHtml(sub.metrics)}`)}
-      <div style="border: 1px solid #E5E7EB; padding: 1rem; margin: 1rem 0;">${sub.dialogue.map((d) => p(`<strong>${escHtml(d.speaker)}:</strong> ${escHtml(d.text)}`)).join('')}</div>`).join('')}
-      ${ctaHtml()}
-      ${navLinks()}
-  `);
-  const jsonLd = { '@context': 'https://schema.org', '@graph': [
-    { '@type': 'WebPage', name: seo.h1, description: seo.description, url, inLanguage: 'en-IN', about: { '@id': `${SITE}/#software` }, publisher: { '@id': `${SITE}/#organization` } },
-    breadcrumbLd(trail),
-    SOFTWARE,
-    ORGANIZATION,
-  ] };
-  writePage(rel, injectMetadata(templateHtml, { url, title: seo.title, description: seo.description, h1: seo.h1, summary: t.subhead, bodyHtml, jsonLd }));
-}
-console.log(`✅ Pre-rendered ${USE_CASES.length} industry pages!`);
-
-// ── 1d. App shell for every other URL (vercel.json rewrites there) ────────────
-// The app routes (/dashboard, /login, /auth/callback...) and unknown URLs used to receive the home page's
-// HTML, with the home canonical: search engines saw copies of the home page ("soft 404"). This shell has
-// no page content, no canonical and is noindex; the app still renders the right page for the URL.
-const appShell = templateHtml
-  .replace(/<meta name="robots"[^>]*>/i, '<meta name="robots" content="noindex, follow" />')
-  .replace(/<link rel="canonical"[^>]*>\s*/i, '');
-// The empty <!--cv-prerender--> marker stays: verify-first-paint.js reads it as "no fallback content".
-if (!/<meta name="robots" content="noindex, follow" \/>/.test(appShell)) throw new Error('prerender-seo: could not mark app.html noindex');
-fs.writeFileSync(path.resolve(distDir, 'app.html'), appShell, 'utf-8');
-console.log('✅ Wrote app.html (noindex app shell)');
 
 // ── 2. Pre-render Programmatic Voice AI Index Topics ──────────────────────────
 console.log(`🚀 Pre-rendering ${topics.length} programmatic Voice AI Index topics...`);

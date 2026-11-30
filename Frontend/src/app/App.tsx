@@ -82,7 +82,6 @@ const Guide = lazy(() => import("./pages/Guide"));
 const ContactUs = lazy(() => import("./pages/ContactUs"));
 const UseCases = lazy(() => import("./pages/UseCases"));
 const AiVoiceAgentSoftware = lazy(() => import("./pages/AiVoiceAgentSoftware"));
-const ContentPage = lazy(() => import("./pages/ContentPage"));
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 // Page type and URL ⇄ page mapping live in ./lib/routes (single source of truth).
@@ -5863,8 +5862,6 @@ export default function App() {
     return match ? match[1] : null;
   });
 
-  // Slug of the landing page or blog post shown by pages/ContentPage.tsx (data/contentPages.json).
-  const [currentContentId, setCurrentContentId] = useState<string | null>(() => resolveRoute(window.location.pathname).contentId ?? null);
 
   // Live plan prices/limits and platform switches from the admin Control Panel (once per visit;
   // the built-in values are shown until this answers, so nothing waits on it).
@@ -5879,7 +5876,6 @@ export default function App() {
       setPage(route.page);
       if (route.page === "use-cases") setCurrentIndustryId(route.industryId);
       if (route.page === "voice-ai-index") setCurrentTopicId(route.topicId);
-      if (route.page === "content") setCurrentContentId(route.contentId ?? null);
     };
 
     window.addEventListener("popstate", handlePopState);
@@ -5891,7 +5887,6 @@ export default function App() {
     if (p === "use-cases" || p === "industries") {
       setCurrentIndustryId(extraId || null);
     }
-    if (p === "content") setCurrentContentId(extraId || null);
     const targetPath = pathForPage(p, extraId);
     if (window.location.pathname !== targetPath) {
       window.history.pushState(null, "", targetPath);
@@ -5925,7 +5920,6 @@ export default function App() {
       security: "Security — Claritiy Voice",
       "voice-ai-index": "Voice AI Index — Claritiy Voice",
       "ai-voice-agent-software": "AI Voice Agent Software — Deploy Human-Sounding Phone Agents | Claritiy Voice",
-      content: "Claritiy Voice",
       compare: "Compare — Claritiy Voice",
       numbers_buy: "Buy Numbers — Claritiy Voice",
       "not-found": "Page not found — Claritiy Voice",
@@ -5952,7 +5946,6 @@ export default function App() {
       terms: "Terms of service for using the Claritiy Voice platform.",
       security: "Learn about our enterprise-grade security and compliance measures.",
       "voice-ai-index": "The complete index of voice AI capabilities and benchmarks.",
-      content: "",
       "ai-voice-agent-software": "Deploy autonomous AI voice agent software with natural, real-time conversation, native regional accents, and seamless CRM integrations. Plans from ₹3,799 for 750 minutes.",
       compare: "Compare Claritiy Voice against other platforms.",
       numbers_buy: "Purchase phone numbers for your AI voice agents.",
@@ -5981,7 +5974,6 @@ export default function App() {
       security: "security",
       "voice-ai-index": "voice-ai-index",
       "ai-voice-agent-software": "ai-voice-agent-software",
-      content: "",
       compare: "compare",
       numbers_buy: "dashboard",
       "not-found": "",
@@ -5989,11 +5981,7 @@ export default function App() {
 
     // Public pages take their title and description from data/seoPages.json, the same file the
     // pre-render uses, so crawlers and users see the same words (audit #134).
-    const seoTable = SEO_PAGES as Record<string, { title: string; description: string }>;
-    // Industry pages (/use-cases/:id) have their own entry; the hub /use-cases is the fallback.
-    const industryKey = (page === "use-cases" || page === "industries") && currentIndustryId ? `use-cases/${currentIndustryId}` : null;
-    const contentKey = page === "content" && currentContentId ? currentContentId : null;
-    const seo = (industryKey && seoTable[industryKey]) || (contentKey && seoTable[contentKey]) || seoTable[navPathMap[page] ?? ""];
+    const seo = (SEO_PAGES as Record<string, { title: string; description: string }>)[navPathMap[page] ?? ""];
     const isAppPage = page === "dashboard" || page === "numbers_buy" || page === "not-found";
     // The Voice AI Index page sets its own title, description and canonical (hub vs topic).
     const pageOwnsMeta = page === "voice-ai-index";
@@ -6020,8 +6008,6 @@ export default function App() {
       path = `voice-ai-index/${currentTopicId}`;
     } else if ((page === "use-cases" || page === "industries") && currentIndustryId) {
       path = `use-cases/${currentIndustryId}`;
-    } else if (page === "content" && currentContentId) {
-      path = currentContentId;
     } else if (page === "not-found") {
       path = window.location.pathname.replace(/^\/+/, "");
     }
@@ -6060,7 +6046,7 @@ export default function App() {
       });
       document.head.appendChild(appScript);
     }
-  }, [page, currentTopicId, currentIndustryId, currentContentId]);
+  }, [page, currentTopicId, currentIndustryId]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session: currentSession }, error: authError }) => {
@@ -6177,10 +6163,7 @@ export default function App() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8 }}
           transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-          // min-h-screen: while a page's code is still loading this box is empty, and without a
-          // minimum height the footer sat in the first screen and then jumped down when the page
-          // arrived (CLS 0.9 on every public page; Google's "good" is under 0.1).
-          className="pt-20 min-h-screen"
+          className="pt-20"
         >
           <Suspense fallback={<BrandSplash />}>
             {page === "home" && <Home setPage={handleNavigate} />}
@@ -6203,7 +6186,6 @@ export default function App() {
             {page === "voice-ai-index" && <VoiceAIIndex setPage={setPage} initialTopicId={currentTopicId} />}
             {page === "not-found" && <NotFound setPage={handleNavigate} />}
             {page === "ai-voice-agent-software" && <AiVoiceAgentSoftware setPage={handleNavigate} />}
-            {page === "content" && currentContentId && <ContentPage key={currentContentId} slug={currentContentId} setPage={handleNavigate} />}
             {(page === "use-cases" || page === "industries") && (
               <UseCases setPage={handleNavigate} initialIndustryId={currentIndustryId} />
             )}

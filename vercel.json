@@ -50,7 +50,7 @@
     },
     {
       "source": "/((?!assets|favicon\\.ico|sitemap\\.xml|robots\\.txt|admin).*)",
-      "destination": "/app.html"
+      "destination": "/index.html"
     }
   ],
   "headers": [

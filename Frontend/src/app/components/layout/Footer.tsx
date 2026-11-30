@@ -23,17 +23,7 @@ type Page =
   | "guide"
   | "contact"
   | "voice-ai-index"
-  | "ai-voice-agent-software"
-  | "content";
-
-// Search landing pages (data/contentPages.json), linked from every page of the site.
-const NEED_PAGES: [string, string][] = [
-  ["ai-receptionist", "AI Receptionist"],
-  ["ai-telecaller", "AI Telecaller"],
-  ["hindi-ai-voice-agent", "Hindi AI Voice Agent"],
-  ["conversational-ivr", "Conversational IVR Alternative"],
-  ["blog/ai-voice-agent-cost-india", "AI Voice Agent Cost in India"],
-];
+  | "ai-voice-agent-software";
 
 interface FooterProps {
   setPage: (p: Page, extraId?: string) => void;
@@ -257,13 +247,6 @@ export default function Footer({ setPage }: FooterProps) {
                 AI Voice Agent Software
               </a>
             </li>
-            {NEED_PAGES.map(([slug, label]) => (
-              <li key={slug}>
-                <a href={hrefFor("content", slug)} onClick={(e) => go(e, "content", slug)} className="text-[#262523] hover:text-[#121212] hover:underline transition-colors text-left font-medium">
-                  {label}
-                </a>
-              </li>
-            ))}
             <li>
               <a href={hrefFor("blog")} onClick={(e) => go(e, "blog")} className="text-[#262523] hover:text-[#121212] hover:underline transition-colors text-left font-medium">
                 Blog & Guides

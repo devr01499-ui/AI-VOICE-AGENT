@@ -8,7 +8,7 @@ import {
 type Page = any;
 
 interface BlogIndexProps {
-  setPage: (p: Page, extraId?: string) => void;
+  setPage: (p: Page) => void;
 }
 
 // ── SVG Geometric Background Accent ─────────────────────────────────────────────
@@ -66,22 +66,6 @@ Look for recording that is off by default with a spoken notice, data retention y
 
 ### 7. Can you try it before paying?
 You should be able to build an agent and talk to it before you commit. On Claritiy Voice, creating an account and chatting with your agent in Test LLM is free.`
-  },
-  {
-    id: "ai-voice-agent-cost-india",
-    // Has its own page (pages/ContentPage.tsx, data/contentPages.json).
-    page: "content",
-    contentId: "blog/ai-voice-agent-cost-india",
-    title: "How Much Does an AI Voice Agent Cost in India?",
-    date: "November 30, 2026",
-    author: "Claritiy Voice Team",
-    category: "Buyer Guide",
-    readTime: "5 min read",
-    featured: false,
-    excerpt: "What you pay for in an AI phone call, how per-minute billing works, what unanswered calls cost, and how to estimate the minutes your business needs.",
-    nonTechSummary: "One price per minute covers the phone line, the AI and the platform. Only answered calls use minutes, and building and testing an agent is free.",
-    techSummary: "Each answered call is billed per started minute (minimum one); unanswered, busy and failed calls use nothing. Plans are one-time minute packs with a +91 number after KYC.",
-    content: `What you pay for in an AI phone call, how per-minute billing works and how to estimate your minutes. Read the full guide.`
   },
   {
     id: "cod-rto-reduction",
@@ -249,8 +233,8 @@ export default function BlogIndex({ setPage }: BlogIndexProps) {
   const featuredArticle = ARTICLES.find(a => a.featured) || ARTICLES[0];
 
   /** Articles with their own page open that page; the rest open here. */
-  const openArticle = (a: { id: string; page?: string; contentId?: string }) => {
-    if (a.page) { setPage(a.page as Page, a.contentId); window.scrollTo({ top: 0 }); return; }
+  const openArticle = (a: { id: string; page?: string }) => {
+    if (a.page) { setPage(a.page as Page); window.scrollTo({ top: 0 }); return; }
     setActiveArticleId(a.id);
   };
 
