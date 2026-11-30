@@ -1634,3 +1634,43 @@ model GeminiUsageEvent {
   @@index([source, createdAt])
   @@map("gemini_usage_events")
 }
+
+/// Website chatbot daily totals (IST day). Caps are checked and counted atomically against this row.
+model SiteChatDaily {
+  day           String   @id // YYYY-MM-DD in Asia/Kolkata
+  textMessages  Int      @default(0) @map("text_messages")
+  voiceSessions Int      @default(0) @map("voice_sessions")
+  /// Seconds reserved by running voice conversations plus seconds used by finished ones.
+  voiceSeconds  Int      @default(0) @map("voice_seconds")
+  leads         Int      @default(0)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("site_chat_daily")
+}
+
+/// A website visitor who asked to be contacted, with the consent they gave (DPDP Act 2023).
+/// Deleted automatically 12 months after the last update, or earlier on request (admin console).
+model SiteChatLead {
+  id             String    @id @default(uuid())
+  name           String
+  phone          String?
+  email          String?
+  company        String?
+  message        String?
+  channel        String    @default("chat") // chat | voice
+  conversationId String?   @map("conversation_id")
+  consentText    String    @map("consent_text")
+  consentVersion String    @map("consent_version")
+  consentAt      DateTime  @map("consent_at")
+  ipHash         String?   @map("ip_hash")
+  status         String    @default("new") // new | contacted | closed
+  notifiedAt     DateTime? @map("notified_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  @@index([createdAt])
+  @@index([status, createdAt])
+  @@index([phone])
+  @@index([email])
+  @@map("site_chat_leads")
+}

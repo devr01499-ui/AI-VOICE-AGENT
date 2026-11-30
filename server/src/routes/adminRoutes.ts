@@ -19,6 +19,10 @@ import { PAYMENT_REVIEW_TYPE, parseIssueMeta, closeIssuesForPayment, notifyCusto
 import rateLimit from 'express-rate-limit';
 import { isPlatformAccount, kycSummary } from '../utils/kycStatus';
 import { CHATBOT_SOURCES, clampDays, getPriceList, savePriceList, usageByAccount, usageForAccount, usageOverview, validatePriceList } from '../services/usage/GeminiUsageReport';
+import { DEFAULT_SITE_CHAT_SETTINGS, SITE_CHAT_SETTING_KEY, getSiteChatSettings, saveSiteChatSettings } from '../services/siteChat/SiteChatSettings';
+import { dailyTotals as siteChatDailyTotals, voiceSlots as siteChatVoiceSlots } from '../services/siteChat/SiteChatQuota';
+import { LEAD_STATUSES as SITE_CHAT_LEAD_STATUSES, deleteLead as deleteSiteChatLead, listLeads as listSiteChatLeads, setLeadStatus as setSiteChatLeadStatus } from '../services/siteChat/SiteChatLeads';
+import { siteChatApiKey } from '../services/siteChat/SiteChatService';
 
 /** Built per use, so a test (or a key rotation) that swaps the gateway client is honoured. */
 const billing = () => new BillingService();
@@ -3302,5 +3306,113 @@ adminRouter.put('/ai-usage/pricing', requireStaff('settings:manage'), async (req
   } catch (err: any) {
     logger.error('[ADMIN_API] Failed to save AI price list', { error: err.message });
     res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Failed to save the price list' });
+  }
+});
+
+// ─── Website chatbot (settings, daily totals, leads) ──────────────────────────
+
+/** GET /api/v2/admin/site-chat?days=30 : settings, daily totals, live voice chats. */
+adminRouter.get('/site-chat', requireStaff('metrics:view'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const days = clampDays(req.query.days);
+    const [settings, daily, row] = await Promise.all([
+      getSiteChatSettings(),
+      siteChatDailyTotals(days),
+      prisma.adminSetting.findUnique({ where: { key: SITE_CHAT_SETTING_KEY }, select: { updatedBy: true, updatedAt: true } }),
+    ]);
+    res.status(200).json({
+      success: true,
+      data: {
+        settings,
+        defaults: DEFAULT_SITE_CHAT_SETTINGS,
+        keyConfigured: Boolean(siteChatApiKey()),
+        dedicatedKey: Boolean((process.env.WEBSITE_CHAT_GEMINI_API_KEY || '').trim()),
+        liveVoiceChats: siteChatVoiceSlots.active(),
+        daily,
+        updatedBy: row?.updatedBy ?? null,
+        updatedAt: row?.updatedAt ?? null,
+      },
+    });
+  } catch (err: any) {
+    logger.error('[ADMIN_API] Failed to load website chatbot', { error: err.message });
+    res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Failed to load the website chatbot' });
+  }
+});
+
+/** PUT /api/v2/admin/site-chat/settings { settings: {...partial}, reason } */
+adminRouter.put('/site-chat/settings', requireStaff('settings:manage'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  const reason = reasonOf(req.body);
+  if (!reason) {
+    sendValidation(res, ['A reason (at least 3 characters) is required.']);
+    return;
+  }
+  try {
+    const r = await saveSiteChatSettings(req.body?.settings ?? {}, { ...auditBase(req), reason });
+    if (!r.ok) {
+      sendValidation(res, r.errors);
+      return;
+    }
+    res.status(200).json({ success: true, data: { settings: r.value } });
+  } catch (err: any) {
+    logger.error('[ADMIN_API] Failed to save website chatbot settings', { error: err.message });
+    res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Failed to save the chatbot settings' });
+  }
+});
+
+/** GET /api/v2/admin/site-chat/leads?status=&q=&page= (personal data: customers:view, read logged) */
+adminRouter.get('/site-chat/leads', requireStaff('customers:view'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const page = Math.max(1, Math.min(10_000, parseInt(String(req.query.page || '1'), 10) || 1));
+    const pageSize = Math.max(1, Math.min(100, parseInt(String(req.query.pageSize || '25'), 10) || 25));
+    const status = typeof req.query.status === 'string' ? req.query.status : undefined;
+    const q = typeof req.query.q === 'string' ? req.query.q.slice(0, 100) : undefined;
+    const data = await listSiteChatLeads({ status, q, page, pageSize });
+    void logAdminRead({ staff: req.staff!, action: 'site_chat:leads_view', targetType: 'SiteChatLead', targetId: 'list', reason: 'Viewed website leads', ip: req.ip, userAgent: req.get('User-Agent'), requestId: requestIdOf(req) }).catch(() => {});
+    res.status(200).json({ success: true, data });
+  } catch (err: any) {
+    logger.error('[ADMIN_API] Failed to load website leads', { error: err.message });
+    res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Failed to load website leads' });
+  }
+});
+
+/** PATCH /api/v2/admin/site-chat/leads/:id { status: new|contacted|closed, reason? } */
+adminRouter.patch('/site-chat/leads/:id', requireStaff('customers:edit'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  const id = paramOf(req);
+  const status = String(req.body?.status || '');
+  if (!UUIDISH_RE.test(id) || !(SITE_CHAT_LEAD_STATUSES as readonly string[]).includes(status)) {
+    sendValidation(res, ['status must be new, contacted or closed.']);
+    return;
+  }
+  try {
+    const ok = await setSiteChatLeadStatus(id, status, { ...auditBase(req), reason: reasonOf(req.body) || `Lead marked ${status}` });
+    if (!ok) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'Lead not found' });
+      return;
+    }
+    res.status(200).json({ success: true, data: { id, status } });
+  } catch (err: any) {
+    logger.error('[ADMIN_API] Failed to update website lead', { error: err.message });
+    res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Failed to update the lead' });
+  }
+});
+
+/** DELETE /api/v2/admin/site-chat/leads/:id { reason } : erasure request (audit keeps no personal data). */
+adminRouter.delete('/site-chat/leads/:id', requireStaff('customers:edit'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  const id = paramOf(req);
+  const reason = reasonOf(req.body);
+  if (!UUIDISH_RE.test(id) || !reason) {
+    sendValidation(res, ['A reason (at least 3 characters) is required.']);
+    return;
+  }
+  try {
+    const ok = await deleteSiteChatLead(id, { ...auditBase(req), reason });
+    if (!ok) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'Lead not found' });
+      return;
+    }
+    res.status(200).json({ success: true, data: { id, deleted: true } });
+  } catch (err: any) {
+    logger.error('[ADMIN_API] Failed to delete website lead', { error: err.message });
+    res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Failed to delete the lead' });
   }
 });
