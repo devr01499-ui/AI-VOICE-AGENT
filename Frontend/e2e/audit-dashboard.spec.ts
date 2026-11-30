@@ -35,9 +35,10 @@ test('campaign KPIs use the server counts: failed and answered', async ({ page }
   });
   await page.goto('/dashboard/batch');
   await expect(page.getByText('Diwali offers').first()).toBeVisible({ timeout: 30_000 });
-  // KPI tiles: Connected = 0 (not the 50 attempted), Failed = 7 (from `failed`).
+  // KPI tiles: Connected = 0 (not the 50 attempted), Not reached = 7 (`failed`; busy and no-answer are
+  // added when the server sends them; the tile was renamed from "Failed" in fix/user-journey-findings).
   const tile = (label: string) => page.locator('.nm-card').filter({ has: page.getByText(label, { exact: true }) }).first();
-  await expect(tile('FAILED')).toContainText('7');
+  await expect(tile('NOT REACHED')).toContainText('7');
   await expect(tile('CONNECTED')).toContainText('0');
   await expect(tile('CONNECTED')).not.toContainText('50');
 });
