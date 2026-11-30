@@ -27,6 +27,7 @@ import { hasCallableBalance } from '../utils/balanceUtils';
 import { EncryptionService } from '../utils/EncryptionService';
 import { checkOutboundDestination } from '../utils/destinationPolicy';
 import { getPlanConcurrency } from '../config/plans';
+import { normalizePhoneNumber } from '../utils/phoneValidator';
 import { PlatformConfigService } from './PlatformConfigService';
 
 // ─── Input Shapes ─────────────────────────────────
@@ -57,14 +58,18 @@ export class CallService {
    *   6. Return call response
    */
   static async createCall(input: CreateCallInput): Promise<CallResponse> {
-    const { phoneNumber, agentId, userId, userData, maxDuration, fromPhoneNumber } = input;
+    const { agentId, userId, userData, maxDuration, fromPhoneNumber } = input;
 
-    // ── Validate phone number ──────────────────
-    if (!phoneNumber || !phoneNumber.match(/^\+?[1-9]\d{6,14}$/)) {
+    // ── Validate and normalise the number (the shared rule: spaces/dashes allowed, "98123 45678",
+    // "+91 98123 45678" and "098123 45678" all become +919812345678; a bare 10-digit number used to
+    // pass unchanged, without its country code, and "+91 98123 45678" was refused) ──
+    const normalizedNumber = normalizePhoneNumber(input.phoneNumber);
+    if (!normalizedNumber.ok) {
       throw new ValidationError('Invalid phone number', [
-        { field: 'phoneNumber', message: 'Must be E.164 format (e.g., +919876543210)' },
+        { field: 'phoneNumber', message: normalizedNumber.error },
       ]);
     }
+    const phoneNumber = normalizedNumber.e164;
 
     // ── Toll-fraud guard: Indian numbers only (premium-rate blocked) unless a country is enabled ──
     const destination = checkOutboundDestination(phoneNumber);

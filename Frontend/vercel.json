@@ -3,13 +3,23 @@
   "redirects": [
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "insightclaritiysolution.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "insightclaritiysolution.com"
+        }
+      ],
       "destination": "https://www.claritiy.com/$1",
       "permanent": true
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "www.insightclaritiysolution.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "www.insightclaritiysolution.com"
+        }
+      ],
       "destination": "https://www.claritiy.com/$1",
       "permanent": true
     },
@@ -30,6 +40,32 @@
     }
   ],
   "rewrites": [
-    { "source": "/((?!assets|favicon\\.ico|sitemap\\.xml|robots\\.txt).*)", "destination": "/index.html" }
+    {
+      "source": "/((?!assets|favicon\\.ico|sitemap\\.xml|robots\\.txt).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), geolocation=(), microphone=(self)"
+        }
+      ]
+    }
   ]
 }

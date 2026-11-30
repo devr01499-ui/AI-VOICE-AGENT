@@ -102,6 +102,54 @@ async function main() {
     assert.ok(isAllowedCorsOrigin('http://localhost:5173', { nodeEnv: 'development' }));
   });
 
+  await test('Website enquiries: verified sender, reply goes to the visitor, never a fake "sent" in production, size limits', async () => {
+    const fs = require('fs');
+    const path = require('path');
+    const src = fs.readFileSync(path.join(__dirname, '../src/routes/contact.ts'), 'utf8');
+    assert.ok(!src.includes('onboarding@resend.dev'), 'not the Resend sandbox sender (it only delivers to the Resend account owner)');
+    assert.ok(src.includes('replyTo: data.email'), 'replies go to the visitor');
+    assert.ok(/\.max\(5000/.test(src) && /\.max\(120/.test(src), 'length limits');
+    const router = require('../dist/routes/contact').default;
+    const handler = router.stack.find((l) => l.route && l.route.path === '/' && l.route.methods.post).route.stack.slice(-1)[0].handle;
+    const call = (body) => new Promise((resolve) => {
+      const res = { statusCode: 200, status(c) { this.statusCode = c; return this; }, json(b) { resolve({ statusCode: this.statusCode, body: b }); return this; } };
+      handler({ body, headers: {} }, res);
+    });
+    const savedKey = process.env.RESEND_API_KEY;
+    const savedEnv = process.env.NODE_ENV;
+    delete process.env.RESEND_API_KEY;
+    try {
+      process.env.NODE_ENV = 'production';
+      const prod = await call({ name: 'Asha', email: 'asha@example.org', message: 'Need a demo' });
+      assert.strictEqual(prod.statusCode, 503, 'production without an email key must not claim "sent"');
+      process.env.NODE_ENV = 'test';
+      assert.strictEqual((await call({ name: 'Asha', email: 'asha@example.org', message: 'x' })).statusCode, 200, 'simulated only in dev/test');
+      assert.strictEqual((await call({ name: 'Asha', email: 'asha@example.org', message: 'x'.repeat(5001) })).statusCode, 400, 'oversized message refused');
+      assert.strictEqual((await call({ name: 'Asha', email: 'not-an-email', message: 'hi' })).statusCode, 400);
+    } finally {
+      process.env.NODE_ENV = savedEnv;
+      if (savedKey === undefined) delete process.env.RESEND_API_KEY; else process.env.RESEND_API_KEY = savedKey;
+    }
+  });
+
+  await test('Website security headers: no framing by other sites, no type sniffing, no URL leaks, microphone only for our own pages', async () => {
+    const fs = require('fs');
+    const path = require('path');
+    const read = (p) => JSON.parse(fs.readFileSync(path.join(__dirname, '../..', p), 'utf8'));
+    const root = read('vercel.json');
+    const fe = read('Frontend/vercel.json');
+    for (const [name, cfg] of [['vercel.json', root], ['Frontend/vercel.json', fe]]) {
+      const all = (cfg.headers || []).find((h) => h.source === '/(.*)');
+      assert.ok(all, `${name}: headers for every page`);
+      const v = Object.fromEntries(all.headers.map((h) => [h.key, h.value]));
+      assert.strictEqual(v['X-Frame-Options'], 'SAMEORIGIN', name);
+      assert.strictEqual(v['X-Content-Type-Options'], 'nosniff', name);
+      assert.strictEqual(v['Referrer-Policy'], 'strict-origin-when-cross-origin', name);
+      assert.ok(/microphone=\(self\)/.test(v['Permissions-Policy']) && /camera=\(\)/.test(v['Permissions-Policy']), name);
+    }
+    assert.deepStrictEqual(root.headers, fe.headers, 'both website configs send the same headers');
+  });
+
   await test('CORS: a refused origin is not logged per request (once a minute per origin is enough); other errors still are', async () => {
     const fs = require('fs');
     const path = require('path');
@@ -206,6 +254,22 @@ async function main() {
       }
       assert.ok(foreign && /country/.test(JSON.stringify(foreign.details || foreign.message)));
       assert.strictEqual(dialed.length, 0);
+      // A number typed the way the Test Call box shows it ("+91 98123 45678") is dialed as E.164;
+      // junk is refused with a clear message and never dialed.
+      const ownerNumber = `+9197${Math.floor(10000000 + Math.random() * 89999999)}`;
+      await prisma.phoneNumber.create({ data: { userId: owner, phoneNumber: ownerNumber, status: 'active', kycStatus: 'verified', countryCode: 'IN', type: 'local', telephonyProvider: 'vobiz', monthlyCost: 500, setupFee: 0, currency: 'INR' } });
+      // The dial is stubbed (no call row is written), so only the dialed number matters here.
+      await CallService.createCall({ phoneNumber: '+91 98123 45678', agentId: agent.id, userId: owner, fromPhoneNumber: ownerNumber }).catch(() => {});
+      assert.strictEqual(dialed.length, 1, 'spaced Indian number is accepted');
+      assert.strictEqual(dialed[0].phone, '+919812345678', 'dialed in E.164');
+      let junk = null;
+      try {
+        await CallService.createCall({ phoneNumber: '12ab', agentId: agent.id, userId: owner, fromPhoneNumber: ownerNumber });
+      } catch (err) {
+        junk = err;
+      }
+      assert.ok(junk && junk.statusCode === 400, `junk number refused: ${junk && junk.statusCode}`);
+      assert.strictEqual(dialed.length, 1, 'junk is never dialed');
     } finally {
       callOrchestrator.initiateOutboundCall = original;
     }
