@@ -76,6 +76,12 @@ async function openFlowBuilder(page: Page) {
   return seen;
 }
 
+test('the flow editor shows no Review QA score badge (removed like in the prompt editor, B4)', async ({ page }) => {
+  await openFlowBuilder(page);
+  await expect(page.getByPlaceholder('Enter your global prompt here. Type {{ to add dynamic variables.')).toBeVisible();
+  await expect(page.getByText(/QA: (PASS|WARN|FAIL)/)).toHaveCount(0);
+});
+
 test('a saved flow reopens with its own settings, not defaults', async ({ page }) => {
   await openFlowBuilder(page);
   // Only the user's text, not the compiled flow (which nested a copy on every save).
