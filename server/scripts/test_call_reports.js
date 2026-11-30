@@ -5,6 +5,7 @@ require('./lib/testDbGuard.cjs'); // MUST stay first: blocks any non-test databa
  *  A. the report is built from the COMPLETE transcript (last turns saved before it is queued).
  *  B. the analysis engine: verified outcomes, full AI report, JSON + retries, right template.
  *  C. the dashboard numbers: no double counting, no invented averages, filtered by call date.
+ *  D. "re-analyse the last 30 days": Enterprise only, 6 runs per calendar month (IST), strictly.
  */
 const assert = require('assert');
 const crypto = require('crypto');
@@ -246,7 +247,135 @@ async function main() {
       const next = await summary(u.id, { dateFrom: '2026-03-11', dateTo: '2026-03-11', timezone: 'Asia/Kolkata' });
       assert.deepStrictEqual([next.totalCalls, next.analyzedCalls], [0, 0], 'not counted on the next day');
     });
+
+    // ── D. "Re-analyse the last 30 days": Enterprise only, 6 runs per calendar month (IST) ──
+    const rr = require('../dist/services/ReportReanalysisService');
+    const plannedUser = async (accountType, extra = {}) => {
+      const id = crypto.randomUUID();
+      users.push(id);
+      await prisma.user.create({ data: { id, email: `rr-${id.slice(0, 8)}@claritiy-test.co.in`, fullName: 'Reanalysis', passwordHash: 'x', accountType, planExpiresAt: new Date(Date.now() + 20 * 86400000), ...extra } });
+      const agent = await prisma.agent.create({ data: { userId: id, name: 'My Assistant', status: 'active', systemPrompt: 'x' } });
+      return { id, agentId: agent.id };
+    };
+    const reportedCall = async (u, { daysAgo = 1, reviewStatus = 'unreviewed' } = {}) => {
+      const c = await prisma.call.create({ data: { userId: u.id, agentId: u.agentId, recipientPhoneNumber: '+919812345678', status: 'completed', createdAt: new Date(Date.now() - daysAgo * 86400000) } });
+      await prisma.callResult.create({ data: { callId: c.id, workspaceId: u.id, agentId: u.agentId, status: 'completed', resultLabel: 'Resolved', confidence: 0.9, reviewStatus } });
+      await prisma.analysisJob.create({ data: { callId: c.id, workspaceId: u.id, agentId: u.agentId, status: 'completed', attempts: 1 } });
+      return c.id;
+    };
+    const finishJobs = (u) => prisma.analysisJob.updateMany({ where: { workspaceId: u.id }, data: { status: 'completed' } });
+    const refusal = async (fn) => { try { await fn(); return null; } catch (e) { return e.code || e.message; } };
+    const startHandler = reportsRouter.stack.find((l) => l.route && l.route.path === '/reanalyze-recent' && l.route.methods.post).route.stack.slice(-1)[0].handle;
+    const post = (workspaceId) => new Promise((resolve, reject) => {
+      const res = { statusCode: 200, status(c) { this.statusCode = c; return this; }, json(b) { resolve({ statusCode: this.statusCode, body: b }); return this; } };
+      Promise.resolve(startHandler({ effectiveWorkspaceId: workspaceId, userId: workspaceId, headers: {}, body: {} }, res, reject)).catch(reject);
+    });
+
+    await test('D1 every plan except an active Enterprise plan is refused (403), and nothing is queued', async () => {
+      for (const type of ['free', 'trial', 'starter', 'developer', 'professional']) {
+        const u = await plannedUser(type);
+        await reportedCall(u);
+        const r = await post(u.id);
+        assert.deepStrictEqual([r.statusCode, r.body.code], [403, 'PLAN_NOT_INCLUDED'], `${type}: ${JSON.stringify(r.body)}`);
+        assert.strictEqual(await prisma.analysisJob.count({ where: { workspaceId: u.id, status: 'pending' } }), 0);
+        assert.strictEqual(await prisma.reportReanalysisRun.count({ where: { workspaceId: u.id } }), 0);
+      }
+      const expired = await plannedUser('enterprise', { planExpiresAt: new Date(Date.now() - 1000) });
+      await reportedCall(expired);
+      assert.strictEqual(await refusal(() => rr.startBulkReanalysis(expired.id, expired.id)), 'PLAN_NOT_INCLUDED', 'expired Enterprise plan');
+      const suspended = await plannedUser('enterprise', { accountStatus: 'suspended' });
+      await reportedCall(suspended);
+      assert.strictEqual(await refusal(() => rr.startBulkReanalysis(suspended.id, suspended.id)), 'PLAN_NOT_INCLUDED', 'suspended account');
+    });
+
+    await test('D2 Enterprise: exactly 6 runs a month; the 7th is refused (403, exact message); the status counts down', async () => {
+      const u = await plannedUser('enterprise');
+      await reportedCall(u);
+      for (let i = 1; i <= 6; i++) {
+        const r = await post(u.id);
+        assert.strictEqual(r.statusCode, 200, `run ${i}: ${JSON.stringify(r.body)}`);
+        assert.deepStrictEqual([r.body.data.queued, r.body.data.counted, r.body.data.status.used, r.body.data.status.remaining], [1, true, i, 6 - i]);
+        await finishJobs(u);
+      }
+      const seventh = await post(u.id);
+      assert.deepStrictEqual([seventh.statusCode, seventh.body.code, seventh.body.data.remaining], [403, 'MONTHLY_LIMIT_REACHED', 0]);
+      assert.ok(/all 6/.test(seventh.body.error), seventh.body.error);
+      assert.strictEqual(await prisma.reportReanalysisRun.count({ where: { workspaceId: u.id } }), 6);
+    });
+
+    await test('D3 two runs started at the same moment can never make a 7th (database unique slot)', async () => {
+      const u = await plannedUser('enterprise');
+      await reportedCall(u);
+      const { key } = rr.istMonth();
+      for (let n = 1; n <= 5; n++) await prisma.reportReanalysisRun.create({ data: { workspaceId: u.id, monthKey: key, runNumber: n, callsQueued: 1, createdAt: new Date(Date.now() - 2 * 86400000) } });
+      const outcomes = await Promise.all([1, 2, 3].map(() => rr.startBulkReanalysis(u.id, u.id).then(() => 'ok', (e) => e.code)));
+      assert.strictEqual(outcomes.filter((o) => o === 'ok').length, 1, `exactly one wins: ${outcomes}`);
+      assert.ok(outcomes.every((o) => ['ok', 'CONCURRENT_RUN', 'MONTHLY_LIMIT_REACHED', 'RUN_IN_PROGRESS'].includes(o)), String(outcomes));
+      assert.strictEqual(await prisma.reportReanalysisRun.count({ where: { workspaceId: u.id, monthKey: key } }), 6, 'never 7');
+    });
+
+    await test('D3b the race itself: slot 6 taken by a parallel run while this one counted 5 -> refused by the unique key, nothing queued', async () => {
+      const u = await plannedUser('enterprise');
+      await reportedCall(u);
+      const { key } = rr.istMonth();
+      // Runs 1-4 plus slot 6 (committed by a parallel request): this request counts 5 and claims 6.
+      for (const n of [1, 2, 3, 4, 6]) await prisma.reportReanalysisRun.create({ data: { workspaceId: u.id, monthKey: key, runNumber: n, callsQueued: 1, createdAt: new Date(Date.now() - 2 * 86400000) } });
+      const before = await prisma.reportReanalysisRun.count({ where: { runNumber: { lte: 6 }, workspaceId: u.id } });
+      assert.strictEqual(before, 5);
+      assert.strictEqual(await refusal(() => rr.startBulkReanalysis(u.id, u.id)), 'CONCURRENT_RUN');
+      assert.strictEqual(await prisma.analysisJob.count({ where: { workspaceId: u.id, status: 'pending' } }), 0, 'the refused run queued nothing (rolled back)');
+      assert.strictEqual(await prisma.reportReanalysisRun.count({ where: { workspaceId: u.id } }), 5);
+    });
+
+    await test('D4 a run with nothing to re-analyse does not use a run', async () => {
+      const u = await plannedUser('enterprise');
+      const r = await post(u.id);
+      assert.deepStrictEqual([r.statusCode, r.body.data.queued, r.body.data.counted, r.body.data.status.used], [200, 0, false, 0]);
+      assert.strictEqual(await prisma.reportReanalysisRun.count({ where: { workspaceId: u.id } }), 0);
+    });
+
+    await test('D5 only calls of the last 30 days; human-corrected reports are never touched', async () => {
+      const u = await plannedUser('enterprise');
+      const recent = await reportedCall(u, { daysAgo: 2 });
+      const old = await reportedCall(u, { daysAgo: 45 });
+      const corrected = await reportedCall(u, { daysAgo: 3, reviewStatus: 'corrected' });
+      const { queued } = await rr.startBulkReanalysis(u.id, u.id);
+      assert.strictEqual(queued, 1);
+      const status = async (callId) => (await prisma.analysisJob.findUnique({ where: { callId } })).status;
+      assert.deepStrictEqual([await status(recent), await status(old), await status(corrected)], ['pending', 'completed', 'completed']);
+      assert.strictEqual(rr.BULK_REANALYSIS_MAX_CALLS, 1000, 'AI cost cap per run');
+    });
+
+    await test('D6 a new run is refused while the previous one is still working', async () => {
+      const u = await plannedUser('enterprise');
+      await reportedCall(u);
+      await rr.startBulkReanalysis(u.id, u.id);
+      assert.strictEqual(await refusal(() => rr.startBulkReanalysis(u.id, u.id)), 'RUN_IN_PROGRESS');
+      assert.strictEqual((await rr.bulkReanalysisStatus(u.id)).used, 1, 'the refused click used nothing');
+      await finishJobs(u);
+      assert.strictEqual(await refusal(() => rr.startBulkReanalysis(u.id, u.id)), null, 'allowed once it has finished');
+    });
+
+    await test('D7 the owner account is not limited (and is not on a plan)', async () => {
+      const owner = await plannedUser('admin', { email: `owner-${crypto.randomUUID().slice(0, 8)}@claritiy-test.co.in` });
+      await reportedCall(owner);
+      for (let i = 0; i < 8; i++) {
+        assert.strictEqual((await rr.startBulkReanalysis(owner.id, owner.id)).queued, 1, `owner run ${i + 1}`);
+        await finishJobs(owner);
+      }
+      const s = await rr.bulkReanalysisStatus(owner.id);
+      assert.deepStrictEqual([s.allowed, s.unlimited, s.remaining], [true, true, null]);
+    });
+
+    await test('D8 the month is the calendar month in India time', async () => {
+      assert.strictEqual(rr.istMonth(new Date('2026-11-30T18:29:00Z')).key, '2026-11', '23:59 IST on 30 Nov');
+      assert.strictEqual(rr.istMonth(new Date('2026-11-30T18:30:00Z')).key, '2026-12', '00:00 IST on 1 Dec');
+      assert.strictEqual(rr.istMonth(new Date('2026-11-15T00:00:00Z')).resetsAt.toISOString(), '2026-11-30T18:30:00.000Z');
+      assert.strictEqual(rr.istMonth(new Date('2026-12-20T00:00:00Z')).key, '2026-12');
+      assert.strictEqual(rr.istMonth(new Date('2026-12-31T18:30:00Z')).key, '2027-01', 'year change');
+    });
   } finally {
+    await prisma.reportReanalysisRun.deleteMany({ where: { workspaceId: { in: users } } }).catch(() => {});
     await prisma.analysisJob.deleteMany({ where: { workspaceId: { in: users } } }).catch(() => {});
     await prisma.callResult.deleteMany({ where: { call: { userId: { in: users } } } }).catch(() => {});
     await prisma.callResult.deleteMany({ where: { workspaceId: { in: users } } }).catch(() => {});

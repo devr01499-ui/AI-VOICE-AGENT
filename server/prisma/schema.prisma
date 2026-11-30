@@ -1407,6 +1407,23 @@ model KycEmailLog {
   @@map("kyc_email_logs")
 }
 
+/// One "re-analyse the last 30 days" run (Reports). Enterprise only, at most 6 per calendar month
+/// (IST) per workspace: runNumber 1..6 and the unique key make a 7th run impossible, even when two
+/// requests arrive together (owner decision 2026-11-27). The owner account is not limited: its runs are numbered from 101.
+model ReportReanalysisRun {
+  id          String   @id @default(uuid())
+  workspaceId String   @map("workspace_id")
+  actorUserId String?  @map("actor_user_id")
+  monthKey    String   @map("month_key") // "YYYY-MM" in Asia/Kolkata
+  runNumber   Int      @map("run_number")
+  callsQueued Int      @map("calls_queued")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@unique([workspaceId, monthKey, runNumber])
+  @@index([workspaceId, createdAt])
+  @@map("report_reanalysis_runs")
+}
+
 model CallResult {
   id               String    @id @default(uuid())
   callId           String    @unique @map("call_id")

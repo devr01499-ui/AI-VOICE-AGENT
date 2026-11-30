@@ -21,6 +21,7 @@ import { logAuditEvent } from '../utils/auditLogger';
 import { REPORT_BLUEPRINTS } from '../config/reportBlueprints';
 import { calculateRubricScore } from '../utils/rubricScorer';
 import { AnalysisService } from '../services/AnalysisService';
+import { BulkReanalysisError, bulkReanalysisStatus, startBulkReanalysis } from '../services/ReportReanalysisService';
 import { getWorkspaceDayBounds, formatDateInTimezone, sanitizeTimezone } from '../lib/calendar/timezone';
 import { z } from 'zod';
 
@@ -573,6 +574,50 @@ const handleCsvExport = async (req: Request, res: Response, next: NextFunction):
 
 router.get('/export/csv', handleCsvExport);
 router.get('/export.csv', handleCsvExport);
+
+// ─────────────────────────────────────────────────────────────
+// "Re-analyse the last 30 days": Enterprise only, 6 runs per month (services/ReportReanalysisService).
+// Registered before /:callId so the path is not read as a call id.
+// ─────────────────────────────────────────────────────────────
+router.get('/reanalyze-recent', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const workspaceId = (req as any).effectiveWorkspaceId || (req as any).userId;
+    res.json({ success: true, data: await bulkReanalysisStatus(workspaceId) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/reanalyze-recent', requireEditor, aiFeatureLimiter, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  const workspaceId = (req as any).effectiveWorkspaceId || (req as any).userId;
+  const actorUserId = (req as any).userId;
+  try {
+    const { queued, runNumber } = await startBulkReanalysis(workspaceId, actorUserId);
+    if (queued > 0) {
+      await logAuditEvent({
+        workspaceOwnerId: workspaceId,
+        actorUserId,
+        action: 'CALL_REPORTS_BULK_REANALYSIS',
+        metadata: { queued, runNumber },
+      });
+    }
+    res.json({
+      success: true,
+      data: { queued, counted: runNumber !== null, status: await bulkReanalysisStatus(workspaceId) },
+      message: queued > 0
+        ? `${queued} call${queued === 1 ? '' : 's'} queued for a fresh report.`
+        : 'No call of the last 30 days needed a new report; this did not use a run.',
+    });
+  } catch (err) {
+    if (err instanceof BulkReanalysisError) {
+      // 403 (not 429) for the monthly limit: the app shows this exact message (429 is shown as a generic rate limit).
+      const statusCode = err.code === 'PLAN_NOT_INCLUDED' || err.code === 'MONTHLY_LIMIT_REACHED' ? 403 : 409;
+      res.status(statusCode).json({ success: false, error: err.message, code: err.code, data: await bulkReanalysisStatus(workspaceId) });
+      return;
+    }
+    next(err);
+  }
+});
 
 // ─────────────────────────────────────────────────────────────
 // 5. GET /api/v2/reports/:callId — Detailed report with transcript

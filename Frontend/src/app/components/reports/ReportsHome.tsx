@@ -2,12 +2,13 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   FileText, Search, Download, RefreshCw, AlertTriangle,
   CheckCircle2, Phone, ChevronRight, Layers, 
-  ShieldCheck, BarChart3, ArrowDownLeft, ArrowUpRight as ArrowUpRightIcon
+  ShieldCheck, BarChart3, ArrowDownLeft, ArrowUpRight as ArrowUpRightIcon, Sparkles, Lock
 } from 'lucide-react';
 import {
   reportsApi,
   type ReportListItem,
   type ReportsSummary,
+  type BulkReanalysisStatus,
   fetchAgents,
   type ApiAgent,
   fetchCalendarBatches
@@ -45,6 +46,12 @@ function ReportsHomeInner({ userRole = 'owner' }: ReportsHomeProps) {
   const [hasMore, setHasMore] = useState(false);
   const [selectedCallId, setSelectedCallId] = useState<string | null>(null);
   const [showBlueprintsModal, setShowBlueprintsModal] = useState(false);
+  // "Re-analyse the last 30 days": the server decides everything (plan, 6 runs a month).
+  const [bulk, setBulk] = useState<BulkReanalysisStatus | null>(null);
+  const [bulkRunning, setBulkRunning] = useState(false);
+  const loadBulk = useCallback(() => {
+    reportsApi.getBulkReanalysisStatus().then(setBulk).catch(() => setBulk(null));
+  }, []);
 
   const getDateFilterValues = () => {
     if (dateRange === 'all') return { dateFrom: undefined, dateTo: undefined };
@@ -122,6 +129,7 @@ function ReportsHomeInner({ userRole = 'owner' }: ReportsHomeProps) {
   }, [selectedStatus, selectedLabel, selectedBatchId, selectedDirection, onlyReviewNeeded, selectedAgentId, dateRange, cursor]);
 
   useEffect(() => {
+    loadBulk();
     fetchAgents().then(setAgents).catch(() => {});
     fetchCalendarBatches().then((b) => setBatches(Array.isArray(b) ? b : [])).catch(() => {});
   }, []);
@@ -150,6 +158,28 @@ function ReportsHomeInner({ userRole = 'owner' }: ReportsHomeProps) {
       alert('Failed to download CSV: ' + (err?.message || 'Download error. Please check your network connection and retry.'));
     } finally {
       setExportingCsv(false);
+    }
+  };
+
+  const bulkResetDate = bulk ? new Date(bulk.resetsAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }) : '';
+  const handleBulkReanalysis = async () => {
+    if (!bulk?.allowed) return;
+    const cost = bulk.unlimited ? 'Your account is not limited.' : `This uses 1 of your ${bulk.limit} runs this month (${bulk.remaining} left).`;
+    if (!window.confirm(`Create fresh AI reports for your calls from the last ${bulk.days} days (newest first, up to ${bulk.maxCalls.toLocaleString('en-IN')} calls)? Reports you corrected by hand are not changed. ${cost}`)) return;
+    try {
+      setBulkRunning(true);
+      const out = await reportsApi.startBulkReanalysis();
+      setBulk(out.status);
+      alert(out.queued > 0
+        ? `${out.queued} call${out.queued === 1 ? '' : 's'} queued. New reports appear here over the next minutes.`
+        : 'No call of the last 30 days needed a new report. This did not use a run.');
+      loadSummary();
+      loadReports(true);
+    } catch (err: any) {
+      alert(err?.message || 'The re-analysis could not be started. Please try again.');
+      loadBulk();
+    } finally {
+      setBulkRunning(false);
     }
   };
 
@@ -219,8 +249,27 @@ function ReportsHomeInner({ userRole = 'owner' }: ReportsHomeProps) {
             className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold hover:border-slate-300 dark:hover:border-slate-600 transition-colors flex items-center gap-1.5"
           >
             <Layers className="w-4 h-4 text-indigo-500" />
-            Blueprint Catalog (15)
+            Blueprint Catalog
           </button>
+
+          {bulk && (
+            <button
+              onClick={handleBulkReanalysis}
+              disabled={!bulk.allowed || bulkRunning}
+              title={bulk.message || (bulk.unlimited ? 'Not limited for your account' : `${bulk.remaining} of ${bulk.limit} runs left this month (resets ${bulkResetDate})`)}
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold hover:border-slate-300 dark:hover:border-slate-600 disabled:opacity-60 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5"
+            >
+              {bulk.refusal === 'PLAN_NOT_INCLUDED' ? <Lock className="w-4 h-4 text-slate-400" /> : <Sparkles className={`w-4 h-4 text-indigo-500 ${bulkRunning ? 'animate-pulse' : ''}`} />}
+              <span>Re-analyse last {bulk.days} days</span>
+              <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                {bulk.refusal === 'PLAN_NOT_INCLUDED' ? 'Enterprise'
+                  : bulk.unlimited ? ''
+                    : bulk.refusal === 'MONTHLY_LIMIT_REACHED' ? `0 left · resets ${bulkResetDate}`
+                      : bulk.refusal === 'RUN_IN_PROGRESS' ? 'running…'
+                        : `${bulk.remaining}/${bulk.limit} left`}
+              </span>
+            </button>
+          )}
 
           <button
             onClick={handleExportCsv}
