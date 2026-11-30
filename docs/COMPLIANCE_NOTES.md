@@ -103,6 +103,12 @@ The product is sold by an Indian business to Indian businesses calling Indian nu
   - not spoofing caller ID.
 - **Keep the US sections** only as "If you call numbers outside India", or remove them if the product only allows Indian destinations (the batch campaign screen accepts Indian mobile numbers only).
 
+## Search landing pages (2026-11-30, feat/seo-signups)
+- /ai-receptionist, /ai-telecaller, /hindi-ai-voice-agent, /conversational-ivr and /blog/ai-voice-agent-cost-india (text in `Frontend/src/app/data/contentPages.json`) only repeat facts already stated on /faq and in lib/plans.ts: languages, one call at a time, batch campaigns up to 5,000 contacts dialling 9 am–9 pm IST, retries, opt-out list, consent confirmation, transfers, WhatsApp only after a yes, recording off by default with a notice, 90-day recording deletion, +91 number after KYC, no BYO carrier/SIP. Prices are filled from lib/plans.ts at build time.
+- No outcome figures, no latency numbers, no competitor names, no testimonials. The minute estimates on the cost post are labelled as examples ("if a call takes 2 to 3 minutes").
+- The telecaller page states that DND (NCPR) scrubbing and DLT registration stay with the customer and that the product is not meant for cold-calling people who never agreed to be called. The Hindi sample call is labelled as an illustration.
+- Lawyer: please include these pages in the website review (step 27).
+
 ## Website content pass (2026-11-22): guarded by `npm run test:marketing-claims` and the build gate
 - **Removed** (no evidence, or the code proved them false):
   - six invented customer testimonials (replaced by clearly labelled example setups);
