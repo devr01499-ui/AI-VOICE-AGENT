@@ -112,6 +112,15 @@ else {
   if (shell.includes('class="cv-prerender"')) problems.push('app.html carries page content');
   if (!shell.includes('cv-splash')) problems.push('app.html lost the first-paint splash');
 }
+// Both vercel.json files must send unknown URLs to the app shell. Checked locally and in GitHub CI only:
+// inside Vercel's own build (VERCEL=1) the project's vercel.json is not readable as committed, and this
+// check failed three production deployments on 2026-11-30 although the files were correct.
+if (!process.env.VERCEL) {
+  for (const cfg of ['../vercel.json', '../../vercel.json']) {
+    const f = path.resolve(here, cfg);
+    if (fs.existsSync(f) && !/"destination": "\/app\.html"/.test(fs.readFileSync(f, 'utf-8'))) problems.push(`${path.relative(path.resolve(here, '../..'), f)}: SPA rewrite does not point at /app.html`);
+  }
+}
 
 // 3. Voice AI Index hub and topics
 const hub = read('voice-ai-index');
