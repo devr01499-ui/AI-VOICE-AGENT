@@ -37,6 +37,12 @@
 - Use cases: https://www.claritiy.com/use-cases
 - Voices and languages: https://www.claritiy.com/voices
 - AI voice agent software: https://www.claritiy.com/ai-voice-agent-software
+- AI receptionist (inbound calls, bookings, messages, transfers): https://www.claritiy.com/ai-receptionist
+- AI telecaller (outbound follow-ups, reminders and confirmations within TRAI calling hours): https://www.claritiy.com/ai-telecaller
+- Hindi and Hinglish AI voice agent: https://www.claritiy.com/hindi-ai-voice-agent
+- Conversational IVR alternative (IVR menu vs AI voice agent): https://www.claritiy.com/conversational-ivr
+- What an AI voice agent costs in India (per-minute pricing explained): https://www.claritiy.com/blog/ai-voice-agent-cost-india
+- Industry pages: https://www.claritiy.com/use-cases/healthcare, https://www.claritiy.com/use-cases/finance, https://www.claritiy.com/use-cases/ecommerce, https://www.claritiy.com/use-cases/realestate, https://www.claritiy.com/use-cases/insurance, https://www.claritiy.com/use-cases/logistics, https://www.claritiy.com/use-cases/bpo, https://www.claritiy.com/use-cases/saas
 - Developer docs (REST API and webhooks): https://www.claritiy.com/docs
 - Blog: https://www.claritiy.com/blog
 - Security: https://www.claritiy.com/security
