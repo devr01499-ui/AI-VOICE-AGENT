@@ -1,0 +1,368 @@
+{
+  "_note": "Text of the blog posts and search landing pages. pages/ContentPage.tsx shows it to visitors and scripts/prerender-seo.js writes the same words into the crawler HTML. Title, description and H1 live in seoPages.json. Every statement must be true of the product today (docs/COMPLIANCE_NOTES.md, Marketing claims): no outcome figures, no latency numbers, no competitor names. {placeholders} are filled from lib/plans.ts. Inline: **bold** and [text](/path).",
+  "pages": {
+    "blog/how-to-reduce-cod-rto": {
+      "kind": "blog",
+      "readTime": "6 min read",
+      "published": "2026-07-23",
+      "updated": "2026-11-30",
+      "summary": "Call every cash-on-delivery buyer before the parcel ships. A short automated call in Hindi, English or Hinglish confirms the buyer still wants the order, checks the address and landmark, and flags numbers that never answer. Orders that are cancelled or unreachable can be held back before you pay for shipping both ways.",
+      "blocks": [
+        { "h2": "Why COD orders come back" },
+        { "p": "Cash on delivery is popular with Indian shoppers because they pay only when the parcel arrives. The flip side is RTO (return to origin): parcels refused at the door or never delivered. The usual reasons are simple. The buyer changed their mind, ordered on impulse, gave a wrong or incomplete address, or was not home." },
+        { "p": "Every returned parcel costs you shipping twice, ties up stock for days and can damage packaging. Most of these returns can be spotted before dispatch, if someone asks the buyer." },
+        { "h2": "Why manual confirmation calls are hard to keep up" },
+        { "ol": [
+          "**Timing:** a calling team works office hours, so many orders are confirmed late or not at all.",
+          "**Volume:** order spikes during sales and festivals need more callers than you can hire for a few weeks.",
+          "**Language:** buyers across the country prefer Hindi, English or their regional language, often mixed."
+        ] },
+        { "h2": "How an automated confirmation call works" },
+        { "ul": [
+          "**Trigger:** your store or OMS sends each new COD order to the agent through the Claritiy Voice API, or you upload the day's COD orders as a batch campaign.",
+          "**Conversation:** the agent calls from your +91 number, in the buyer's language, and confirms the order, the address and landmark, and a good delivery time.",
+          "**Retries:** busy and unanswered numbers are tried again automatically, up to 3 attempts at least 10 minutes apart, only between 9 am and 9 pm IST.",
+          "**Result:** confirmed, cancelled or unreachable, with any address note, goes back to your store or shipping tool through a signed webhook, so your team decides what to ship."
+        ] },
+        { "h2": "What to put in the agent's instructions" },
+        { "ol": [
+          "Introduce your brand and say it is an automated call.",
+          "Read out the product and the order value, and ask the buyer to confirm.",
+          "Ask for a nearby landmark if the address looks incomplete.",
+          "Ask for a good delivery time.",
+          "If the buyer wants to cancel, accept it politely and record it."
+        ] },
+        { "faq": [
+          { "q": "How soon after an order is the confirmation call placed?", "a": "You decide. Send each order through the API as it is created and the call is placed straight away within calling hours, or run one campaign a day for all of yesterday's COD orders." },
+          { "q": "What if the buyer does not pick up?", "a": "The number is retried automatically, up to 3 attempts at least 10 minutes apart. If it still does not answer, the order is marked unreachable so your team can decide whether to ship it." },
+          { "q": "How much does it cost?", "a": "Plans start {lowestPlan}, and each answered call uses its started minutes; a short confirmation call usually uses one. Unanswered calls cost nothing." }
+        ] },
+        { "cta": true }
+      ],
+      "related": [
+        ["/use-cases/ecommerce", "COD confirmation calls for D2C brands"],
+        ["/ai-telecaller", "AI telecaller for outbound calls"],
+        ["/blog/ai-voice-agent-cost-india", "What an AI voice agent costs in India"]
+      ]
+    },
+    "blog/healthcare-ai-calling": {
+      "kind": "blog",
+      "readTime": "5 min read",
+      "published": "2026-07-23",
+      "updated": "2026-11-30",
+      "summary": "Clinics use AI voice agents to answer every call, share timings and fees from their own documents, book appointments on the doctor's Google Calendar and remind patients the day before. The agent never gives medical advice; it offers a call-back from the doctor instead.",
+      "blocks": [
+        { "h2": "The problem: one receptionist, two queues" },
+        { "p": "A receptionist has to look after the patients at the counter and the phone at the same time. In the morning rush, calls go unanswered and appointment requests are lost." },
+        { "h2": "What the AI receptionist handles" },
+        { "ul": [
+          "**Every incoming call:** answered in Hindi, English or the caller's language, including after hours.",
+          "**Questions:** timings, fees and preparation instructions, read from your clinic's documents.",
+          "**Bookings:** free slots checked and appointments booked on Google Calendar, within your working hours and gaps.",
+          "**Reminders:** a call the day before to confirm the patient is coming."
+        ] },
+        { "h2": "Safety rules to write into the instructions" },
+        { "ul": [
+          "Never diagnose or give medical advice; offer a call-back from the doctor.",
+          "For chest pain or other emergencies, tell the caller to call 112 or go to the nearest hospital.",
+          "Say it is an AI assistant at the start of the call."
+        ] },
+        { "h2": "Patient privacy" },
+        { "p": "Call audio travels over encrypted connections. Recording is off by default; if you switch it on, patients hear a notice, and recordings are deleted after 90 days at the latest. You can mask personal details in transcripts and choose how long call data is kept." },
+        { "cta": true }
+      ],
+      "related": [
+        ["/use-cases/healthcare", "AI receptionist and appointment calls for clinics"],
+        ["/ai-receptionist", "AI receptionist for Indian businesses"],
+        ["/hindi-ai-voice-agent", "Hindi AI voice agent"]
+      ]
+    },
+    "blog/fintech-collections-ai": {
+      "kind": "blog",
+      "readTime": "8 min read",
+      "published": "2026-07-23",
+      "updated": "2026-11-30",
+      "summary": "Lenders use AI voice agents to remind borrowers before an EMI is due. The agent confirms it is speaking to the borrower, states the amount and due date, asks when they will pay and records the answer, without pressure or threats. The promised date reaches your loan system automatically.",
+      "blocks": [
+        { "h2": "Why a courtesy reminder works" },
+        { "p": "Many missed EMIs are simply forgotten. A friendly call a few days before the due date gives borrowers time to arrange funds, and it is far gentler than a recovery call after the date has passed." },
+        { "h2": "Rules every reminder call should follow" },
+        { "ul": [
+          "**Identity first:** confirm you are speaking to the borrower before mentioning any amount. If not, end the call politely.",
+          "**Be clear:** say who is calling, that it is an automated call, and why.",
+          "**No pressure:** never threaten, shame or use words like \"default\" in a courtesy reminder.",
+          "**Permitted hours:** keep recovery calls within the hours RBI expects (8 am to 7 pm). Claritiy Voice campaigns never dial outside 9 am to 9 pm IST.",
+          "**Respect opt-outs:** anyone on your opt-out list is skipped automatically."
+        ] },
+        { "h2": "How to set it up in Claritiy Voice" },
+        { "ol": [
+          "Start from the EMI Due-Date Reminder template and add your lender's name and helpline.",
+          "In Post-Call Data Extraction, add fields for the promised payment date and any hardship mentioned.",
+          "Upload the list of upcoming dues as a batch campaign, or send each loan through the API.",
+          "Add a webhook so each result reaches your loan system, signed so you can verify it."
+        ] },
+        { "faq": [
+          { "q": "Can the agent take a payment on the call?", "a": "No. It reminds and records the borrower's answer. Borrowers pay through your usual app, bank or payment link from your own system." },
+          { "q": "What if the borrower says they are in difficulty?", "a": "The agent records it and offers a call-back from your team, so a person handles the conversation about options." }
+        ] },
+        { "cta": true }
+      ],
+      "related": [
+        ["/use-cases/finance", "EMI reminder and KYC follow-up calls for lenders"],
+        ["/ai-telecaller", "AI telecaller for outbound calls"],
+        ["/hindi-ai-voice-agent", "Hindi AI voice agent"]
+      ]
+    },
+    "blog/ai-voice-agent-cost-india": {
+      "kind": "blog",
+      "readTime": "5 min read",
+      "published": "2026-11-30",
+      "updated": "2026-11-30",
+      "summary": "At Claritiy Voice an AI voice agent costs {perMinuteRange} per minute, depending on the plan, with speech, AI and telephony included. Plans are one-time minute packs ({plans}), each valid {validity} days with a local +91 number after KYC. Each answered call uses its started minutes, and calls that are never answered cost nothing.",
+      "blocks": [
+        { "h2": "What you pay for in an AI phone call" },
+        { "p": "Every AI phone call has three parts: the phone line (telephony), the AI that listens, understands and speaks, and the platform that runs your agent, its knowledge base and its reports. Some services price these parts separately, so the per-minute rate on the page is not what you end up paying. Claritiy Voice puts all three into one minute price, with no subscription, no overage and no separate AI or speech fees." },
+        { "h2": "Plans and the effective price per minute" },
+        { "planTable": true },
+        { "p": "Every plan includes one local +91 number after KYC, the knowledge base, Google Calendar booking, batch campaigns, webhooks and the REST API. Each plan runs one call at a time for now." },
+        { "h2": "How minutes are counted" },
+        { "p": "Each answered call uses its started minutes, with a minimum of one minute: a 1 minute 35 second call uses 2 minutes. Calls that are never answered use nothing, so busy numbers and retries in a campaign do not eat into your minutes." },
+        { "h2": "Estimate how many minutes you need" },
+        { "p": "Multiply the answered calls you expect in a month by the minutes each one uses. Three examples:" },
+        { "ul": [
+          "**COD confirmation:** a short confirmation call usually uses one minute, so 600 answered confirmations a month use about 600 minutes.",
+          "**Clinic receptionist:** if a booking call takes 2 to 3 minutes, 400 calls a month use 800 to 1,200 minutes.",
+          "**EMI reminders:** if a reminder takes about 2 minutes and 7 in 10 borrowers answer, a list of 1,000 uses about 1,400 minutes."
+        ] },
+        { "p": "Plans are valid {validity} days, so choose the plan whose minutes cover a month of calls. You can see the minutes left at any time in the dashboard." },
+        { "h2": "Costs outside the minute price" },
+        { "ul": [
+          "**WhatsApp messages** that your agent sends from your own WhatsApp Business number are billed by Meta to your business directly.",
+          "**Your own tools,** such as a CRM you connect through webhooks, keep their own pricing."
+        ] },
+        { "h2": "What it costs to try" },
+        { "p": "Nothing. Creating an account and building agents is free, and you can chat with your agent in the browser before you pay. Real phone calls start when you buy a plan and your KYC and +91 number are in place." },
+        { "faq": [
+          { "q": "Is there a monthly subscription?", "a": "No. Plans are one-time minute packs valid {validity} days. When the minutes are used up or the {validity} days pass, whichever comes first, calls stop until you buy another plan." },
+          { "q": "What happens to my number when a plan ends?", "a": "Your +91 number is kept for {grace} days after the plan ends, so renew within that time to keep it." },
+          { "q": "Do unanswered or failed calls use minutes?", "a": "No. Only answered calls use minutes. Calls that are never answered use nothing." },
+          { "q": "Are speech and AI charged separately?", "a": "No. Speech, AI and telephony are all included in the minute price." }
+        ] },
+        { "cta": true }
+      ],
+      "related": [
+        ["/pricing", "Plans and pricing"],
+        ["/ai-telecaller", "AI telecaller for outbound calls"],
+        ["/ai-receptionist", "AI receptionist for Indian businesses"]
+      ]
+    },
+    "hindi-ai-voice-agent": {
+      "kind": "landing",
+      "eyebrow": "Hindi · Hinglish · 5 more Indian languages",
+      "summary": "Claritiy Voice is an AI voice agent that holds real phone conversations in Hindi, English and Hinglish, as well as Bengali, Kannada, Malayalam, Gujarati and Tamil. With automatic language detection it answers in the language the caller uses, on your own +91 number, following instructions you write in plain words.",
+      "blocks": [
+        { "h2": "Why Hindi callers hang up on English-only bots" },
+        { "p": "Most Indian callers do not speak textbook Hindi or textbook English on the phone. They mix the two in one sentence: \"Kal ka appointment cancel karna hai, can you do Thursday?\" A keypad IVR or an English-only voice bot cannot follow that, so callers press 0, wait for a person or hang up." },
+        { "p": "An AI voice agent built for Indian calls listens to the whole sentence, understands the request in whichever language it comes, and answers in the same style. Callers can interrupt at any time: the agent stops talking, listens and answers the new question." },
+        { "h2": "What a Hindi AI voice agent can do for your business" },
+        { "ul": [
+          "**Answer inbound calls** on your +91 number day and night, with timings, prices and policies taken from your own documents.",
+          "**Book appointments** on Google Calendar during the call, within the working hours you set.",
+          "**Confirm orders:** call cash-on-delivery buyers before dispatch to confirm the order and the address. [See COD confirmation calls](/use-cases/ecommerce).",
+          "**Send reminders** for EMIs, appointments, renewals and site visits as batch campaigns, only between 9 am and 9 pm IST.",
+          "**Hand over to a person:** transfer the call to your team's number when the caller asks for someone."
+        ] },
+        { "h2": "An example call in Hinglish" },
+        { "dialogue": [
+          { "speaker": "AI Agent", "text": "Namaste, Lotus Clinic. Main Priya, AI assistant, bol rahi hoon. Appointment book karna hai?" },
+          { "speaker": "Patient", "text": "Haan, Dr. Rao ke saath kal ka appointment chahiye." },
+          { "speaker": "AI Agent", "text": "Kal Dr. Rao 10:30 am aur 12 baje free hain. Kaunsa time theek rahega?" },
+          { "speaker": "Patient", "text": "10:30 theek hai." },
+          { "speaker": "AI Agent", "text": "Done. Kal 10:30 am, Dr. Rao ke saath aapka appointment book ho gaya hai." }
+        ] },
+        { "p": "This is an illustration of a clinic receptionist agent; your agent says what your instructions tell it to." },
+        { "h2": "Languages and voices" },
+        { "p": "Your agent speaks English, Hindi, Bengali, Kannada, Malayalam, Gujarati and Tamil. Set one language per agent, or switch on automatic detection so the agent replies in the caller's language and copes with Hinglish. Choose from 30 male and female voices and [hear each one](/voices) before you pick." },
+        { "h2": "How to set up a Hindi voice agent" },
+        { "ol": [
+          "Create a free account and start from one of 17 templates, such as clinic receptionist, COD confirmation or EMI reminder.",
+          "Write what the agent should say and do in plain words: its greeting, the questions to ask, and when to transfer.",
+          "Set the language to Hindi, or to automatic detection for callers who mix Hindi and English, and choose a voice.",
+          "Upload your price list, policies or FAQ so answers come from your own documents.",
+          "Chat with the agent in the browser to check its answers. Real calls start once you buy a plan, complete KYC and get your +91 number."
+        ] },
+        { "h2": "Pricing" },
+        { "p": "One-time minute plans valid {validity} days: {plans}. Each includes one local +91 number after KYC, and speech, AI and telephony are all in the minute price. [Compare the plans](/pricing)." },
+        { "faq": [
+          { "q": "Can the agent speak only Hindi?", "a": "Yes. Set the agent's language to Hindi and it holds the conversation in Hindi. With automatic detection it follows the caller instead, including when they switch between Hindi and English." },
+          { "q": "Does it understand Hinglish?", "a": "Yes. With automatic language detection the agent understands callers who mix Hindi and English in the same sentence and replies in the same style." },
+          { "q": "Will callers know they are talking to an AI?", "a": "You decide how your agent introduces itself in its instructions. We recommend that every agent says it is an AI assistant at the start of the call; for many uses, such as lending and telemarketing, the law expects it." },
+          { "q": "Can I try it before paying?", "a": "Yes. Creating an account and building agents costs nothing, and you can chat with your agent in the browser straight away. Real phone calls start when you buy a plan, {lowestPlan}." }
+        ] },
+        { "cta": true }
+      ],
+      "related": [
+        ["/voices", "Hear the 30 voices"],
+        ["/ai-receptionist", "AI receptionist"],
+        ["/ai-telecaller", "AI telecaller"],
+        ["/use-cases/healthcare", "AI receptionist for clinics"]
+      ]
+    },
+    "ai-receptionist": {
+      "kind": "landing",
+      "eyebrow": "Inbound calls · Bookings · Messages · Transfers",
+      "summary": "An AI receptionist is a voice agent that answers your business phone. The Claritiy Voice receptionist picks up on your +91 number in Hindi, English or the caller's language, answers questions from your own documents, books appointments on Google Calendar, takes messages, and transfers the call to a person when needed.",
+      "blocks": [
+        { "h2": "Missed calls are missed customers" },
+        { "p": "When the front desk is busy with walk-ins, at lunch or closed for the night, calls ring out. Many callers will not leave a voicemail or try again later; they call the next business on the list. A receptionist that never takes a break means every call is answered and every request is written down." },
+        { "h2": "What the AI receptionist does on each call" },
+        { "ul": [
+          "**Answers questions** about timings, prices, location and policies from the documents you upload, never from guesswork.",
+          "**Books appointments** on your Google Calendar, within the working hours and gaps you set.",
+          "**Takes messages** with the caller's name, number, reason and urgency, so your team can call back.",
+          "**Transfers to a person** on your team's mobile or landline when the caller asks for one, or for anything you decide a person should handle.",
+          "**Sends a WhatsApp follow-up,** such as a booking confirmation, from your own WhatsApp Business number, only after the caller says yes.",
+          "**Logs every call:** a summary and transcript in Call History, which can also be sent to your systems through a signed webhook."
+        ] },
+        { "h2": "Who uses an AI receptionist" },
+        { "ul": [
+          "[Clinics and hospitals](/use-cases/healthcare): appointment booking, preparation instructions and day-before reminders.",
+          "[Real estate teams](/use-cases/realestate): answering property enquiries and booking site visits.",
+          "[Support teams and call centres](/use-cases/bpo): overflow at peak times and messages after hours.",
+          "Salons, coaching centres and other service businesses: bookings and common questions while staff are busy."
+        ] },
+        { "h2": "AI receptionist, IVR menu or voicemail?" },
+        { "table": {
+          "head": ["", "AI receptionist", "IVR menu", "Voicemail"],
+          "rows": [
+            ["Understands what the caller says", "Yes, in Hindi, English and 5 more languages", "No, keypad options only", "No"],
+            ["Books an appointment during the call", "Yes, on Google Calendar", "No", "No"],
+            ["Answers questions", "From your own documents", "Pre-recorded messages only", "No"],
+            ["Hands over to a person", "Transfers to your team's number", "Puts the caller in a queue", "Call-back only"],
+            ["What you get after the call", "Outcome, summary and transcript", "A log of key presses", "A recording to listen to"]
+          ]
+        } },
+        { "h2": "Set it up in an afternoon" },
+        { "ol": [
+          "Create a free account and pick the closest template, for example Medical Clinic Receptionist.",
+          "Add your business name, timings and the questions callers usually ask.",
+          "Upload your price list or FAQ, and connect Google Calendar if you take bookings.",
+          "Add a transfer step with your team's number for callers who need a person.",
+          "Test it in the browser. Real calls start once you buy a plan, complete KYC and get your +91 number."
+        ] },
+        { "h2": "Pricing" },
+        { "p": "One-time minute plans valid {validity} days: {plans}. Each answered call uses its started minutes; calls that are never answered use nothing. [See all plan details](/pricing)." },
+        { "faq": [
+          { "q": "Does it work on my existing phone number?", "a": "Every paid plan includes one local Indian (+91) business number on our integrated carrier network, set up in the dashboard after KYC. Bring-your-own carrier and SIP trunk connections are not available at the moment." },
+          { "q": "Can it answer two calls at the same time?", "a": "Not yet. Every plan handles one call at a time per account for now, so every conversation gets full quality." },
+          { "q": "What if nobody on my team answers a transfer?", "a": "The caller hears a short message and you get a call-back notification, so nobody is left waiting." },
+          { "q": "Are calls recorded?", "a": "Only if you switch recording on for an agent; it is off by default. When it is on, callers hear a short notice at the start of the call, and recordings are deleted automatically after 90 days at the latest." }
+        ] },
+        { "cta": true }
+      ],
+      "related": [
+        ["/use-cases/healthcare", "AI receptionist for clinics"],
+        ["/hindi-ai-voice-agent", "Hindi AI voice agent"],
+        ["/conversational-ivr", "Replace your IVR menu"],
+        ["/guide", "Product guide with screenshots"]
+      ]
+    },
+    "ai-telecaller": {
+      "kind": "landing",
+      "eyebrow": "Outbound calls · Batch campaigns · TRAI calling hours",
+      "summary": "An AI telecaller is a voice agent that places outbound calls for you. Claritiy Voice calls your contacts one after another from your +91 number, in Hindi, English or their own language, asks the questions you set and records each answer, such as confirmed, interested, call back later or not reachable. Campaigns dial only between 9 am and 9 pm IST and skip anyone on your opt-out list.",
+      "blocks": [
+        { "h2": "What an AI telecaller is good at" },
+        { "p": "Telecalling teams spend most of the day on short, repetitive calls: confirming an order, reminding someone of a due date, asking a new enquiry two or three qualifying questions. These calls follow a script and need to happen on time, which is exactly the work an AI voice agent does well. Your team then spends its time on the conversations that need a person." },
+        { "ul": [
+          "**Lead follow-up:** call people who filled in your form, ask your qualifying questions and label each lead. [Real estate example](/use-cases/realestate).",
+          "**Order confirmation:** call cash-on-delivery buyers before dispatch. [COD confirmation calls](/use-cases/ecommerce).",
+          "**Payment reminders:** polite EMI and due-date reminders with an identity check first. [EMI reminders](/use-cases/finance).",
+          "**Appointment and visit reminders:** confirm attendance the day before, or record a new time.",
+          "**Renewals:** remind customers before a policy or plan lapses. [Insurance renewals](/use-cases/insurance)."
+        ] },
+        { "h2": "How a calling campaign runs" },
+        { "ol": [
+          "Upload a CSV of up to 5,000 contacts, or send each contact through the REST API as it arrives.",
+          "Confirm that the contacts agreed to be called. The campaign then dials one contact after another, only between 9 am and 9 pm IST.",
+          "Busy and unanswered numbers are retried automatically, up to 3 attempts at least 10 minutes apart.",
+          "Each answered call ends with an outcome and the details you asked for, such as a promised date or a preferred time, taken from the conversation.",
+          "Results appear in the campaign overview and Call History, and can be sent to your CRM through a signed webhook."
+        ] },
+        { "h2": "Calling rules built in" },
+        { "ul": [
+          "**Calling hours:** campaigns never dial outside 9 am to 9 pm IST. A campaign still running at 9 pm pauses and carries on the next morning.",
+          "**Opt-outs:** anyone on your workspace's opt-out list is skipped.",
+          "**Consent:** you confirm consent before a campaign starts.",
+          "**Your part:** checking your list against the national DND (NCPR) registry and DLT registration remain your responsibility under TRAI rules."
+        ] },
+        { "h2": "What an AI telecaller does not do" },
+        { "ul": [
+          "It does not dial many numbers at once. Every plan places one call at a time for now, so a long list is worked through over the calling day.",
+          "It does not take payments on the call. It records the answer, and your own system sends the payment link.",
+          "It is not meant for cold-calling people who never agreed to hear from you."
+        ] },
+        { "h2": "Pricing" },
+        { "p": "One-time minute plans valid {validity} days: {plans}. Each answered call uses its started minutes, with a minimum of one minute, and calls that are never answered use nothing. [Work out how many minutes you need](/blog/ai-voice-agent-cost-india)." },
+        { "faq": [
+          { "q": "How many calls can it make in a day?", "a": "Calls run one after another between 9 am and 9 pm IST, so the number per day depends on how long each call lasts and how many people answer. A short confirmation call usually uses one minute." },
+          { "q": "Can it call in Hindi?", "a": "Yes. The agent speaks English, Hindi, Bengali, Kannada, Malayalam, Gujarati and Tamil, and with automatic detection it follows callers who mix Hindi and English." },
+          { "q": "Does it work with my CRM?", "a": "Yes, through webhooks and the API. Every finished call (outcome, extracted details, transcript) can be sent to your system with an HMAC-signed webhook, and Functions let the agent call your own APIs during the call." },
+          { "q": "Do unanswered calls use minutes?", "a": "No. Calls that are never answered use nothing; only answered calls use their started minutes." }
+        ] },
+        { "cta": true }
+      ],
+      "related": [
+        ["/hindi-ai-voice-agent", "Hindi AI voice agent"],
+        ["/blog/how-to-reduce-cod-rto", "How to cut COD RTO with confirmation calls"],
+        ["/blog/fintech-collections-ai", "Polite EMI reminders for lenders"],
+        ["/faq", "FAQ: KYC, numbers and calling rules"]
+      ]
+    },
+    "conversational-ivr": {
+      "kind": "landing",
+      "eyebrow": "No menus · No keypad · Natural conversation",
+      "summary": "A conversational IVR lets callers say what they need instead of pressing keys. Claritiy Voice replaces the menu altogether: an AI voice agent answers the call, understands the request in Hindi, English or five more Indian languages, answers from your documents, books, transfers or takes a message, and logs the outcome. There is no menu tree to build or maintain.",
+      "blocks": [
+        { "h2": "Why callers give up on IVR menus" },
+        { "p": "\"Press 1 for sales, press 2 for support.\" Callers have to listen to every option, guess which one fits and start again when they guess wrong. Many press 0 or hang up. Menus also go out of date: every new product, price or policy means recording new prompts and rebuilding the tree." },
+        { "h2": "IVR menu vs AI voice agent" },
+        { "table": {
+          "head": ["", "IVR menu", "AI voice agent"],
+          "rows": [
+            ["How the caller asks", "Presses keys or says a fixed keyword", "Speaks normally, in their own words"],
+            ["Languages", "One recording per language", "English, Hindi, Bengali, Kannada, Malayalam, Gujarati and Tamil, with automatic detection"],
+            ["Answering questions", "Plays pre-recorded messages", "Answers from your price list, policies and FAQ"],
+            ["Changing what it says", "Record new prompts, rebuild the menu", "Edit the instructions or upload a new document"],
+            ["Bookings", "Usually needs a person", "Books on Google Calendar during the call"],
+            ["Interruptions", "Caller waits for the prompt to finish", "Caller can cut in; the agent stops and listens"],
+            ["After the call", "A log of key presses", "Outcome, summary, extracted details and transcript"]
+          ]
+        } },
+        { "h2": "Keep a person one step away" },
+        { "p": "An AI voice agent should not handle everything. Add a transfer step so callers who ask for a person, want a refund or have a complaint reach your team. The agent tells the caller it is connecting them, and the call rings your team with your Claritiy number as caller ID. If nobody answers, the caller hears a short message and you get a call-back notification." },
+        { "h2": "Moving from an IVR to an AI voice agent" },
+        { "ol": [
+          "List the reasons people call you today. Your current IVR options are a good starting list.",
+          "Pick the closest of 17 templates and write one instruction per reason: what to answer, what to collect and when to transfer.",
+          "Upload the documents your IVR messages read out, such as timings, prices and policies.",
+          "Test the agent in the browser, then go live on your Claritiy +91 number once your plan and KYC are in place."
+        ] },
+        { "h2": "Pricing" },
+        { "p": "One-time minute plans valid {validity} days: {plans}. Speech, AI and telephony are all in the minute price, with no subscription. [See the plans](/pricing)." },
+        { "faq": [
+          { "q": "Does it connect to my current IVR or phone system?", "a": "Calls run on the local +91 business number included with your plan, set up in the dashboard after KYC. Bring-your-own carrier and SIP trunk connections are not available at the moment." },
+          { "q": "Can callers still reach a person?", "a": "Yes. Add a transfer step with your team's mobile or landline number and describe when to use it. You can also transfer any live call yourself from Live Monitoring." },
+          { "q": "How does the agent know what to say?", "a": "You write its instructions in plain words and upload your documents to the knowledge base. During the call the agent looks up the matching passage and answers from it." }
+        ] },
+        { "cta": true }
+      ],
+      "related": [
+        ["/ai-receptionist", "AI receptionist"],
+        ["/how-it-works", "How an AI phone call works"],
+        ["/use-cases/bpo", "AI voice agents for call centres"],
+        ["/ai-voice-agent-software", "AI voice agent software"]
+      ]
+    }
+  }
+}

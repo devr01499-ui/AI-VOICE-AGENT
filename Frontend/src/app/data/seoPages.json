@@ -11,6 +11,46 @@
       "description": "Call flows and agent templates for clinics, D2C brands, lenders, real estate, insurance, logistics, BPO and SaaS teams, step by step.",
       "h1": "Production Use Case Blueprints"
     },
+    "use-cases/healthcare": {
+      "title": "AI Receptionist for Clinics in India | Claritiy Voice",
+      "description": "An AI receptionist that answers clinic calls in Hindi, English and 5 more languages, books appointments on Google Calendar and reminds patients.",
+      "h1": "AI Receptionist and Appointment Calls for Clinics"
+    },
+    "use-cases/finance": {
+      "title": "AI EMI Reminder Calls for Lenders and NBFCs | Claritiy Voice",
+      "description": "AI voice agents that remind borrowers before the EMI is due, confirm identity first, record the promised date and call only between 9 am and 9 pm IST.",
+      "h1": "AI EMI Reminder and KYC Follow-Up Calls for Lenders"
+    },
+    "use-cases/ecommerce": {
+      "title": "Automated COD Confirmation Calls for D2C | Claritiy Voice",
+      "description": "Call every cash-on-delivery buyer before dispatch in Hindi, English or Hinglish: confirm the order, fix the address and flag unreachable buyers.",
+      "h1": "Automated COD Order Confirmation Calls for D2C Brands"
+    },
+    "use-cases/realestate": {
+      "title": "AI Calling for Real Estate Enquiries | Claritiy Voice",
+      "description": "An AI agent calls every property enquiry, asks about budget, location and timeline, books the site visit and sends the answers to your CRM.",
+      "h1": "AI Calling for Real Estate Leads and Site Visits"
+    },
+    "use-cases/insurance": {
+      "title": "AI Renewal Reminder Calls for Insurance | Claritiy Voice",
+      "description": "AI voice agents that remind policyholders before a policy lapses, answer from your policy documents and take the first details of a claim.",
+      "h1": "AI Renewal Reminders and First Claim Calls for Insurers"
+    },
+    "use-cases/logistics": {
+      "title": "AI Delivery Confirmation Calls for Logistics | Claritiy Voice",
+      "description": "Call recipients before the delivery attempt, confirm someone will be there, collect drop-off notes or a new date and send them to your system.",
+      "h1": "AI Delivery Confirmation Calls for Logistics Teams"
+    },
+    "use-cases/bpo": {
+      "title": "AI Voice Agents for BPOs and Call Centres | Claritiy Voice",
+      "description": "Let an AI voice agent take routine, overflow and after-hours calls, take messages and score every call, so your team handles the calls that need a person.",
+      "h1": "AI Voice Agents for BPOs and Call Centres"
+    },
+    "use-cases/saas": {
+      "title": "Voice AI Calling API for SaaS and Agencies | Claritiy Voice",
+      "description": "Place AI phone calls from your software with a REST API, get every result on a signed webhook, and build and export agents for each client.",
+      "h1": "Voice AI Calling API for SaaS Products and Agencies"
+    },
     "pricing": {
       "title": "Claritiy Voice Pricing — AI Calling Plans from ₹3,799",
       "description": "One-time AI calling plans from ₹3,799 for 750 minutes, each with a local +91 number after KYC. No subscription, no overage, no separate AI or speech fees.",
@@ -95,6 +135,31 @@
       "title": "AI Voice Agent Software for Phone Calls | Claritiy Voice",
       "description": "AI voice agent software for natural, real-time phone calls in English, Hindi and other Indian languages. Plans from ₹3,799 for 750 minutes.",
       "h1": "Enterprise AI Voice Agent Software Built for Real Conversations."
+    },
+    "blog/ai-voice-agent-cost-india": {
+      "title": "AI Voice Agent Cost in India: Per-Minute Pricing — Claritiy Voice",
+      "description": "What an AI voice agent costs in India: per-minute billing, what is included, what unanswered calls cost and how to estimate the minutes you need.",
+      "h1": "How Much Does an AI Voice Agent Cost in India?"
+    },
+    "hindi-ai-voice-agent": {
+      "title": "Hindi AI Voice Agent for Business Calls | Claritiy Voice",
+      "description": "An AI voice agent that speaks Hindi, English and Hinglish on your +91 number: answers calls, books appointments and confirms orders. Free to build.",
+      "h1": "Hindi AI Voice Agent That Talks the Way Your Callers Do"
+    },
+    "ai-receptionist": {
+      "title": "AI Receptionist for Indian Businesses | Claritiy Voice",
+      "description": "An AI receptionist that answers every call on your +91 number in Hindi and English, books appointments, takes messages and transfers to your team.",
+      "h1": "AI Receptionist That Answers Every Call, Day and Night"
+    },
+    "ai-telecaller": {
+      "title": "AI Telecaller for Outbound Calls in India | Claritiy Voice",
+      "description": "An AI telecaller that follows up leads, confirms orders and sends reminders in Hindi and English, only between 9 am and 9 pm IST. Free to build.",
+      "h1": "AI Telecaller for Follow-Ups, Reminders and Confirmations"
+    },
+    "conversational-ivr": {
+      "title": "Conversational IVR Alternative: AI Voice Agent | Claritiy Voice",
+      "description": "Replace keypad IVR menus with an AI voice agent that understands callers in Hindi, English and 5 more languages, answers, books and transfers.",
+      "h1": "Replace Your IVR Menu With a Conversational AI Voice Agent"
     }
   }
 }
