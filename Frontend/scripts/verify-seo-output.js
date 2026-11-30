@@ -64,10 +64,57 @@ for (const [id, s] of Object.entries(GUIDE.sections)) {
 }
 if (/\{(plans|lowestPlan|kbDocs|validity|grace)\}/.test(guideHtml)) problems.push('/guide: an unfilled {placeholder} reached the HTML');
 // Crawlers and AI assistants read this HTML: it must carry the real content, not a stub.
-for (const rel of ['', 'pricing', 'guide', 'ai-voice-agent-software']) {
-  const text = read(rel).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  const words = text.split(' ').length;
-  if (words < (rel === 'guide' ? 2500 : 300)) problems.push(`/${rel}: only ${words} words of crawlable text`);
+// (Most AI crawlers and Bing's first pass do not run JavaScript.)
+const CONTENT = JSON.parse(fs.readFileSync(path.resolve(here, '../src/app/data/contentPages.json'), 'utf-8')).pages;
+const USE_CASES = JSON.parse(fs.readFileSync(path.resolve(here, '../src/app/data/useCases.json'), 'utf-8')).topics;
+const wordsOf = (html) => html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').split(' ').length;
+const MIN_WORDS = { guide: 2500, faq: 1000 };
+for (const rel of ['', 'pricing', 'guide', 'ai-voice-agent-software', 'faq', 'use-cases', 'blog', ...Object.keys(CONTENT), ...USE_CASES.map((t) => `use-cases/${t.id}`)]) {
+  const words = wordsOf(read(rel));
+  if (words < (MIN_WORDS[rel] ?? 300)) problems.push(`/${rel}: only ${words} words of crawlable text`);
+}
+
+// 2c. Industry, blog and landing pages: own canonical, social image, breadcrumbs; listed in the sitemap.
+const sitemap = fs.readFileSync(path.join(publicDir, 'sitemap.xml'), 'utf-8');
+for (const rel of [...Object.keys(CONTENT), ...USE_CASES.map((t) => `use-cases/${t.id}`)]) {
+  const html = read(rel);
+  if (!html.includes(`<link rel="canonical" href="https://www.claritiy.com/${rel}" />`)) problems.push(`/${rel}: canonical is not the page itself`);
+  if (!jsonLd(html).some((j) => j['@type'] === 'BreadcrumbList')) problems.push(`/${rel}: no BreadcrumbList`);
+  if (!sitemap.includes(`<loc>https://www.claritiy.com/${rel}</loc>`)) problems.push(`/${rel}: missing from sitemap.xml`);
+  if (/\{(plans|lowestPlan|validity|grace|perMinuteRange)\}/.test(html)) problems.push(`/${rel}: an unfilled {placeholder} reached the HTML`);
+}
+for (const [slug, c] of Object.entries(CONTENT)) {
+  for (const href of [...JSON.stringify(c.blocks).matchAll(/\]\((\/[^)]*)\)/g)].map((m) => m[1]).concat((c.related || []).map(([h]) => h))) {
+    const target = href.replace(/^\//, '');
+    if (target !== 'signup' && !fs.existsSync(path.join(distDir, target, 'index.html'))) problems.push(`/${slug}: links to ${href}, which has no page`);
+  }
+}
+// The app's route list (lib/routes.ts CONTENT_PAGE_IDS) must match the content file.
+const routesTs = fs.readFileSync(path.resolve(here, '../src/app/lib/routes.ts'), 'utf-8');
+const routeIds = [...(routesTs.match(/CONTENT_PAGE_IDS = \[([\s\S]*?)\]/) || ['', ''])[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+const appOwned = ['blog/how-to-reduce-cod-rto', 'blog/healthcare-ai-calling', 'blog/fintech-collections-ai'];
+const expected = Object.keys(CONTENT).filter((s) => !appOwned.includes(s));
+if (routeIds.sort().join() !== expected.sort().join()) problems.push(`lib/routes.ts CONTENT_PAGE_IDS (${routeIds.join(', ')}) differs from contentPages.json (${expected.join(', ')})`);
+
+// 2d. Every page has a social preview image that exists.
+if (!fs.existsSync(path.join(publicDir, 'og', 'claritiy-voice.png'))) problems.push('public/og/claritiy-voice.png is missing');
+for (const rel of ['', 'pricing', 'ai-receptionist', 'use-cases/healthcare']) {
+  if (!read(rel).includes('<meta property="og:image" content="https://www.claritiy.com/og/claritiy-voice.png" />')) problems.push(`/${rel}: no og:image`);
+}
+
+// 2e. The app shell (unknown URLs and app routes) is noindex and never claims the home page as canonical.
+const shellPath = path.join(distDir, 'app.html');
+const shell = fs.existsSync(shellPath) ? fs.readFileSync(shellPath, 'utf-8') : '';
+if (!shell) problems.push('dist/app.html missing (vercel.json rewrites unknown URLs there)');
+else {
+  if (!shell.includes('<meta name="robots" content="noindex, follow" />')) problems.push('app.html is not noindex');
+  if (/rel="canonical"/.test(shell)) problems.push('app.html carries a canonical');
+  if (shell.includes('class="cv-prerender"')) problems.push('app.html carries page content');
+  if (!shell.includes('cv-splash')) problems.push('app.html lost the first-paint splash');
+}
+for (const cfg of ['../vercel.json', '../../vercel.json']) {
+  const f = path.resolve(here, cfg);
+  if (fs.existsSync(f) && !/"destination": "\/app\.html"/.test(fs.readFileSync(f, 'utf-8'))) problems.push(`${path.relative(path.resolve(here, '../..'), f)}: SPA rewrite does not point at /app.html`);
 }
 
 // 3. Voice AI Index hub and topics
