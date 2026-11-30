@@ -1608,3 +1608,29 @@ model CallTransfer {
   @@index([userId, createdAt])
   @@map("call_transfers")
 }
+
+/// One Gemini usage record: a text request, an embedding batch, or one voice session (summed per turn).
+/// userId is the customer account; null = platform use (website chatbot). keyOwner: "platform" (our
+/// Google bill) or "customer" (their own key). Tokens are what Google reports; estimated = true when
+/// Google sends no count (embeddings: characters / 4).
+model GeminiUsageEvent {
+  id                String   @id @default(uuid())
+  userId            String?  @map("user_id")
+  source            String
+  model             String
+  keyOwner          String   @default("platform") @map("key_owner")
+  inputTokens       Int      @default(0) @map("input_tokens")
+  outputTokens      Int      @default(0) @map("output_tokens")
+  audioInputTokens  Int      @default(0) @map("audio_input_tokens")
+  audioOutputTokens Int      @default(0) @map("audio_output_tokens")
+  totalTokens       Int      @default(0) @map("total_tokens")
+  requests          Int      @default(1)
+  estimated         Boolean  @default(false)
+  refId             String?  @map("ref_id")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@index([source, createdAt])
+  @@map("gemini_usage_events")
+}

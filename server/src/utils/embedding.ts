@@ -1,4 +1,14 @@
 import { logger } from './logger';
+import { GeminiUsageMeter, GeminiUsageSource, estimateTokensFromText } from '../services/usage/GeminiUsageMeter';
+
+const EMBEDDING_MODEL = 'gemini-embedding-2';
+
+/** Who the embedding is for (admin usage view). Without it the usage is recorded as platform use. */
+export interface EmbeddingMeter {
+  userId: string | null;
+  source: GeminiUsageSource;
+  refId?: string;
+}
 
 export type EmbeddingTaskType = 'RETRIEVAL_QUERY' | 'RETRIEVAL_DOCUMENT' | 'SEMANTIC_SIMILARITY';
 
@@ -62,19 +72,44 @@ function generateDeterministicFallbackVector(text: string, dimensions = 3072): n
 
 /**
  * Single text embedding with retry, exponential backoff, and task-type awareness.
+ * Usage (characters sent to Google, never cache hits) is recorded for the admin console.
  */
 export async function getEmbedding(
   text: string,
   taskType: EmbeddingTaskType = 'RETRIEVAL_QUERY',
-  title?: string
+  title?: string,
+  meter?: EmbeddingMeter
 ): Promise<number[]> {
+  const { vector, billedChars } = await embedOne(text, taskType, title);
+  if (billedChars) recordEmbeddingUsage(billedChars, 1, meter);
+  return vector;
+}
+
+function recordEmbeddingUsage(chars: number, requests: number, meter?: EmbeddingMeter): void {
+  GeminiUsageMeter.record({
+    userId: meter?.userId ?? null,
+    source: meter?.source ?? 'other',
+    model: EMBEDDING_MODEL,
+    keyOwner: 'platform',
+    inputTokens: estimateTokensFromText(chars),
+    requests,
+    estimated: true,
+    refId: meter?.refId ?? null,
+  });
+}
+
+async function embedOne(
+  text: string,
+  taskType: EmbeddingTaskType,
+  title?: string
+): Promise<{ vector: number[]; billedChars: number }> {
   const normalized = `${taskType}:${text.trim().toLowerCase()}`;
 
   // 1. Check in-memory LRU cache
   const cached = embeddingCache.get(normalized);
   if (cached && Date.now() - cached.cachedAt < CACHE_TTL_MS) {
     cacheHits++;
-    return cached.vector;
+    return { vector: cached.vector, billedChars: 0 };
   }
 
   cacheMisses++;
@@ -89,7 +124,7 @@ export async function getEmbedding(
     logger.warn('getEmbedding: No GEMINI_API_KEY configured, utilizing deterministic fallback vector (test mode)');
     const fallbackVec = generateDeterministicFallbackVector(text);
     embeddingCache.set(normalized, { vector: fallbackVec, cachedAt: Date.now() });
-    return fallbackVec;
+    return { vector: fallbackVec, billedChars: 0 };
   }
 
   // Key in a header, not the URL (URLs end up in logs and error messages).
@@ -157,7 +192,7 @@ export async function getEmbedding(
         cachedAt: Date.now(),
       });
 
-      return values;
+      return { vector: values, billedChars: text.length + (title ? title.length : 0) };
     } catch (err: any) {
       if (attempt >= maxAttempts) {
         logger.error('getEmbedding: failed after max retries', { error: err.message, textSample: text.slice(0, 50) });
@@ -178,10 +213,13 @@ export async function getEmbeddingsBatch(
   items: { text: string; title?: string }[],
   taskType: EmbeddingTaskType = 'RETRIEVAL_DOCUMENT',
   concurrency = 5,
-  onProgress?: (completed: number, total: number) => void
+  onProgress?: (completed: number, total: number) => void,
+  meter?: EmbeddingMeter
 ): Promise<number[][]> {
   const results: number[][] = new Array(items.length);
   let completed = 0;
+  let billedChars = 0;
+  let billedRequests = 0;
 
   const queue = items.map((item, index) => ({ ...item, index }));
 
@@ -190,8 +228,9 @@ export async function getEmbeddingsBatch(
       const task = queue.shift();
       if (!task) break;
 
-      const vec = await getEmbedding(task.text, taskType, task.title);
-      results[task.index] = vec;
+      const one = await embedOne(task.text, taskType, task.title);
+      if (one.billedChars) { billedChars += one.billedChars; billedRequests++; }
+      results[task.index] = one.vector;
       completed++;
       if (onProgress) {
         onProgress(completed, items.length);
@@ -200,7 +239,12 @@ export async function getEmbeddingsBatch(
   }
 
   const workers = Array.from({ length: Math.min(concurrency, items.length) }, () => worker());
-  await Promise.all(workers);
+  try {
+    await Promise.all(workers);
+  } finally {
+    // One usage record per batch (also when part of the batch failed: those requests were made).
+    if (billedChars) recordEmbeddingUsage(billedChars, billedRequests, meter);
+  }
 
   return results;
 }

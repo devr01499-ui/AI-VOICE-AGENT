@@ -29,6 +29,7 @@ import { checkOutboundDestination } from '../utils/destinationPolicy';
 import { getPlanConcurrency } from '../config/plans';
 import { normalizePhoneNumber } from '../utils/phoneValidator';
 import { PlatformConfigService } from './PlatformConfigService';
+import { GeminiUsageMeter, tokensFromGoogleUsage } from './usage/GeminiUsageMeter';
 
 // ─── Input Shapes ─────────────────────────────────
 
@@ -552,6 +553,16 @@ ${transcriptText}`;
       const model = genAI.getGenerativeModel({ model: reportModelName });
 
       const result = await model.generateContent(prompt);
+      const usage = tokensFromGoogleUsage((result.response as any).usageMetadata);
+      GeminiUsageMeter.record({
+        userId: call.userId,
+        source: 'call_report',
+        model: reportModelName,
+        keyOwner: rawUserApiKey ? 'customer' : 'platform',
+        ...(usage ?? { inputTokens: Math.ceil(prompt.length / 4), outputTokens: 0 }),
+        estimated: !usage,
+        refId: callId,
+      });
       let responseText = result.response.text().trim();
       responseText = responseText.replace(/^```json\s*/i, '').replace(/\s*```$/i, '').trim();
 
