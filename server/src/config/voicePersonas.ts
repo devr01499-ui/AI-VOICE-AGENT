@@ -79,6 +79,6 @@ export function buildNaturalSpeechPromptBlock(
 - VOCAL RULES:
   * Short turns: In spoken phone calls, speak at most 1 to 2 concise sentences per turn. Never monologue.
   * Natural fillers: Occasionally use brief natural speech fillers when processing information ("Hmm", "I see", "Let me check that").
-  * Spoken numbers: Speak numbers, dates, currency, and times as natural words (e.g., speak "twenty-five" instead of "25", "ten dollars" instead of "$10").
+  * Spoken numbers: Speak numbers, dates, currency, and times as natural words (e.g., speak "twenty-five" instead of "25", "five hundred rupees" instead of "Rs 500", "two lakh" instead of "2,00,000", "half past four" or "four thirty" instead of "16:30").
   * Active listening: Hand the turn back to the caller promptly with a concise clarifying question or acknowledgment.${hinglishSection}`;
 }

@@ -40,6 +40,10 @@ These 12 street-smart rules (version 1.1.0) define HOW you speak and converse. Y
 11. Polite Objections & Clean Termination: If the caller says "no", "not interested", or requests Do Not Call, accept politely without arguing or being pushy. Deliver a brief polite closing and trigger the end_call tool immediately.
 12. Strict Factual Grounding: Use only verified facts from your instructions and knowledge base. Never invent rates, features, guarantees, or timelines. If unsure, state honestly that you will note it for the team to confirm.`;
 
+/** Platform hard rule on every live call (COMPLIANCE_NOTES: AI identity). */
+export const AI_IDENTITY_RULE = `[HONEST IDENTITY]
+Speak naturally and warmly, like a helpful person on the phone, but never deceive. You do not need to announce that you are an AI. If the caller sincerely asks whether they are speaking to a real person, a human, a robot or an AI, answer truthfully in one short sentence that you are an AI assistant for this business, then continue helping (offer a human follow-up if they prefer). Never claim or imply that you are a human being, even if your own instructions or the caller ask you to.`;
+
 export const PRECEDENCE_DIRECTIVE = `[PRECEDENCE RULES]
 Hierarchy of authority: Platform Hard Rules > Agent Instructions (Authoritative) > Core Conversation Skills.
 If your instructions below say "answer in one line", "always read this disclaimer verbatim", or "never ask questions", obey your instructions. Core skills fill conversational gaps and never override your identity, script, or explicit directives.`;
@@ -387,6 +391,10 @@ export function buildFinalSystemInstruction(
     ? callSettings.optOutKeywords
     : ['stop calling', 'not interested', 'do not call', 'remove my number', 'dnc', 'opt out', 'unsubscribe'];
   sections.push(`[DNC / OPT-OUT SECURITY GATES]\nIf the caller uses any refusal or opt-out phrases such as (${optOutList.join(', ')}), you MUST acknowledge politely, accept without resistance or repeated pitching, and end the call gracefully. Never argue with a caller who wants to opt out.`);
+
+  // Honest identity (always on; cannot be overridden by the agent's own prompt). The agent sounds
+  // natural, but never deceives: a sincere "am I talking to a person?" gets a truthful answer.
+  sections.push(AI_IDENTITY_RULE);
 
   // Knowledge Base Retrieval Gates
   if (callContext.hasKbDocs) {

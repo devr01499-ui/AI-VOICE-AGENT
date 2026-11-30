@@ -20,6 +20,11 @@ export class CallSession {
   /** Where the AI's audio goes (the caller's stream); reused when another agent takes over. */
   public audioSink?: (audioBase64: string) => void;
   public agentName: string | null = null;
+  /**
+   * Set while the AI session was opened during ringing (deferLive): marks the call live (start time
+   * for billing, time limits, call_started webhook). Run once, when the carrier's audio stream opens.
+   */
+  public pendingGoLive?: () => Promise<void>;
 
   constructor(
     public readonly callId: string,
