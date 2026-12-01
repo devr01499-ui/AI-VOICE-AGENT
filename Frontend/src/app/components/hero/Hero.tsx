@@ -3,7 +3,8 @@ import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import {
   ArrowRight, Zap, Globe, Phone, Play,
   Activity, Database, Lock,
-  Radio} from "lucide-react";
+  Radio, CalendarCheck, PackageCheck, MessageCircle, Languages, BookOpen, Hand, BellRing, FileText,
+  CheckCircle2, Sparkles} from "lucide-react";
 import { formatInr, usePublicPlans, lowestPricePlan } from "../../lib/plans";
 
 type Page = any;
@@ -185,12 +186,237 @@ function SignalBars({ on }: { on: boolean }) {
 
 const HUB_PHASES = ["Listening", "Understanding", "Speaking"];
 
+// ── Billboard pieces (owner 2026-12-01: "more animation, cards and flows; attractive, self-selling,
+// a marketing billboard that grabs attention"). Every line describes a real product feature; the
+// outcome feed is labelled as examples and shows no figures that were not measured.
+
+const TAGLINES: { pre: string; hl: string; post: string }[] = [
+  { pre: "Never miss a ", hl: "customer call", post: " again." },
+  { pre: "Speaks ", hl: "Hindi, English", post: " and 5 more Indian languages." },
+  { pre: "Books appointments. Confirms ", hl: "COD orders.", post: " Sends reminders." },
+  { pre: "Your own ", hl: "+91 number", post: ", ready after KYC." },
+  { pre: "Every call ", hl: "transcribed and summarised.", post: "" },
+];
+
+function Billboard({ motionOn, onStart }: { motionOn: boolean; onStart: () => void }) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (!motionOn) return;
+    const t = setInterval(() => setI((p) => (p + 1) % TAGLINES.length), 4200);
+    return () => clearInterval(t);
+  }, [motionOn]);
+  const tl = TAGLINES[i];
+  const words = (s: string) => s.split(/(\s+)/).filter((w) => w.length > 0);
+  let n = 0;
+  const word = (w: string, k: string) => {
+    if (/^\s+$/.test(w)) return <span key={k}>{" "}</span>;
+    const delay = 0.05 * n++;
+    return (
+      <span key={k} className="inline-block overflow-hidden align-bottom">
+        <motion.span
+          className="inline-block"
+          initial={motionOn ? { y: "100%", opacity: 0 } : false}
+          animate={{ y: "0%", opacity: 1 }}
+          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1], delay }}
+        >
+          {w}
+        </motion.span>
+      </span>
+    );
+  };
+  const hlDelay = 0.05 * (words(tl.pre).filter((w) => !/^\s+$/.test(w)).length) + 0.15;
+  return (
+    <div className="relative z-10 flex flex-col md:flex-row md:items-center gap-3 md:gap-8 mb-5 lg:mb-6 lg:[@media(max-height:820px)]:mb-3 lg:[@media(min-height:821px)_and_(max-height:950px)]:mb-3">
+      <div className="min-w-0 flex-1 h-[4.4rem] sm:h-[4.6rem] lg:h-[3rem] lg:[@media(max-height:820px)]:h-[2.4rem] lg:[@media(min-height:1000px)]:h-[3.6rem] flex items-center">
+        <AnimatePresence mode="wait">
+          <motion.p
+            key={i}
+            aria-live="off"
+            className="text-xl sm:text-3xl lg:text-[2.1rem] xl:text-[2.4rem] lg:[@media(max-height:820px)]:text-[1.8rem] lg:[@media(min-height:1000px)]:text-5xl font-medium tracking-tight leading-[1.1] text-[#121212] font-sans"
+            exit={motionOn ? { opacity: 0, y: -14, transition: { duration: 0.25 } } : undefined}
+          >
+            {words(tl.pre).map((w, k) => word(w, `p${k}`))}
+            <span className="relative inline-block px-1.5 -mx-0.5">
+              <motion.span
+                aria-hidden
+                className="absolute inset-0 bg-[#121212] origin-left"
+                initial={motionOn ? { scaleX: 0 } : false}
+                animate={{ scaleX: 1 }}
+                transition={{ duration: 0.45, ease: [0.65, 0, 0.35, 1], delay: hlDelay }}
+              />
+              <motion.span
+                className="relative"
+                initial={motionOn ? { color: "#121212" } : false}
+                animate={{ color: "#EBE9E2" }}
+                transition={{ duration: 0.2, delay: hlDelay + 0.2 }}
+              >
+                {tl.hl}
+              </motion.span>
+            </span>
+            {words(tl.post).map((w, k) => word(w, `s${k}`))}
+          </motion.p>
+        </AnimatePresence>
+      </div>
+      <div className="flex items-center gap-3 flex-shrink-0">
+        <span className="hidden xl:flex items-center gap-1.5" aria-hidden>
+          {TAGLINES.map((_, k) => (
+            <span key={k} className={`h-1 rounded-full transition-all duration-300 ${k === i ? "w-5 bg-[#121212]" : "w-1 bg-[#CBC8BE]"}`} />
+          ))}
+        </span>
+        <motion.button
+          type="button"
+          onClick={onStart}
+          whileHover={{ x: 2 }}
+          className="btn-primary uppercase font-mono text-xs tracking-wider px-5 py-3 shadow-[4px_4px_0_0_#059669]"
+        >
+          Build Your AI Agent
+          <ArrowRight className="w-4 h-4" />
+        </motion.button>
+      </div>
+    </div>
+  );
+}
+
+const GREETINGS = [
+  { text: "नमस्ते", lang: "Hindi" },
+  { text: "Hello", lang: "English" },
+  { text: "வணக்கம்", lang: "Tamil" },
+  { text: "নমস্কার", lang: "Bengali" },
+  { text: "ನಮಸ್ಕಾರ", lang: "Kannada" },
+  { text: "നമസ്കാരം", lang: "Malayalam" },
+  { text: "નમસ્તે", lang: "Gujarati" },
+];
+
+function LanguageCard({ motionOn }: { motionOn: boolean }) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (!motionOn) return;
+    const t = setInterval(() => setI((p) => (p + 1) % GREETINGS.length), 1700);
+    return () => clearInterval(t);
+  }, [motionOn]);
+  const g = GREETINGS[i];
+  return (
+    <div className="rounded-[2px] border border-[#121212] bg-[#121212] text-[#EBE9E2] p-4 lg:p-5 lg:[@media(max-height:820px)]:p-3 shadow-[4px_4px_0_0_#059669]">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[10px] lg:text-[11px] font-mono font-bold uppercase tracking-widest text-[#9C998F]">Speaks 7 Indian languages</span>
+        <Languages className="w-4 h-4 text-[#059669] flex-shrink-0" />
+      </div>
+      <div className="h-12 lg:h-14 lg:[@media(max-height:820px)]:h-10 flex items-center overflow-hidden [perspective:400px]">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span
+            key={g.lang}
+            className="block text-3xl lg:text-4xl lg:[@media(max-height:820px)]:text-3xl font-medium leading-none"
+            initial={{ rotateX: -90, opacity: 0 }}
+            animate={{ rotateX: 0, opacity: 1 }}
+            exit={{ rotateX: 90, opacity: 0 }}
+            transition={{ duration: 0.3 }}
+          >
+            {g.text}
+          </motion.span>
+        </AnimatePresence>
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-mono text-[#EBE9E2]">{g.lang}</span>
+        <span className="flex gap-1" aria-hidden>
+          {GREETINGS.map((x, k) => (
+            <span key={x.lang} className={`h-1.5 rounded-full transition-all duration-300 ${k === i ? "w-4 bg-[#059669]" : "w-1.5 bg-[#4A4742]"}`} />
+          ))}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+const OUTCOMES: { icon: typeof Phone; text: string }[] = [
+  { icon: CalendarCheck, text: "Appointment booked for tomorrow, 11 AM" },
+  { icon: PackageCheck, text: "COD order confirmed by the customer" },
+  { icon: MessageCircle, text: "Confirmation sent on WhatsApp" },
+  { icon: Languages, text: "Caller switched to Hindi, agent followed" },
+  { icon: BookOpen, text: "Fee answered from your price list" },
+  { icon: Hand, text: "Caller cut in, agent stopped and listened" },
+  { icon: BellRing, text: "EMI reminder delivered, payment promised" },
+  { icon: FileText, text: "Call summary saved to Call History" },
+];
+
+function OutcomeFeed({ motionOn }: { motionOn: boolean }) {
+  const [n, setN] = useState(3);
+  useEffect(() => {
+    if (!motionOn) return;
+    const t = setInterval(() => setN((p) => p + 1), 2300);
+    return () => clearInterval(t);
+  }, [motionOn]);
+  const L = OUTCOMES.length;
+  const rows = [n - 1, n - 2, n - 3].map((k) => ({ key: k, ...OUTCOMES[((k % L) + L) % L] }));
+  return (
+    <div className="rounded-[2px] border border-[#CBC8BE] bg-[#EBE9E2] p-3.5 lg:p-4 lg:[@media(max-height:820px)]:p-3">
+      <div className="flex items-center gap-2 mb-2.5">
+        <span className="w-1.5 h-1.5 rounded-full bg-[#059669] animate-pulse" />
+        <span className="text-[10px] lg:text-[11px] font-mono font-bold uppercase tracking-widest text-[#262523]">Example outcomes</span>
+      </div>
+      <ul className="space-y-1.5 h-[6.6rem] overflow-hidden">
+        <AnimatePresence initial={false}>
+          {rows.map((r, k) => {
+            const Icon = r.icon;
+            return (
+              <motion.li
+                key={r.key}
+                layout
+                initial={{ opacity: 0, y: -14, scale: 0.97 }}
+                animate={{ opacity: k === 2 ? 0.55 : 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, transition: { duration: 0.15 } }}
+                transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                className="flex items-center gap-2 rounded-[2px] bg-[#DFDCD4] border border-[#CBC8BE] px-2 py-1"
+              >
+                <span className="w-5 h-5 rounded-[2px] bg-[#121212] text-white flex items-center justify-center flex-shrink-0">
+                  <Icon className="w-3 h-3" />
+                </span>
+                <span className="text-[11px] lg:text-xs text-[#121212] leading-tight truncate">{r.text}</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#059669] ml-auto flex-shrink-0" />
+              </motion.li>
+            );
+          })}
+        </AnimatePresence>
+      </ul>
+    </div>
+  );
+}
+
+const TICKER = [
+  "Answers every call, day and night",
+  "Books appointments",
+  "Confirms COD orders",
+  "Payment reminders",
+  "Hindi · English · Hinglish",
+  "Tamil · Bengali · Kannada · Malayalam · Gujarati",
+  "Your own +91 number",
+  "Answers from your documents",
+  "Callers can interrupt",
+  "Transcripts and call summaries",
+  "Batch calls within TRAI calling hours",
+  "Recording off by default",
+];
+
+function FeatureTicker({ motionOn }: { motionOn: boolean }) {
+  return (
+    <div className="relative overflow-hidden bg-[#121212] text-[#EBE9E2]" aria-label="Features">
+      <div className="marquee-track py-2.5 lg:py-3" style={{ animationDuration: "55s", animationPlayState: motionOn ? undefined : "paused" }}>
+        {[...TICKER, ...TICKER].map((t, k) => (
+          <span key={k} aria-hidden={k >= TICKER.length} className="flex items-center gap-3 pr-8 text-[11px] lg:text-xs font-mono uppercase tracking-wider whitespace-nowrap">
+            <Sparkles className="w-3.5 h-3.5 text-[#059669] flex-shrink-0" />
+            {t}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // ── High-Definition Geometrical & Flow Architecture Animation Component ────────
 // Fills the whole first screen under the navbar, edge to edge (owner 2026-12-01: "use the complete
 // frame, no space left, right, top or bottom, make it look big"). Same design and content as before,
 // with more movement (owner 2026-12-01: "upgrade the animation and movements, keep the theme").
 // Motion pauses while the diagram is off screen; with reduced motion it stays still.
-function HdGeometricalArchitectureDiagram() {
+function HdGeometricalArchitectureDiagram({ onStart }: { onStart: () => void }) {
   const [selectedNode, setSelectedNode] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<"flow" | "features">("flow");
@@ -398,7 +624,7 @@ function HdGeometricalArchitectureDiagram() {
 
       {/* ── Main Canvas View: Interactive Architecture Diagram Flow ────────── */}
       {activeTab === "flow" ? (
-        <div className="relative flex-1 flex flex-col w-full bg-[#EBE9E2] px-4 sm:px-6 lg:px-10 py-6 lg:py-8 lg:[@media(max-height:820px)]:py-4 lg:[@media(min-height:1000px)]:py-12 overflow-hidden">
+        <div className="relative flex-1 flex flex-col w-full bg-[#EBE9E2] px-4 sm:px-6 lg:px-10 py-6 lg:py-8 lg:[@media(max-height:820px)]:py-4 lg:[@media(min-height:821px)_and_(max-height:950px)]:py-4 lg:[@media(min-height:1000px)]:py-8 overflow-hidden">
 
           {/* Drifting dot grid */}
           <motion.div
@@ -408,6 +634,9 @@ function HdGeometricalArchitectureDiagram() {
             animate={motionOn ? { backgroundPosition: ["0px 0px", "22px 22px"] } : undefined}
             transition={{ duration: 6, repeat: Infinity, ease: "linear" }}
           />
+
+          {/* Billboard: rotating headline + call to action */}
+          <Billboard motionOn={motionOn} onStart={onStart} />
 
           {/* 3-Stage Pipeline Diagram Flow (Left -> Center Hub -> Right Capabilities) */}
           <div ref={canvasRef} className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-5 lg:gap-14 xl:gap-20 items-center relative z-10">
@@ -420,6 +649,9 @@ function HdGeometricalArchitectureDiagram() {
               animate={{ opacity: 1 }}
               transition={{ duration: 0.4 }}
             >
+              <div className="lg:[@media(max-height:820px)]:hidden">
+                <LanguageCard motionOn={motionOn} />
+              </div>
               <span className="text-[11px] lg:text-xs font-bold uppercase tracking-widest text-[#262523] font-mono block text-left">
                 STAGE 01 · GATEWAY
               </span>
@@ -482,7 +714,7 @@ function HdGeometricalArchitectureDiagram() {
                 ref={hubRef}
                 whileHover={{ scale: 1.01 }}
                 onClick={() => select(0)}
-                className={`relative overflow-hidden w-full p-6 lg:p-10 lg:[@media(max-height:820px)]:p-5 lg:[@media(min-height:1000px)]:p-16 rounded-[2px] border text-center cursor-pointer transition-colors duration-300 ${
+                className={`relative overflow-hidden w-full p-6 lg:p-10 lg:[@media(max-height:820px)]:p-5 lg:[@media(min-height:821px)_and_(max-height:950px)]:p-6 lg:[@media(min-height:1000px)]:p-12 rounded-[2px] border text-center cursor-pointer transition-colors duration-300 ${
                   selectedNode === 0
                     ? "bg-[#DFDCD4] border-2 border-[#121212] shadow-[6px_6px_0_0_#121212]"
                     : "bg-[#EBE9E2] border border-[#CBC8BE] hover:border-[#9C998F]"
@@ -514,7 +746,7 @@ function HdGeometricalArchitectureDiagram() {
                   />
                 )}
 
-                <div className="relative w-20 h-20 lg:w-32 lg:h-32 lg:[@media(max-height:820px)]:w-20 lg:[@media(max-height:820px)]:h-20 lg:[@media(min-height:1000px)]:w-44 lg:[@media(min-height:1000px)]:h-44 mx-auto mb-2 flex items-center justify-center">
+                <div className="relative w-20 h-20 lg:w-32 lg:h-32 lg:[@media(max-height:820px)]:w-20 lg:[@media(max-height:820px)]:h-20 lg:[@media(min-height:1000px)]:w-36 lg:[@media(min-height:1000px)]:h-36 lg:[@media(min-height:821px)_and_(max-height:950px)]:w-24 lg:[@media(min-height:821px)_and_(max-height:950px)]:h-24 mx-auto mb-2 flex items-center justify-center">
                   <VoiceOrb animate={motionOn} />
                 </div>
                 <h4 className="relative text-xl lg:text-3xl lg:[@media(min-height:1000px)]:text-4xl font-medium text-[#121212] font-sans">
@@ -542,8 +774,8 @@ function HdGeometricalArchitectureDiagram() {
                 </div>
 
                 {/* Animated Equalizer Waveform inside Core Hub */}
-                <div className="relative mt-4 lg:mt-6 pt-3 lg:pt-5 lg:[@media(max-height:820px)]:mt-3 lg:[@media(max-height:820px)]:pt-3 border-t border-[#CBC8BE]">
-                  <RealtimeAudioWaveform active={motionOn} color="#121212" barsCount={36} heightClass="h-10 lg:h-16 lg:[@media(max-height:820px)]:h-10 lg:[@media(min-height:1000px)]:h-24" barClass="w-[3px] lg:w-1" />
+                <div className="relative mt-4 lg:mt-6 pt-3 lg:pt-5 lg:[@media(max-height:820px)]:mt-3 lg:[@media(max-height:820px)]:pt-3 lg:[@media(min-height:821px)_and_(max-height:950px)]:mt-3 lg:[@media(min-height:821px)_and_(max-height:950px)]:pt-3 border-t border-[#CBC8BE]">
+                  <RealtimeAudioWaveform active={motionOn} color="#121212" barsCount={36} heightClass="h-10 lg:h-16 lg:[@media(max-height:820px)]:h-10 lg:[@media(min-height:821px)_and_(max-height:950px)]:h-12 lg:[@media(min-height:1000px)]:h-24" barClass="w-[3px] lg:w-1" />
                 </div>
               </motion.div>
             </motion.div>
@@ -606,7 +838,7 @@ function HdGeometricalArchitectureDiagram() {
           </div>
 
           {/* ── Active Node Telemetry Card Overlay ── */}
-          <div className="mt-6 lg:mt-8 pt-5 lg:pt-6 lg:[@media(max-height:820px)]:mt-3 lg:[@media(max-height:820px)]:pt-3 border-t border-[#CBC8BE] text-left relative z-10">
+          <div className="mt-6 lg:mt-8 pt-5 lg:pt-6 lg:[@media(max-height:820px)]:mt-3 lg:[@media(max-height:820px)]:pt-3 lg:[@media(min-height:821px)_and_(max-height:950px)]:mt-4 lg:[@media(min-height:821px)_and_(max-height:950px)]:pt-3 border-t border-[#CBC8BE] text-left relative z-10 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-5 lg:[@media(max-height:820px)]:grid-cols-1">
             <div className="relative overflow-hidden rounded-[2px] border border-[#CBC8BE] bg-[#DFDCD4]">
               <AnimatePresence mode="wait">
                 <motion.div
@@ -615,7 +847,7 @@ function HdGeometricalArchitectureDiagram() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
                   transition={{ duration: 0.25 }}
-                  className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 lg:p-6 lg:[@media(max-height:820px)]:p-4 lg:[@media(min-height:1000px)]:p-8"
+                  className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 lg:p-6 lg:[@media(max-height:820px)]:p-4 lg:[@media(min-height:821px)_and_(max-height:950px)]:p-4 lg:[@media(min-height:1000px)]:p-8"
                 >
                   <div className="flex items-center gap-4 min-w-0 flex-1">
                     <motion.div
@@ -670,6 +902,9 @@ function HdGeometricalArchitectureDiagram() {
                   transition={{ duration: 4, ease: "linear" }}
                 />
               )}
+            </div>
+            <div className="hidden lg:block lg:[@media(max-height:820px)]:hidden">
+              <OutcomeFeed motionOn={motionOn} />
             </div>
           </div>
 
@@ -734,6 +969,8 @@ function HdGeometricalArchitectureDiagram() {
         </div>
       )}
 
+      {/* Scrolling feature ticker */}
+      <FeatureTicker motionOn={motionOn} />
     </div>
   );
 }
@@ -745,7 +982,7 @@ export default function Hero({ setPage }: HeroProps) {
   const lowestPlan = lowestPricePlan(usePublicPlans());
   return (
     <section className="relative overflow-hidden pb-12 lg:pb-14 bg-[#E5E3DC]">
-      <HdGeometricalArchitectureDiagram />
+      <HdGeometricalArchitectureDiagram onStart={() => setPage("dashboard")} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         {/* ── Headline + explanation ───────────────────────────────────────── */}

@@ -119,7 +119,10 @@ async function main() {
       runners.length = 0;
       await callOrchestrator.prewarmVoiceSession(c.id, agent.id, c.recipientPhoneNumber, { ttlMs: DIAL_PREWARM_TTL_MS, deferLive: true });
       await callOrchestrator.prewarmVoiceSession(c.id, agent.id, c.recipientPhoneNumber);
-      await sleep(100);
+      // Wait for the session to open (a fixed 100 ms wait failed on a busy machine, where opening took
+      // ~230 ms), then give a second session time to appear if the code wrongly opened one.
+      for (let waited = 0; runners.length === 0 && waited < 3000; waited += 25) await sleep(25);
+      await sleep(300);
       assert.strictEqual(runners.length, 1, 'one model session per call');
       await callOrchestrator.endCallSession(c.id, 'completed');
     });
