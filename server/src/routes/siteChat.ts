@@ -95,7 +95,25 @@ router.post('/message', async (req, res) => {
       return;
     }
     const conversationId = parsed.data.conversationId ?? crypto.randomUUID();
-    const result = await answerSiteChat({ message: parsed.data.message, history: parsed.data.history, conversationId }, settings);
+    const input = { message: parsed.data.message, history: parsed.data.history, conversationId };
+
+    // Streaming (the widget asks for it): words appear as the model writes them, then one final event
+    // with the cleaned full answer, sources and form pre-fill. Limits above still answer with plain JSON.
+    if (String(req.headers.accept || '').includes('text/event-stream')) {
+      res.status(200);
+      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('X-Accel-Buffering', 'no');
+      (res as any).flushHeaders?.();
+      const sse = (event: string, data: unknown) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      const streamed = await answerSiteChat(input, settings, (piece) => sse('delta', { text: piece }));
+      if ('kind' in streamed) sse('error', { error: streamed.kind === 'not_configured' ? 'CHAT_UNAVAILABLE' : 'CHAT_BUSY', message: streamed.message });
+      else sse('done', { data: { ...streamed, conversationId } });
+      res.end();
+      return;
+    }
+
+    const result = await answerSiteChat(input, settings);
     if ('kind' in result) {
       res.status(503).json({ error: result.kind === 'not_configured' ? 'CHAT_UNAVAILABLE' : 'CHAT_BUSY', message: result.message });
       return;
@@ -103,6 +121,13 @@ router.post('/message', async (req, res) => {
     res.status(200).json({ data: { ...result, conversationId } });
   } catch (err: any) {
     logger.error('[SITE_CHAT] message failed', { error: String(err?.message || err).slice(0, 160) });
+    if (res.headersSent) {
+      try {
+        res.write(`event: error\ndata: ${JSON.stringify({ error: 'INTERNAL_ERROR', message: 'Something went wrong. Please try again.' })}\n\n`);
+        res.end();
+      } catch { /* connection closed */ }
+      return;
+    }
     res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Something went wrong. Please try again.' });
   }
 });

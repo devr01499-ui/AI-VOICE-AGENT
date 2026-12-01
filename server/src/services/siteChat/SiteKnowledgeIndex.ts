@@ -8,7 +8,7 @@
  * can change, so the chatbot always quotes what checkout will charge.
  */
 import { SITE_KNOWLEDGE, SITE_KNOWLEDGE_VERSION } from '../../config/siteKnowledge.generated';
-import { PLAN_VALIDITY_DAYS } from '../../config/plans';
+import { PLAN_VALIDITY_DAYS, WEBSITE_PLAN_KEYS } from '../../config/plans';
 import { PlatformConfigService } from '../PlatformConfigService';
 import { getEmbedding, getEmbeddingsBatch } from '../../utils/embedding';
 import { logger } from '../../utils/logger';
@@ -60,7 +60,8 @@ interface Corpus {
 }
 
 let corpus: Corpus | null = null;
-const QUERY_EMBED_TIMEOUT_MS = 2500;
+// The question's embedding must not hold up the answer: keyword ranking alone is used past this.
+const QUERY_EMBED_TIMEOUT_MS = 700;
 
 function corpusChunks(settings: Pick<SiteChatSettings, 'extraKnowledge'>): SiteKnowledgeChunk[] {
   const extra = settings.extraKnowledge.map((e, i) => ({ id: `owner-${i + 1}`, title: e.q, url: null, text: `${e.q} ${e.a}` }));
@@ -163,10 +164,13 @@ export async function searchSiteKnowledge(
     .slice(0, k);
 }
 
-/** Live prices and limits of every plan on sale, as plain sentences (the only allowed price source). */
+/**
+ * Live prices and limits of the plans the website offers (WEBSITE_PLAN_KEYS, still on sale), as plain
+ * sentences: the only allowed price source. Plans not on the website (trial, starter) are never quoted.
+ */
 export async function pricingFacts(): Promise<string> {
   await PlatformConfigService.ensureLoaded();
-  const plans = PlatformConfigService.getPublicState().plans.filter((p) => p.purchasable);
+  const plans = PlatformConfigService.getPublicState().plans.filter((p) => p.purchasable && WEBSITE_PLAN_KEYS.includes(p.key));
   if (!plans.length) return 'No plan is on sale right now; ask the visitor to contact the team.';
   const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
   // Prices include 18% GST (InvoiceService splits the GST out of the amount paid).

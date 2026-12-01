@@ -36,6 +36,13 @@ export interface PlanDetails {
  * paying the carrier for a number nobody uses.
  */
 export const PLAN_VALIDITY_DAYS = 30;
+
+/**
+ * Plans shown on the public website (Frontend/src/app/lib/plans.ts PUBLIC_PLANS). The website assistant
+ * quotes only these; trial and starter exist for special cases and are not advertised.
+ * test:site-chat checks this list against the website file.
+ */
+export const WEBSITE_PLAN_KEYS: readonly string[] = ['startup', 'growth', 'enterprise'];
 export const NUMBER_RELEASE_GRACE_DAYS = 5;
 
 export const PLAN_CONFIG: Record<string, PlanDetails> = {

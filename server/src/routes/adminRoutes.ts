@@ -19,7 +19,7 @@ import { PAYMENT_REVIEW_TYPE, parseIssueMeta, closeIssuesForPayment, notifyCusto
 import rateLimit from 'express-rate-limit';
 import { isPlatformAccount, kycSummary } from '../utils/kycStatus';
 import { CHATBOT_SOURCES, clampDays, getPriceList, savePriceList, usageByAccount, usageForAccount, usageOverview, validatePriceList } from '../services/usage/GeminiUsageReport';
-import { DEFAULT_SITE_CHAT_SETTINGS, SITE_CHAT_SETTING_KEY, getSiteChatSettings, saveSiteChatSettings } from '../services/siteChat/SiteChatSettings';
+import { DEFAULT_SITE_CHAT_SETTINGS, SITE_CHAT_SETTING_KEY, SITE_CHAT_VOICES, getSiteChatSettings, saveSiteChatSettings } from '../services/siteChat/SiteChatSettings';
 import { dailyTotals as siteChatDailyTotals, voiceSlots as siteChatVoiceSlots } from '../services/siteChat/SiteChatQuota';
 import { LEAD_STATUSES as SITE_CHAT_LEAD_STATUSES, deleteLead as deleteSiteChatLead, listLeads as listSiteChatLeads, setLeadStatus as setSiteChatLeadStatus } from '../services/siteChat/SiteChatLeads';
 import { siteChatApiKey } from '../services/siteChat/SiteChatService';
@@ -3325,6 +3325,7 @@ adminRouter.get('/site-chat', requireStaff('metrics:view'), async (req: StaffAut
       data: {
         settings,
         defaults: DEFAULT_SITE_CHAT_SETTINGS,
+        voices: SITE_CHAT_VOICES,
         keyConfigured: Boolean(siteChatApiKey()),
         dedicatedKey: Boolean((process.env.WEBSITE_CHAT_GEMINI_API_KEY || '').trim()),
         liveVoiceChats: siteChatVoiceSlots.active(),
