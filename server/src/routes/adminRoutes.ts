@@ -24,6 +24,7 @@ import { dailyTotals as siteChatDailyTotals, voiceSlots as siteChatVoiceSlots } 
 import { LEAD_STATUSES as SITE_CHAT_LEAD_STATUSES, deleteLead as deleteSiteChatLead, listLeads as listSiteChatLeads, setLeadStatus as setSiteChatLeadStatus } from '../services/siteChat/SiteChatLeads';
 import { siteChatApiKey } from '../services/siteChat/SiteChatService';
 import { normalizePhoneNumber } from '../utils/phoneValidator';
+import { parsePaymentFilter, paymentSummary, paymentWhere } from '../admin/paymentAnalytics';
 
 /** Built per use, so a test (or a key rotation) that swaps the gateway client is honoured. */
 const billing = () => new BillingService();
@@ -1890,17 +1891,21 @@ adminRouter.get('/numbers', requireStaff('customers:view'), async (_req: StaffAu
  * Platform-wide payment transactions and invoices.
  */
 adminRouter.get('/payments', requireStaff('payments:view'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
-  const { page = '1', limit = '25', status } = req.query;
-  const pageNum = Math.max(1, parseInt(page as string, 10) || 1);
+  const { page = '1', limit = '25' } = req.query;
+  const pageNum = Math.max(1, Math.min(10_000, parseInt(page as string, 10) || 1));
   const take = Math.min(100, Math.max(1, parseInt(limit as string, 10) || 25));
   const skip = (pageNum - 1) * take;
 
-  const whereClause: any = {};
-  if (status && typeof status === 'string' && status !== 'all') {
-    whereClause.status = status;
+  // ?from=&to= (IST days), ?q= (payment/order id, invoice no., customer email or name),
+  // ?status=, ?plan=, ?source= : the same filter as the summary and the CSV export.
+  const parsed = parsePaymentFilter(req.query as Record<string, unknown>);
+  if (!parsed.ok) {
+    sendValidation(res, parsed.errors);
+    return;
   }
 
   try {
+    const whereClause = await paymentWhere(parsed.filter);
     const [total, transactions] = await Promise.all([
       prisma.paymentTransaction.count({ where: whereClause }),
       prisma.paymentTransaction.findMany({
@@ -1942,6 +1947,25 @@ adminRouter.get('/payments', requireStaff('payments:view'), async (req: StaffAut
   } catch (err: any) {
     logger.error('[ADMIN_API] Failed to list payments', { error: err.message });
     res.status(500).json({ error: 'Failed to retrieve payments' });
+  }
+});
+
+/**
+ * GET /api/v2/admin/payments/summary?from=&to=&q=&status=&plan=&source=
+ * Revenue analysis of the filtered payments (totals, new vs repeat, months in IST, plans,
+ * sources, GST on their invoices, top customers). Owner, admin and finance only.
+ */
+adminRouter.get('/payments/summary', requireStaff('payments:analytics'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  const parsed = parsePaymentFilter(req.query as Record<string, unknown>);
+  if (!parsed.ok) {
+    sendValidation(res, parsed.errors);
+    return;
+  }
+  try {
+    res.status(200).json({ success: true, data: await paymentSummary(parsed.filter) });
+  } catch (err: any) {
+    logger.error('[ADMIN_API] Failed to summarise payments', { error: err.message });
+    res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Failed to summarise payments' });
   }
 });
 
@@ -2523,13 +2547,33 @@ adminRouter.get('/exports/:type', requireStaff('exports:csv'), async (req: Staff
       csvData = 'ID,Number,Direction,Status,DurationSeconds,UserId,CreatedAt\n' +
         calls.map((c) => csvLine([c.id, c.recipientPhoneNumber, c.callDirection || '', c.status, c.durationSeconds || 0, c.userId, c.createdAt.toISOString()])).join('\n');
     } else if (exportType === 'payments') {
+      // Same filter as the Payments page (?from=&to=&q=&status=&plan=&source=). The first eight
+      // columns are unchanged; the record-keeping columns are appended after them.
+      const parsed = parsePaymentFilter(req.query as Record<string, unknown>);
+      if (!parsed.ok) {
+        sendValidation(res, parsed.errors);
+        return;
+      }
       const payments = await prisma.paymentTransaction.findMany({
+        where: await paymentWhere(parsed.filter),
         take: LIMIT,
         orderBy: { createdAt: 'desc' },
-        select: { id: true, paymentId: true, planName: true, amount: true, status: true, source: true, userId: true, createdAt: true },
+        select: {
+          id: true, paymentId: true, orderId: true, planName: true, amount: true, refundedAmount: true, status: true, source: true, userId: true, createdAt: true,
+          invoice: { select: { invoiceNumber: true, subtotalInr: true, gstAmountInr: true, buyerGstin: true } },
+        },
       });
-      csvData = 'ID,PaymentId,PlanName,AmountINR,Status,Source,UserId,CreatedAt\n' +
-        payments.map((p) => csvLine([p.id, p.paymentId, p.planName, p.amount || 0, p.status, p.source || '', p.userId, p.createdAt.toISOString()])).join('\n');
+      const owners = await prisma.user.findMany({ where: { id: { in: Array.from(new Set(payments.map((p) => p.userId))) } }, select: { id: true, email: true, fullName: true } });
+      const ownerOf = new Map(owners.map((u) => [u.id, u]));
+      const istDate = (d: Date) => new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+      csvData = 'ID,PaymentId,PlanName,AmountINR,Status,Source,UserId,CreatedAt,DateIST,OrderId,CustomerEmail,CustomerName,RefundedINR,NetINR,InvoiceNo,TaxableINR,GSTINR,BuyerGSTIN\n' +
+        payments.map((p) => {
+          const u = ownerOf.get(p.userId);
+          const amount = p.amount || 0;
+          return csvLine([p.id, p.paymentId, p.planName, amount, p.status, p.source || '', p.userId, p.createdAt.toISOString(),
+            istDate(p.createdAt), p.orderId, u?.email || '', u?.fullName || '', p.refundedAmount || 0, Math.round((amount - (p.refundedAmount || 0)) * 100) / 100,
+            p.invoice?.invoiceNumber || '', p.invoice?.subtotalInr ?? '', p.invoice?.gstAmountInr ?? '', p.invoice?.buyerGstin || '']);
+        }).join('\n');
     } else {
       res.status(400).json({ error: 'VALIDATION_ERROR', message: 'Invalid export type. Must be customers, calls, or payments.' });
       return;

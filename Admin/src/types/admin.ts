@@ -10,6 +10,7 @@ export type PermissionName =
   | 'customers:restore'
   | 'metrics:view'
   | 'payments:view'
+  | 'payments:analytics'
   | 'call_content:view'
   | 'minutes:grant'
   | 'minutes:deduct'

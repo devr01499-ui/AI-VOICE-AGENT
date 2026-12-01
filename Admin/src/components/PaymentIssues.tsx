@@ -33,6 +33,8 @@ export const PaymentIssues: React.FC<{ onSelectCustomer?: (id: string) => void; 
   const [outcome, setOutcome] = useState('number_set_up');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  // Many open cases used to push the payment records off the page: show three, the rest on demand.
+  const [showAll, setShowAll] = useState(false);
   const [closeError, setCloseError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -84,7 +86,7 @@ export const PaymentIssues: React.FC<{ onSelectCustomer?: (id: string) => void; 
       <ErrorNote message={error} />
       {notice && <p className="px-4 pt-3 text-xs text-emerald-300">{notice}</p>}
       <div className="divide-y divide-amber-900/40">
-        {issues.map((i) => {
+        {(showAll ? issues : issues.slice(0, 3)).map((i) => {
           const refundable = i.payment && (i.payment.status === 'completed' || i.payment.status === 'paid');
           return (
             <div key={i.id} className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs min-w-0">
@@ -123,6 +125,15 @@ export const PaymentIssues: React.FC<{ onSelectCustomer?: (id: string) => void; 
           );
         })}
       </div>
+      {issues.length > 3 && (
+        <button
+          type="button"
+          onClick={() => setShowAll((v) => !v)}
+          className="w-full px-4 py-2.5 border-t border-amber-900/40 text-xs text-amber-200 hover:text-white hover:bg-amber-950/30 cursor-pointer"
+        >
+          {showAll ? 'Show fewer' : `Show all ${issues.length} cases`}
+        </button>
+      )}
 
       <RefundDialog
         target={refundTarget}

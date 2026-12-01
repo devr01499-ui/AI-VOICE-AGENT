@@ -15,6 +15,7 @@ export type PermissionName =
   | 'customers:restore'
   | 'metrics:view'
   | 'payments:view'
+  | 'payments:analytics'
   | 'call_content:view'
   | 'minutes:grant'
   | 'minutes:deduct'
@@ -47,6 +48,8 @@ export const PERMISSION_ROLE_MAP: Record<PermissionName, readonly StaffRole[]> =
 
   // Payments & Financials
   'payments:view': ['owner', 'admin', 'finance', 'sales'],
+  // Revenue analysis of all payments (totals, months, plans, GST, top customers).
+  'payments:analytics': ['owner', 'admin', 'finance'],
   'refunds:manage': ['owner', 'finance'],
   'exports:csv': ['owner', 'admin', 'finance'],
 
