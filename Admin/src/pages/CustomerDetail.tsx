@@ -3,6 +3,7 @@ import { adminFetch, newRequestKey } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { fmtDate, fmtDateTime, inr, tierLabel } from '../lib/format';
 import { CustomerPlanControls } from '../components/CustomerPlanControls';
+import { AccountDetailsDialog } from '../components/AccountDetailsDialog';
 import { RefundDialog, RefundTarget } from '../components/RefundDialog';
 import { Dialog, ErrorNote, ReasonField, reasonOk, fieldClass, labelClass, primaryBtn, secondaryBtn } from '../components/Dialog';
 
@@ -18,6 +19,7 @@ const SUSPENSION_CATEGORIES: Array<[string, string]> = [
 ];
 import {
   Phone,
+  Pencil,
   AlertTriangle,
   CheckCircle2,
   XCircle,
@@ -74,6 +76,7 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
   const [notice, setNotice] = useState<string | null>(null);
   const [refundTarget, setRefundTarget] = useState<RefundTarget | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [profileInput, setProfileInput] = useState({ riskLevel: 'none', riskNote: '', tags: '', reason: '' });
   const [profileError, setProfileError] = useState<string | null>(null);
   const [followUpInput, setFollowUpInput] = useState({ note: '', dueAt: '' });
@@ -416,12 +419,24 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                   </span>
                 )}
               </div>
-              <p className="text-xs text-zinc-400 font-mono mt-1">{customer.email}</p>
+              <p className="text-xs text-zinc-400 font-mono mt-1 break-all">{customer.email}</p>
               {customer.contactNumber && (
                 <p className="text-xs text-zinc-400 flex items-center gap-1.5 mt-0.5">
                   <Phone className="h-3 w-3 text-zinc-500" />
                   <span>{customer.contactNumber}</span>
                 </p>
+              )}
+              {customer.companyGstin && (
+                <p className="text-[11px] text-zinc-500 font-mono mt-0.5">GSTIN {customer.companyGstin}</p>
+              )}
+              {hasPermission('customers:edit') && (
+                <button
+                  type="button"
+                  onClick={() => setAccountOpen(true)}
+                  className="mt-1.5 text-[11px] text-zinc-400 hover:text-white inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Pencil className="h-3 w-3" /> Edit account details
+                </button>
               )}
             </div>
           </div>
@@ -1379,6 +1394,13 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
         target={refundTarget}
         onClose={() => setRefundTarget(null)}
         onDone={(msg) => { setRefundTarget(null); setNotice(msg); fetchCustomer(); loadTabData(); }}
+      />
+
+      <AccountDetailsDialog
+        open={accountOpen}
+        customer={customer}
+        onClose={() => setAccountOpen(false)}
+        onSaved={(msg) => { setAccountOpen(false); setNotice(msg); fetchCustomer(); }}
       />
 
       <Dialog open={profileOpen} onClose={() => { if (!modalLoading) setProfileOpen(false); }} title="Risk level and tags" description="Internal only: customers never see these.">

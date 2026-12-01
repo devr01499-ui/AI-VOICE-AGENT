@@ -23,6 +23,7 @@ import { DEFAULT_SITE_CHAT_SETTINGS, SITE_CHAT_SETTING_KEY, SITE_CHAT_VOICES, ge
 import { dailyTotals as siteChatDailyTotals, voiceSlots as siteChatVoiceSlots } from '../services/siteChat/SiteChatQuota';
 import { LEAD_STATUSES as SITE_CHAT_LEAD_STATUSES, deleteLead as deleteSiteChatLead, listLeads as listSiteChatLeads, setLeadStatus as setSiteChatLeadStatus } from '../services/siteChat/SiteChatLeads';
 import { siteChatApiKey } from '../services/siteChat/SiteChatService';
+import { normalizePhoneNumber } from '../utils/phoneValidator';
 
 /** Built per use, so a test (or a key rotation) that swaps the gateway client is honoured. */
 const billing = () => new BillingService();
@@ -1418,6 +1419,80 @@ adminRouter.patch('/customers/:id/profile', requireStaff('customers:edit'), asyn
   } catch (err: any) {
     logger.error('[ADMIN_API] Failed to update customer profile', { customerId, error: err.message });
     res.status(500).json({ error: 'Failed to update profile' });
+  }
+});
+
+/** Indian GSTIN: 2-digit state, PAN, entity number, "Z", check character (same rule as KYC). */
+const GSTIN_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+
+/**
+ * PATCH /api/v2/admin/customers/:id/account { fullName?, contactNumber?, companyGstin?, reason }
+ * Corrects a customer's account details (name, contact number, GSTIN used on invoices). The email
+ * is the sign-in identity at Supabase and is not changed here. Audited; the customer sees
+ * "Account details updated by Claritiy Support" in their activity log.
+ */
+adminRouter.patch('/customers/:id/account', requireStaff('customers:edit'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  const customerId = paramOf(req);
+  const body = req.body || {};
+  const reason = reasonOf(body);
+  const errors: string[] = [];
+  const data: { fullName?: string; contactNumber?: string; companyGstin?: string | null } = {};
+
+  if (!reason) errors.push('A reason (3-500 characters) is required.');
+  if (body.fullName !== undefined) {
+    const name = typeof body.fullName === 'string' ? body.fullName.replace(/\s+/g, ' ').trim() : '';
+    // eslint-disable-next-line no-control-regex
+    if (name.length < 2 || name.length > 120 || /[\u0000-\u001f<>]/.test(name)) errors.push('Name must be 2-120 characters, without < or >.');
+    else data.fullName = name;
+  }
+  if (body.contactNumber !== undefined) {
+    const phone = normalizePhoneNumber(body.contactNumber);
+    if (!phone.ok) errors.push(phone.error);
+    else data.contactNumber = phone.e164;
+  }
+  if (body.companyGstin !== undefined) {
+    const g = body.companyGstin === null ? '' : typeof body.companyGstin === 'string' ? body.companyGstin.trim().toUpperCase() : null;
+    if (g === null || (g !== '' && !GSTIN_RE.test(g))) errors.push('GSTIN must be 15 characters like 27ABCDE1234F1Z5 (leave empty to remove it).');
+    else data.companyGstin = g || null;
+  }
+  if (body.email !== undefined) errors.push('The email is the sign-in address and cannot be changed from the console.');
+  if (!errors.length && Object.keys(data).length === 0) errors.push('Nothing to change: send a name, contact number or GSTIN.');
+  if (errors.length) {
+    res.status(400).json({ error: 'VALIDATION_ERROR', message: errors.join(' '), errors });
+    return;
+  }
+
+  try {
+    const before = await prisma.user.findUnique({ where: { id: customerId }, select: { fullName: true, contactNumber: true, companyGstin: true } });
+    if (!before) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'Customer not found.' });
+      return;
+    }
+    const updated = await withAudit(
+      {
+        ...auditBase(req),
+        action: 'customers:account_update',
+        targetType: 'User',
+        targetId: customerId,
+        customerId,
+        reason: reason!,
+        isCustomerVisible: true,
+        customerActionDescription: 'Account details updated by Claritiy Support',
+      },
+      async (tx) => {
+        const row = await tx.user.update({ where: { id: customerId }, data, select: { id: true, fullName: true, contactNumber: true, companyGstin: true } });
+        const changed = Object.keys(data) as Array<keyof typeof data>;
+        return {
+          result: row,
+          before: Object.fromEntries(changed.map((k) => [k, before[k] ?? null])),
+          after: Object.fromEntries(changed.map((k) => [k, row[k] ?? null])),
+        };
+      }
+    );
+    res.status(200).json({ success: true, data: updated });
+  } catch (err: any) {
+    logger.error('[ADMIN_API] Failed to update customer account', { customerId, error: err.message });
+    res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Failed to update the account details' });
   }
 });
 
