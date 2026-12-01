@@ -45,21 +45,21 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
   const displayError = localError || authError;
 
   return (
-    <div className="min-h-screen bg-black flex flex-col justify-center items-center p-4 antialiased text-white font-sans selection:bg-zinc-800">
+    <div className="min-h-screen bg-white flex flex-col justify-center items-center p-4 antialiased text-black font-sans selection:bg-zinc-200">
       <div className="w-full max-w-sm space-y-6">
         {/* Brand Header */}
         <div className="text-center space-y-2">
-          <div className="h-12 w-12 mx-auto rounded-2xl bg-white text-black flex items-center justify-center font-extrabold text-xl shadow-lg ring-1 ring-white/20">
+          <div className="h-12 w-12 mx-auto rounded-2xl bg-black text-white flex items-center justify-center font-extrabold text-xl shadow-lg ring-1 ring-black/20">
             C
           </div>
-          <h1 className="text-xl font-bold tracking-tight text-white pt-1">
+          <h1 className="text-xl font-bold tracking-tight text-black pt-1">
             Claritiy Voice
           </h1>
           <div className="flex items-center justify-center gap-2">
-            <span className="text-[11px] font-mono tracking-widest uppercase text-zinc-400 bg-zinc-900 px-2 py-0.5 rounded border border-zinc-800">
+            <span className="text-[11px] font-mono tracking-widest uppercase text-zinc-600 bg-zinc-100 px-2 py-0.5 rounded border border-zinc-200">
               Admin Console
             </span>
-            <span className="flex items-center gap-1 text-[11px] font-mono text-emerald-400 bg-emerald-950/40 border border-emerald-900/50 px-2 py-0.5 rounded">
+            <span className="flex items-center gap-1 text-[11px] font-mono text-emerald-600 bg-emerald-50/40 border border-emerald-100/50 px-2 py-0.5 rounded">
               <Shield className="w-3 h-3" />
               Strict Auth
             </span>
@@ -67,17 +67,17 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
         </div>
 
         {/* Login Card */}
-        <div className="bg-zinc-950 border border-zinc-800/90 rounded-2xl p-6 shadow-2xl backdrop-blur-xl">
+        <div className="bg-zinc-50 border border-zinc-200/90 rounded-2xl p-6 shadow-2xl backdrop-blur-xl">
           {displayError && (
-            <div className="mb-5 p-3 rounded-xl bg-red-950/40 border border-red-800/60 flex items-start gap-2.5 text-xs text-red-300">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <div className="mb-5 p-3 rounded-xl bg-red-50/40 border border-red-200/60 flex items-start gap-2.5 text-xs text-red-700">
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
               <div className="leading-relaxed">{displayError}</div>
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+              <label className="block text-xs font-medium text-zinc-600 mb-1.5">
                 Staff Email
               </label>
               <div className="relative">
@@ -89,13 +89,13 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
                   placeholder="name@claritiy.com"
                   required
                   autoComplete="email"
-                  className="w-full bg-zinc-900/80 border border-zinc-800 rounded-xl pl-9 pr-3 py-2 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-500 focus:ring-1 focus:ring-zinc-500 transition-colors"
+                  className="w-full bg-zinc-100/80 border border-zinc-200 rounded-xl pl-9 pr-3 py-2 text-sm text-black placeholder-zinc-400 focus:outline-none focus:border-zinc-500 focus:ring-1 focus:ring-zinc-500 transition-colors"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+              <label className="block text-xs font-medium text-zinc-600 mb-1.5">
                 Password
               </label>
               <div className="relative">
@@ -107,7 +107,7 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
                   placeholder="••••••••••••"
                   required
                   autoComplete="current-password"
-                  className="w-full bg-zinc-900/80 border border-zinc-800 rounded-xl pl-9 pr-3 py-2 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-500 focus:ring-1 focus:ring-zinc-500 transition-colors"
+                  className="w-full bg-zinc-100/80 border border-zinc-200 rounded-xl pl-9 pr-3 py-2 text-sm text-black placeholder-zinc-400 focus:outline-none focus:border-zinc-500 focus:ring-1 focus:ring-zinc-500 transition-colors"
                 />
               </div>
             </div>
@@ -115,7 +115,7 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full mt-2 py-2.5 px-4 bg-white hover:bg-zinc-200 disabled:bg-zinc-700 disabled:text-zinc-400 text-black font-semibold rounded-xl text-sm flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md active:scale-[0.99]"
+              className="w-full mt-2 py-2.5 px-4 bg-black hover:bg-zinc-800 disabled:bg-zinc-300 disabled:text-zinc-600 text-white font-semibold rounded-xl text-sm flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md active:scale-[0.99]"
             >
               {submitting ? (
                 <>
@@ -133,10 +133,10 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
 
           <div className="relative my-5">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-zinc-800" />
+              <div className="w-full border-t border-zinc-200" />
             </div>
             <div className="relative flex justify-center text-[10px] uppercase font-mono tracking-wider">
-              <span className="bg-zinc-950 px-2 text-zinc-500">Or Continue With</span>
+              <span className="bg-zinc-50 px-2 text-zinc-500">Or Continue With</span>
             </div>
           </div>
 
@@ -144,7 +144,7 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
             type="button"
             onClick={handleGoogleSignIn}
             disabled={submitting}
-            className="w-full py-2.5 px-4 bg-zinc-900 hover:bg-zinc-850 border border-zinc-800 hover:border-zinc-700 text-zinc-200 font-medium rounded-xl text-xs flex items-center justify-center gap-2.5 cursor-pointer transition-all disabled:opacity-50"
+            className="w-full py-2.5 px-4 bg-zinc-100 hover:bg-zinc-850 border border-zinc-200 hover:border-zinc-300 text-zinc-800 font-medium rounded-xl text-xs flex items-center justify-center gap-2.5 cursor-pointer transition-all disabled:opacity-50"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24">
               <path
@@ -170,7 +170,7 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
 
         {/* Security Notice */}
         <div className="text-center space-y-1">
-          <p className="text-[11px] text-zinc-400">
+          <p className="text-[11px] text-zinc-600">
             Authorized Personnel Only &bull; Access Monitored &bull; AAL2 Required
           </p>
           <p className="text-[10px] text-zinc-500 font-mono">

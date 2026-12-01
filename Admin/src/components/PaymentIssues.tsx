@@ -68,37 +68,37 @@ export const PaymentIssues: React.FC<{ onSelectCustomer?: (id: string) => void; 
 
   if (!issues.length && !error) {
     return notice ? (
-      <div role="status" className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/20 text-emerald-300 text-xs flex items-center gap-2">
+      <div role="status" className="p-3 rounded-xl bg-emerald-50/40 border border-emerald-500/20 text-emerald-700 text-xs flex items-center gap-2">
         <CheckCircle2 className="h-4 w-4 shrink-0" /> {notice} No payments are waiting for a decision.
       </div>
     ) : null;
   }
 
   return (
-    <section className="bg-amber-950/20 border border-amber-700/50 rounded-2xl overflow-hidden">
-      <div className="p-4 border-b border-amber-800/40">
-        <h2 className="text-sm font-bold text-white flex items-center gap-2">
-          <AlertTriangle className="h-4 w-4 text-amber-400" />
+    <section className="bg-amber-50/20 border border-amber-300/50 rounded-2xl overflow-hidden">
+      <div className="p-4 border-b border-amber-200/40">
+        <h2 className="text-sm font-bold text-black flex items-center gap-2">
+          <AlertTriangle className="h-4 w-4 text-amber-600" />
           <span>Waiting for your decision ({issues.length})</span>
         </h2>
-        <p className="text-[11px] text-amber-200/80 mt-1">These customers paid but did not get what they paid for. Nothing is refunded automatically. Refund sends the money back through Razorpay and tells the customer; Close keeps the payment (for example after you set the number up by hand).</p>
+        <p className="text-[11px] text-amber-800/80 mt-1">These customers paid but did not get what they paid for. Nothing is refunded automatically. Refund sends the money back through Razorpay and tells the customer; Close keeps the payment (for example after you set the number up by hand).</p>
       </div>
       <ErrorNote message={error} />
-      {notice && <p className="px-4 pt-3 text-xs text-emerald-300">{notice}</p>}
-      <div className="divide-y divide-amber-900/40">
+      {notice && <p className="px-4 pt-3 text-xs text-emerald-700">{notice}</p>}
+      <div className="divide-y divide-amber-100/40">
         {(showAll ? issues : issues.slice(0, 3)).map((i) => {
           const refundable = i.payment && (i.payment.status === 'completed' || i.payment.status === 'paid');
           return (
             <div key={i.id} className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs min-w-0">
               <div className="min-w-0 space-y-1">
-                <p className="text-white font-semibold">
+                <p className="text-black font-semibold">
                   {inr(i.amountInr ?? i.payment?.amount)} ·{' '}
-                  <button type="button" className="underline hover:text-amber-200 cursor-pointer" onClick={() => i.customer?.id && onSelectCustomer?.(i.customer.id)}>
+                  <button type="button" className="underline hover:text-amber-800 cursor-pointer" onClick={() => i.customer?.id && onSelectCustomer?.(i.customer.id)}>
                     {i.customer?.fullName || i.customer?.email || 'Customer'}
                   </button>
-                  <span className="text-zinc-400 font-normal"> {i.customer?.email} {i.customer?.contactNumber || ''}</span>
+                  <span className="text-zinc-600 font-normal"> {i.customer?.email} {i.customer?.contactNumber || ''}</span>
                 </p>
-                <p className="text-amber-200 break-words">{i.reason}</p>
+                <p className="text-amber-800 break-words">{i.reason}</p>
                 <p className="text-[10px] text-zinc-500 font-mono break-all">{fmtDateTime(i.createdAt)} · payment {i.paymentId} · {i.payment ? i.payment.status : 'not on record'}</p>
               </div>
               {canDecide && (
@@ -115,7 +115,7 @@ export const PaymentIssues: React.FC<{ onSelectCustomer?: (id: string) => void; 
                   <button
                     type="button"
                     onClick={() => { setCloseTarget(i); setOutcome('number_set_up'); setReason(''); setCloseError(null); }}
-                    className="px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 rounded-lg cursor-pointer"
+                    className="px-3 py-1.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 border border-zinc-300 rounded-lg cursor-pointer"
                   >
                     Close without refund
                   </button>
@@ -129,7 +129,7 @@ export const PaymentIssues: React.FC<{ onSelectCustomer?: (id: string) => void; 
         <button
           type="button"
           onClick={() => setShowAll((v) => !v)}
-          className="w-full px-4 py-2.5 border-t border-amber-900/40 text-xs text-amber-200 hover:text-white hover:bg-amber-950/30 cursor-pointer"
+          className="w-full px-4 py-2.5 border-t border-amber-100/40 text-xs text-amber-800 hover:text-black hover:bg-amber-50/30 cursor-pointer"
         >
           {showAll ? 'Show fewer' : `Show all ${issues.length} cases`}
         </button>

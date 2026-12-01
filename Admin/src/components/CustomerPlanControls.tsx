@@ -157,8 +157,8 @@ export const CustomerPlanControls: React.FC<{ customerId: string; planExpiresAt?
         <ErrorNote message={error} />
         <SuccessNote message={done} />
         {linkUrl && (
-          <div className="mb-4 flex items-center gap-2 p-3 rounded-xl bg-black border border-zinc-800">
-            <code className="text-xs text-white break-all flex-1">{linkUrl}</code>
+          <div className="mb-4 flex items-center gap-2 p-3 rounded-xl bg-white border border-zinc-200">
+            <code className="text-xs text-black break-all flex-1">{linkUrl}</code>
             <button type="button" className={secondaryBtn} onClick={() => { navigator.clipboard.writeText(linkUrl); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
               {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             </button>
@@ -173,7 +173,7 @@ export const CustomerPlanControls: React.FC<{ customerId: string; planExpiresAt?
                   <label className={labelClass}>Validity (days, optional)</label>
                   <input type="number" min={1} max={365} value={validityDays} onChange={(e) => setValidityDays(e.target.value)} placeholder={selected?.validityDays ? String(selected.validityDays) : '30 (default)'} className={fieldClass} />
                 </div>
-                <label className="flex items-start gap-2 text-xs text-zinc-300">
+                <label className="flex items-start gap-2 text-xs text-zinc-700">
                   <input type="checkbox" checked={creditMinutes} onChange={(e) => setCreditMinutes(e.target.checked)} className="mt-0.5" />
                   <span>Add the plan's minutes{selected ? ` (${selected.minutes.toLocaleString('en-IN')})` : ''} to the balance</span>
                 </label>
@@ -199,7 +199,7 @@ export const CustomerPlanControls: React.FC<{ customerId: string; planExpiresAt?
                   </div>
                 </div>
                 {selected && (
-                  <p className="text-xs text-zinc-300">Customer pays <span className="font-bold text-white">{inr(linkAmount)}</span> for {selected.minutes.toLocaleString('en-IN')} minutes.</p>
+                  <p className="text-xs text-zinc-700">Customer pays <span className="font-bold text-black">{inr(linkAmount)}</span> for {selected.minutes.toLocaleString('en-IN')} minutes.</p>
                 )}
               </>
             )}

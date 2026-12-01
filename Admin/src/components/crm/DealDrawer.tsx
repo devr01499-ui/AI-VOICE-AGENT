@@ -10,7 +10,7 @@ import { ExternalLink, Trash2 } from 'lucide-react';
 
 interface PlanOption { key: string; name: string; priceInr: number }
 
-const sectionTitle = 'text-[11px] font-mono uppercase tracking-wider text-zinc-400 mb-2';
+const sectionTitle = 'text-[11px] font-mono uppercase tracking-wider text-zinc-600 mb-2';
 const BUILT_IN_FALLBACK: PlanOption[] = [
   { key: 'starter', name: 'Starter', priceInr: 800 },
   { key: 'startup', name: 'Startup', priceInr: 3799 },
@@ -19,9 +19,9 @@ const BUILT_IN_FALLBACK: PlanOption[] = [
 ];
 
 const statusClass = (s: string) =>
-  s === 'approved' || s === 'paid' ? 'text-emerald-300 border-emerald-700/50 bg-emerald-950/40'
-    : s === 'rejected' || s === 'cancelled' || s === 'expired' ? 'text-zinc-400 border-zinc-700 bg-zinc-900'
-      : 'text-amber-300 border-amber-700/50 bg-amber-950/30';
+  s === 'approved' || s === 'paid' ? 'text-emerald-700 border-emerald-300/50 bg-emerald-50/40'
+    : s === 'rejected' || s === 'cancelled' || s === 'expired' ? 'text-zinc-600 border-zinc-300 bg-zinc-100'
+      : 'text-amber-700 border-amber-300/50 bg-amber-50/30';
 
 export const DealDrawer: React.FC<{
   dealId: string | null;
@@ -154,27 +154,27 @@ export const DealDrawer: React.FC<{
       {!deal ? (
         !error && <p className="text-xs text-zinc-500">Loading the card…</p>
       ) : (
-        <div className="space-y-6 text-xs text-zinc-300">
+        <div className="space-y-6 text-xs text-zinc-700">
           {/* Account */}
           <section className="flex flex-wrap items-center gap-2">
             {deal.account ? (
               <>
-                <span className={`px-2 py-0.5 rounded-full border text-[11px] ${['free', 'trial'].includes(deal.account.plan) ? 'border-zinc-700 bg-zinc-900 text-zinc-300' : 'border-emerald-700/50 bg-emerald-950/40 text-emerald-300'}`}>Account · {tierLabel(deal.account.plan)}{deal.account.planExpiresAt ? ` · ends ${fmtDate(deal.account.planExpiresAt)}` : ''}</span>
+                <span className={`px-2 py-0.5 rounded-full border text-[11px] ${['free', 'trial'].includes(deal.account.plan) ? 'border-zinc-300 bg-zinc-100 text-zinc-700' : 'border-emerald-300/50 bg-emerald-50/40 text-emerald-700'}`}>Account · {tierLabel(deal.account.plan)}{deal.account.planExpiresAt ? ` · ends ${fmtDate(deal.account.planExpiresAt)}` : ''}</span>
                 {onOpenCustomer && deal.userId && (
-                  <button type="button" onClick={() => onOpenCustomer(deal.userId!)} className="inline-flex items-center gap-1 text-zinc-300 hover:text-white underline cursor-pointer">
+                  <button type="button" onClick={() => onOpenCustomer(deal.userId!)} className="inline-flex items-center gap-1 text-zinc-700 hover:text-black underline cursor-pointer">
                     Open Customer 360 <ExternalLink className="h-3 w-3" />
                   </button>
                 )}
               </>
             ) : (
-              <span className="px-2 py-0.5 rounded-full border border-zinc-700 bg-zinc-900 text-zinc-400 text-[11px]">Prospect · no account yet</span>
+              <span className="px-2 py-0.5 rounded-full border border-zinc-300 bg-zinc-100 text-zinc-600 text-[11px]">Prospect · no account yet</span>
             )}
-            {deal.lostReason && deal.stage === 'lost' && <span className="text-[11px] text-zinc-400">Lost: {deal.lostReason}</span>}
+            {deal.lostReason && deal.stage === 'lost' && <span className="text-[11px] text-zinc-600">Lost: {deal.lostReason}</span>}
           </section>
 
           {/* Move */}
           {canEdit && (
-            <form onSubmit={doMove} className="bg-black border border-zinc-800 rounded-xl p-3 space-y-2">
+            <form onSubmit={doMove} className="bg-white border border-zinc-200 rounded-xl p-3 space-y-2">
               <div className={sectionTitle}>Move card</div>
               <div className="flex flex-wrap gap-2">
                 <select aria-label="Move to stage" value={move.stage} onChange={(e) => setMove({ ...move, stage: e.target.value as Stage })} className={`${fieldClass} sm:w-48`}>
@@ -207,7 +207,7 @@ export const DealDrawer: React.FC<{
                 </select>
               </label>
             </div>
-            {deal.phone && <a href={`tel:${deal.phone}`} className="inline-block text-zinc-300 underline">Call {deal.phone}</a>}
+            {deal.phone && <a href={`tel:${deal.phone}`} className="inline-block text-zinc-700 underline">Call {deal.phone}</a>}
             {canEdit && <div className="flex justify-end"><button type="submit" className={secondaryBtn} disabled={busy}>Save details</button></div>}
           </form>
 
@@ -221,7 +221,7 @@ export const DealDrawer: React.FC<{
                 <button type="button" onClick={searchAccounts} className={secondaryBtn}>Search</button>
               </div>
               {linkResults.map((u) => (
-                <div key={u.id} className="flex items-center justify-between gap-2 border border-zinc-800 rounded-lg px-3 py-2">
+                <div key={u.id} className="flex items-center justify-between gap-2 border border-zinc-200 rounded-lg px-3 py-2">
                   <span className="min-w-0 truncate">{u.fullName || 'Customer'} <span className="text-zinc-500 font-mono">{u.email}</span></span>
                   <button type="button" disabled={busy} onClick={() => run(() => api.patch(`/api/v2/admin/crm/deals/${deal.id}`, { userId: u.id }), 'Card linked to the account.')} className={secondaryBtn}>Link</button>
                 </div>
@@ -234,12 +234,12 @@ export const DealDrawer: React.FC<{
             <div className={sectionTitle}>Appointments & reminders</div>
             {deal.appointments.length === 0 && <p className="text-zinc-500">None yet.</p>}
             {deal.appointments.map((a) => (
-              <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 border border-zinc-800 rounded-lg px-3 py-2">
+              <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 border border-zinc-200 rounded-lg px-3 py-2">
                 <span className={a.doneAt ? 'line-through text-zinc-500' : ''}>
-                  <strong className="text-white">{KIND_LABEL[a.kind] || a.kind}</strong> · {fmtDateTime(a.dueAt)} · {a.staffName || 'staff'}{a.note ? ` · ${a.note}` : ''}
+                  <strong className="text-black">{KIND_LABEL[a.kind] || a.kind}</strong> · {fmtDateTime(a.dueAt)} · {a.staffName || 'staff'}{a.note ? ` · ${a.note}` : ''}
                 </span>
                 {canEdit && (
-                  <button type="button" disabled={busy} onClick={() => run(() => api.post(`/api/v2/admin/crm/appointments/${a.id}/done`, { done: !a.doneAt }), a.doneAt ? 'Marked not done.' : 'Marked done.')} className="text-[11px] underline text-zinc-300 hover:text-white cursor-pointer">
+                  <button type="button" disabled={busy} onClick={() => run(() => api.post(`/api/v2/admin/crm/appointments/${a.id}/done`, { done: !a.doneAt }), a.doneAt ? 'Marked not done.' : 'Marked done.')} className="text-[11px] underline text-zinc-700 hover:text-black cursor-pointer">
                     {a.doneAt ? 'Not done' : 'Done'}
                   </button>
                 )}
@@ -273,23 +273,23 @@ export const DealDrawer: React.FC<{
           <section className="space-y-2">
             <div className={sectionTitle}>Invoice</div>
             {deal.invoiceRequests.map((r) => (
-              <div key={r.id} className="border border-zinc-800 rounded-lg px-3 py-2 space-y-1">
+              <div key={r.id} className="border border-zinc-200 rounded-lg px-3 py-2 space-y-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span><strong className="text-white">{r.planName}</strong>{r.discountPercent ? ` · ${r.discountPercent}% off` : ''}{r.amountInr != null ? ` · ${inr(r.amountInr)}` : ''}</span>
+                  <span><strong className="text-black">{r.planName}</strong>{r.discountPercent ? ` · ${r.discountPercent}% off` : ''}{r.amountInr != null ? ` · ${inr(r.amountInr)}` : ''}</span>
                   <span className={`px-2 py-0.5 rounded-full border text-[10px] uppercase font-mono ${statusClass(r.paymentLink?.status === 'paid' ? 'paid' : r.status)}`}>{r.paymentLink?.status === 'paid' ? 'paid' : r.status}</span>
                 </div>
                 <div className="text-[11px] text-zinc-500">Requested by {r.requestedByEmail} on {fmtDateTime(r.createdAt)}{r.decidedByEmail ? ` · ${r.status} by ${r.decidedByEmail}` : ''}{r.decisionNote ? ` · “${r.decisionNote}”` : ''}</div>
                 {r.status === 'approved' && r.paymentLink && !r.paymentLink.shortUrl && (
-                  <div className="text-[11px] text-amber-300">Test mode: no real payment link (payment keys are not set on this server).</div>
+                  <div className="text-[11px] text-amber-700">Test mode: no real payment link (payment keys are not set on this server).</div>
                 )}
                 {r.paymentLink?.shortUrl && (
                   <div className="flex items-center gap-2 text-[11px]">
-                    <span className="font-mono break-all text-zinc-300">{r.paymentLink.shortUrl}</span>
+                    <span className="font-mono break-all text-zinc-700">{r.paymentLink.shortUrl}</span>
                     <button type="button" onClick={() => navigator.clipboard?.writeText(r.paymentLink!.shortUrl!).then(() => setNotice('Payment link copied.')).catch(() => {})} className="underline cursor-pointer">Copy</button>
                   </div>
                 )}
                 {r.status === 'pending' && canEdit && (
-                  <button type="button" disabled={busy} onClick={() => run(() => api.post(`/api/v2/admin/crm/invoice-requests/${r.id}/cancel`, {}), 'Invoice request cancelled.')} className="text-[11px] underline text-zinc-400 hover:text-white cursor-pointer">Cancel request</button>
+                  <button type="button" disabled={busy} onClick={() => run(() => api.post(`/api/v2/admin/crm/invoice-requests/${r.id}/cancel`, {}), 'Invoice request cancelled.')} className="text-[11px] underline text-zinc-600 hover:text-black cursor-pointer">Cancel request</button>
                 )}
               </div>
             ))}
@@ -306,7 +306,7 @@ export const DealDrawer: React.FC<{
                   <select aria-label="Plan" value={invoice.planKey} onChange={(e) => setInvoice({ ...invoice, planKey: e.target.value })} className={fieldClass}>
                     {plans.filter((p: any) => !p.customerUserId || p.customerUserId === deal.userId).map((p) => <option key={p.key} value={p.key}>{p.name} · {inr(p.priceInr)}</option>)}
                   </select>
-                  <label className="flex items-center gap-2"><span className="text-zinc-400 shrink-0">Discount %</span><input aria-label="Discount percent" type="number" min={0} max={100} step={1} value={invoice.discountPercent} onChange={(e) => setInvoice({ ...invoice, discountPercent: e.target.value })} className={fieldClass} /></label>
+                  <label className="flex items-center gap-2"><span className="text-zinc-600 shrink-0">Discount %</span><input aria-label="Discount percent" type="number" min={0} max={100} step={1} value={invoice.discountPercent} onChange={(e) => setInvoice({ ...invoice, discountPercent: e.target.value })} className={fieldClass} /></label>
                   <button type="submit" className={primaryBtn} disabled={busy}>Request invoice</button>
                   <input aria-label="Invoice note" value={invoice.note} onChange={(e) => setInvoice({ ...invoice, note: e.target.value })} placeholder="Note for the approver (optional)" maxLength={1000} className={`${fieldClass} sm:col-span-3`} />
                   {selectedPlan && (
@@ -332,10 +332,10 @@ export const DealDrawer: React.FC<{
             )}
             <ol className="space-y-2">
               {deal.activities.map((a) => (
-                <li key={a.id} className="border-l-2 border-zinc-800 pl-3">
+                <li key={a.id} className="border-l-2 border-zinc-200 pl-3">
                   <div className="text-[11px] text-zinc-500">{fmtDateTime(a.createdAt)} · {a.staffEmail || 'automatic'}</div>
-                  <div className="text-zinc-200 whitespace-pre-wrap break-words">
-                    {a.type === 'stage' || (a.type === 'system' && a.toStage) ? <strong className="text-white">{a.fromStage ? `${stageLabel(a.fromStage)} → ` : ''}{stageLabel(a.toStage)}{a.body ? ': ' : ''}</strong> : null}
+                  <div className="text-zinc-800 whitespace-pre-wrap break-words">
+                    {a.type === 'stage' || (a.type === 'system' && a.toStage) ? <strong className="text-black">{a.fromStage ? `${stageLabel(a.fromStage)} → ` : ''}{stageLabel(a.toStage)}{a.body ? ': ' : ''}</strong> : null}
                     {a.body}
                   </div>
                 </li>
@@ -344,12 +344,12 @@ export const DealDrawer: React.FC<{
           </section>
 
           {canDelete && !deal.userId && (
-            <section className="border-t border-zinc-800 pt-4 space-y-2">
+            <section className="border-t border-zinc-200 pt-4 space-y-2">
               {!confirmDelete ? (
-                <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex items-center gap-1 text-[11px] text-red-300 hover:text-red-200 underline cursor-pointer"><Trash2 className="h-3 w-3" /> Erase this prospect (data deletion request)</button>
+                <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex items-center gap-1 text-[11px] text-red-700 hover:text-red-800 underline cursor-pointer"><Trash2 className="h-3 w-3" /> Erase this prospect (data deletion request)</button>
               ) : (
                 <div className="space-y-2">
-                  <p className="text-[11px] text-red-200">Deletes the card, its timeline and the website lead it came from. This cannot be undone.</p>
+                  <p className="text-[11px] text-red-800">Deletes the card, its timeline and the website lead it came from. This cannot be undone.</p>
                   <input aria-label="Reason for erasure" value={deleteReason} onChange={(e) => setDeleteReason(e.target.value)} placeholder="Reason (e.g. erasure request by email on 1 Dec)" maxLength={500} className={fieldClass} />
                   <div className="flex gap-2 justify-end">
                     <button type="button" onClick={() => setConfirmDelete(false)} className={secondaryBtn}>Keep</button>

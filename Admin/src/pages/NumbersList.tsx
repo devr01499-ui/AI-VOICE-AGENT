@@ -94,21 +94,21 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-white flex items-center gap-2">
-            <Hash className="h-5 w-5 text-white" />
+          <h1 className="text-xl font-bold text-black flex items-center gap-2">
+            <Hash className="h-5 w-5 text-black" />
             <span>Phone Numbers & Provisioning</span>
           </h1>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-slate-600 mt-1">
             Carrier inventory, provisioning oversight, and failure alerting
           </p>
         </div>
 
         {/* Tab switch buttons */}
-        <div className="flex items-center gap-2 bg-slate-900 border border-slate-800 p-1 rounded-xl">
+        <div className="flex items-center gap-2 bg-slate-100 border border-slate-200 p-1 rounded-xl">
           <button
             onClick={() => setActiveTab('numbers')}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-              activeTab === 'numbers' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-400 hover:text-white'
+              activeTab === 'numbers' ? 'bg-black text-slate-100 shadow-sm' : 'text-slate-600 hover:text-black'
             }`}
           >
             Active Numbers ({numbers.length})
@@ -116,7 +116,7 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
           <button
             onClick={() => setActiveTab('alerts')}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-              activeTab === 'alerts' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-400 hover:text-amber-400'
+              activeTab === 'alerts' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-600 hover:text-amber-600'
             }`}
           >
             <AlertTriangle className="w-3.5 h-3.5" />
@@ -131,7 +131,7 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
       </div>
 
       {retryMessage && (
-        <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs rounded-xl flex items-center gap-2 font-mono">
+        <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 text-xs rounded-xl flex items-center gap-2 font-mono">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{retryMessage}</span>
         </div>
@@ -139,10 +139,10 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
       <ErrorNote message={loadError} />
 
       {activeTab === 'numbers' ? (
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+        <div className="bg-slate-100/60 border border-slate-200 rounded-2xl overflow-hidden shadow-xl">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-300">
-              <thead className="bg-slate-950/80 text-[11px] uppercase tracking-wider text-slate-400 font-mono border-b border-slate-800">
+            <table className="w-full text-left text-xs text-slate-700">
+              <thead className="bg-slate-50/80 text-[11px] uppercase tracking-wider text-slate-600 font-mono border-b border-slate-200">
                 <tr>
                   <th className="px-5 py-3.5 font-semibold">Phone Number</th>
                   <th className="px-4 py-3.5 font-semibold">Provider</th>
@@ -153,11 +153,11 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
                   <th className="px-4 py-3.5 font-semibold">Purchased</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60">
+              <tbody className="divide-y divide-slate-200/60">
                 {loading ? (
                   <tr>
                     <td colSpan={7} className="text-center py-12 text-slate-500">
-                      <div className="h-5 w-5 border-2 border-white/20 border-t-white rounded-full animate-spin mx-auto mb-2" />
+                      <div className="h-5 w-5 border-2 border-black/20 border-t-black rounded-full animate-spin mx-auto mb-2" />
                       <span>Loading phone numbers...</span>
                     </td>
                   </tr>
@@ -169,19 +169,19 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
                   </tr>
                 ) : (
                   numbers.map((n) => (
-                    <tr key={n.id} className="hover:bg-slate-800/40 transition-colors">
-                      <td className="px-5 py-3.5 font-mono text-white font-semibold">
+                    <tr key={n.id} className="hover:bg-slate-200/40 transition-colors">
+                      <td className="px-5 py-3.5 font-mono text-black font-semibold">
                         {n.phoneNumber}
                       </td>
-                      <td className="px-4 py-3.5 font-mono uppercase text-slate-400">
+                      <td className="px-4 py-3.5 font-mono uppercase text-slate-600">
                         {n.telephonyProvider}
                       </td>
                       <td className="px-4 py-3.5">
                         <span
                           className={`text-[10px] px-2 py-0.5 rounded font-mono uppercase font-semibold ${
                             n.status === 'active'
-                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                              : 'bg-slate-800 text-slate-400 border border-slate-700'
+                              ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20'
+                              : 'bg-slate-200 text-slate-600 border border-slate-300'
                           }`}
                         >
                           {n.status}
@@ -191,10 +191,10 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
                         <span
                           className={`text-[10px] px-2 py-0.5 rounded font-mono uppercase font-semibold inline-flex items-center gap-1 ${
                             n.kycStatus === 'verified'
-                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                              ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20'
                               : n.kycStatus === 'pending'
-                              ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
-                              : 'bg-red-500/10 text-red-400 border border-red-500/20'
+                              ? 'bg-amber-500/10 text-amber-600 border border-amber-500/20'
+                              : 'bg-red-500/10 text-red-600 border border-red-500/20'
                           }`}
                         >
                           {n.kycStatus === 'verified' && <CheckCircle2 className="h-3 w-3" />}
@@ -207,18 +207,18 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
                         <button
                           type="button"
                           onClick={() => n.userId && onSelectCustomer?.(n.userId)}
-                          className={`text-left text-white font-medium block ${
-                            onSelectCustomer && n.userId ? 'cursor-pointer hover:text-white hover:underline' : ''
+                          className={`text-left text-black font-medium block ${
+                            onSelectCustomer && n.userId ? 'cursor-pointer hover:text-black hover:underline' : ''
                           }`}
                         >
                           {n.user?.fullName || 'User'}
                         </button>
-                        <div className="text-[11px] text-slate-400 font-mono">{n.user?.email}</div>
+                        <div className="text-[11px] text-slate-600 font-mono">{n.user?.email}</div>
                       </td>
-                      <td className="px-4 py-3.5 text-slate-300">
+                      <td className="px-4 py-3.5 text-slate-700">
                         {n.agent?.name || 'Unassigned'}
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-[11px] text-slate-400">
+                      <td className="px-4 py-3.5 font-mono text-[11px] text-slate-600">
                         {fmtDate(n.purchasedAt)}
                       </td>
                     </tr>
@@ -231,22 +231,22 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
       ) : (
         <div className="space-y-6">
           {/* Failed Phone Number Orders */}
-          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
-            <div className="p-4 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between">
-              <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 text-red-400" />
+          <div className="bg-slate-100/60 border border-slate-200 rounded-2xl overflow-hidden shadow-xl">
+            <div className="p-4 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between">
+              <h2 className="text-sm font-bold text-black flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 text-red-600" />
                 <span>Failed Phone Number Orders ({alertsData.failedOrders.length})</span>
               </h2>
               <button
                 onClick={loadAlerts}
-                className="text-xs text-slate-400 hover:text-white flex items-center gap-1 font-mono"
+                className="text-xs text-slate-600 hover:text-black flex items-center gap-1 font-mono"
               >
                 <RefreshCw className="h-3 w-3" /> Refresh
               </button>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-slate-300">
-                <thead className="bg-slate-950/40 text-[11px] uppercase tracking-wider text-slate-400 font-mono border-b border-slate-800">
+              <table className="w-full text-left text-xs text-slate-700">
+                <thead className="bg-slate-50/40 text-[11px] uppercase tracking-wider text-slate-600 font-mono border-b border-slate-200">
                   <tr>
                     <th className="px-5 py-3 font-semibold">Order / Reference</th>
                     <th className="px-4 py-3 font-semibold">Customer</th>
@@ -257,7 +257,7 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
                     <th className="px-4 py-3 font-semibold">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60">
+                <tbody className="divide-y divide-slate-200/60">
                   {alertsData.failedOrders.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="text-center py-8 text-slate-500 font-mono">
@@ -266,39 +266,39 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
                     </tr>
                   ) : (
                     alertsData.failedOrders.map((o) => (
-                      <tr key={o.id} className="hover:bg-slate-800/40 transition-colors">
-                        <td className="px-5 py-3 font-mono text-white text-[11px]">
+                      <tr key={o.id} className="hover:bg-slate-200/40 transition-colors">
+                        <td className="px-5 py-3 font-mono text-black text-[11px]">
                           {o.id.slice(0, 13)}...
                         </td>
                         <td className="px-4 py-3">
                           <button
                             type="button"
                             onClick={() => o.userId && onSelectCustomer?.(o.userId)}
-                            className="text-white hover:underline block text-left"
+                            className="text-black hover:underline block text-left"
                           >
                             {o.user?.fullName || 'User'}
                           </button>
-                          <span className="text-[11px] text-slate-400 font-mono">{o.user?.email}</span>
+                          <span className="text-[11px] text-slate-600 font-mono">{o.user?.email}</span>
                         </td>
-                        <td className="px-4 py-3 font-mono text-white">
+                        <td className="px-4 py-3 font-mono text-black">
                           {o.selectedNumber}
                         </td>
                         <td className="px-4 py-3">
-                          <span className="text-[10px] px-2 py-0.5 rounded font-mono uppercase bg-red-500/10 text-red-400 border border-red-500/20 font-semibold">
+                          <span className="text-[10px] px-2 py-0.5 rounded font-mono uppercase bg-red-500/10 text-red-600 border border-red-500/20 font-semibold">
                             {o.orderStatus}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-red-300 max-w-xs truncate" title={o.failureReason}>
+                        <td className="px-4 py-3 text-red-700 max-w-xs truncate" title={o.failureReason}>
                           {o.failureReason || 'Operational provider error'}
                         </td>
-                        <td className="px-4 py-3 font-mono text-[11px] text-slate-400">
+                        <td className="px-4 py-3 font-mono text-[11px] text-slate-600">
                           {fmtDateTime(o.createdAt)}
                         </td>
                         <td className="px-4 py-3">
                           {canResolve ? (
                             <button
                               onClick={() => { setResolveTarget({ kind: 'order', id: o.id, label: `Order ${o.id.slice(0, 8)}` }); setResolution('refunded'); setResolveReason(''); setResolveError(null); }}
-                              className="px-2.5 py-1 bg-zinc-800 hover:bg-zinc-700 text-white rounded-lg text-xs font-bold transition-all flex items-center gap-1"
+                              className="px-2.5 py-1 bg-zinc-200 hover:bg-zinc-300 text-black rounded-lg text-xs font-bold transition-all flex items-center gap-1"
                               title="After you have refunded the customer or assigned the number by hand in the carrier console"
                             >
                               <CheckCircle2 className="w-3 h-3" />
@@ -315,29 +315,29 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
           </div>
 
           {/* Open internal alerts (e.g. a number bought but not assigned) */}
-          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
-            <div className="p-4 bg-slate-950/80 border-b border-slate-800">
-              <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4 text-red-400" />
+          <div className="bg-slate-100/60 border border-slate-200 rounded-2xl overflow-hidden shadow-xl">
+            <div className="p-4 bg-slate-50/80 border-b border-slate-200">
+              <h2 className="text-sm font-bold text-black flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 text-red-600" />
                 <span>Open provisioning alerts ({alertsData.systemAlerts.length})</span>
               </h2>
-              <p className="text-[11px] text-slate-400 mt-1">Fix these in the carrier console (or refund), then mark them handled.</p>
+              <p className="text-[11px] text-slate-600 mt-1">Fix these in the carrier console (or refund), then mark them handled.</p>
             </div>
-            <div className="divide-y divide-slate-800/60">
+            <div className="divide-y divide-slate-200/60">
               {alertsData.systemAlerts.length === 0 ? (
                 <p className="text-center py-8 text-slate-500 font-mono text-xs">No open alerts.</p>
               ) : (
                 alertsData.systemAlerts.map((a) => (
                   <div key={a.id} className="p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3 text-xs">
                     <div className="min-w-0">
-                      <p className="text-white font-semibold">{a.title}</p>
-                      <p className="text-red-300 break-words mt-0.5">{a.message}</p>
+                      <p className="text-black font-semibold">{a.title}</p>
+                      <p className="text-red-700 break-words mt-0.5">{a.message}</p>
                       <p className="text-[10px] text-slate-500 font-mono mt-1">{fmtDateTime(a.createdAt)}</p>
                     </div>
                     {canResolve && (
                       <button
                         onClick={() => { setResolveTarget({ kind: 'alert', id: a.id, label: 'Alert' }); setResolveReason(''); setResolveError(null); }}
-                        className="px-2.5 py-1 bg-zinc-800 hover:bg-zinc-700 text-white rounded-lg text-xs font-bold shrink-0 self-start"
+                        className="px-2.5 py-1 bg-zinc-200 hover:bg-zinc-300 text-black rounded-lg text-xs font-bold shrink-0 self-start"
                       >
                         Mark handled
                       </button>
@@ -349,16 +349,16 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
           </div>
 
           {/* KYC-Verified Users with No Phone Number */}
-          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
-            <div className="p-4 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between">
-              <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                <ShieldAlert className="h-4 w-4 text-amber-400" />
+          <div className="bg-slate-100/60 border border-slate-200 rounded-2xl overflow-hidden shadow-xl">
+            <div className="p-4 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between">
+              <h2 className="text-sm font-bold text-black flex items-center gap-2">
+                <ShieldAlert className="h-4 w-4 text-amber-600" />
                 <span>KYC-Verified Customers With No Phone Number (&gt;15 min) ({alertsData.verifiedUsersWithoutNumber.length})</span>
               </h2>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-slate-300">
-                <thead className="bg-slate-950/40 text-[11px] uppercase tracking-wider text-slate-400 font-mono border-b border-slate-800">
+              <table className="w-full text-left text-xs text-slate-700">
+                <thead className="bg-slate-50/40 text-[11px] uppercase tracking-wider text-slate-600 font-mono border-b border-slate-200">
                   <tr>
                     <th className="px-5 py-3 font-semibold">Customer</th>
                     <th className="px-4 py-3 font-semibold">Email</th>
@@ -366,7 +366,7 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
                     <th className="px-4 py-3 font-semibold">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60">
+                <tbody className="divide-y divide-slate-200/60">
                   {alertsData.verifiedUsersWithoutNumber.length === 0 ? (
                     <tr>
                       <td colSpan={4} className="text-center py-8 text-slate-500 font-mono">
@@ -375,20 +375,20 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
                     </tr>
                   ) : (
                     alertsData.verifiedUsersWithoutNumber.map((u) => (
-                      <tr key={u.userId} className="hover:bg-slate-800/40 transition-colors">
-                        <td className="px-5 py-3 text-white font-medium">
+                      <tr key={u.userId} className="hover:bg-slate-200/40 transition-colors">
+                        <td className="px-5 py-3 text-black font-medium">
                           {u.fullName || 'User'}
                         </td>
-                        <td className="px-4 py-3 font-mono text-slate-300">
+                        <td className="px-4 py-3 font-mono text-slate-700">
                           {u.email}
                         </td>
-                        <td className="px-4 py-3 font-mono text-[11px] text-slate-400">
+                        <td className="px-4 py-3 font-mono text-[11px] text-slate-600">
                           {fmtDateTime(u.verifiedAt)}
                         </td>
                         <td className="px-4 py-3">
                           <button
                             onClick={() => onSelectCustomer?.(u.userId)}
-                            className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs font-bold transition-all flex items-center gap-1 font-mono"
+                            className="px-2.5 py-1 bg-slate-200 hover:bg-slate-300 text-black rounded-lg text-xs font-bold transition-all flex items-center gap-1 font-mono"
                           >
                             <span>Inspect Customer</span>
                             <ArrowRight className="w-3 h-3" />

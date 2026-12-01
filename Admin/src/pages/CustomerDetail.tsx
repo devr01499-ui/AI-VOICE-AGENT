@@ -337,7 +337,7 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
   if (loading) {
     return (
       <div className="py-20 text-center text-zinc-500 font-sans">
-        <div className="h-6 w-6 border-2 border-white/20 border-t-white rounded-full animate-spin mx-auto mb-3" />
+        <div className="h-6 w-6 border-2 border-black/20 border-t-black rounded-full animate-spin mx-auto mb-3" />
         <p className="text-sm">Loading Customer 360 profile...</p>
       </div>
     );
@@ -345,13 +345,13 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
 
   if (error || !customer) {
     return (
-      <div className="p-8 text-center bg-zinc-950 border border-zinc-800 rounded-2xl font-sans">
-        <AlertTriangle className="h-8 w-8 text-red-400 mx-auto mb-3" />
-        <h2 className="text-base font-semibold text-white">Customer Not Found</h2>
-        <p className="text-xs text-zinc-400 mt-1">{error || 'Could not locate customer with the requested ID.'}</p>
+      <div className="p-8 text-center bg-zinc-50 border border-zinc-200 rounded-2xl font-sans">
+        <AlertTriangle className="h-8 w-8 text-red-600 mx-auto mb-3" />
+        <h2 className="text-base font-semibold text-black">Customer Not Found</h2>
+        <p className="text-xs text-zinc-600 mt-1">{error || 'Could not locate customer with the requested ID.'}</p>
         <button
           onClick={onBack}
-          className="mt-4 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl text-xs font-medium cursor-pointer"
+          className="mt-4 px-4 py-2 bg-zinc-200 hover:bg-zinc-300 text-black rounded-xl text-xs font-medium cursor-pointer"
         >
           Return to Directory
         </button>
@@ -374,7 +374,7 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
       <div className="flex items-center justify-between">
         <button
           onClick={onBack}
-          className="inline-flex items-center gap-2 text-xs font-medium text-zinc-400 hover:text-white transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 text-xs font-medium text-zinc-600 hover:text-black transition-colors cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Back to Customers</span>
@@ -383,45 +383,45 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
       </div>
 
       {/* Customer 360 Hero Card */}
-      <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-6 shadow-2xl relative overflow-hidden">
+      <div className="bg-zinc-50 border border-zinc-200 rounded-2xl p-6 shadow-2xl relative overflow-hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="flex items-start gap-4">
-            <div className="h-14 w-14 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-white font-bold text-xl shrink-0">
+            <div className="h-14 w-14 rounded-2xl bg-zinc-100 border border-zinc-200 flex items-center justify-center text-black font-bold text-xl shrink-0">
               {customer.fullName ? customer.fullName[0].toUpperCase() : 'U'}
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-3">
-                <h1 className="text-xl font-bold text-white tracking-tight">
+                <h1 className="text-xl font-bold text-black tracking-tight">
                   {customer.fullName || 'Anonymous Customer'}
                 </h1>
                 <span
                   className={`text-[10px] px-2.5 py-0.5 rounded-full font-mono uppercase font-semibold border ${
                     customer.accountStatus === 'active'
-                      ? 'bg-emerald-950/60 text-emerald-400 border-emerald-800/60'
+                      ? 'bg-emerald-50/60 text-emerald-600 border-emerald-200/60'
                       : customer.accountStatus === 'restricted'
-                      ? 'bg-amber-950/60 text-amber-400 border-amber-800/60'
-                      : 'bg-red-950/80 text-red-300 border-red-800 font-bold'
+                      ? 'bg-amber-50/60 text-amber-600 border-amber-200/60'
+                      : 'bg-red-50/80 text-red-700 border-red-200 font-bold'
                   }`}
                 >
                   {customer.accountStatus}
                 </span>
-                <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono uppercase font-semibold bg-zinc-900 text-zinc-300 border border-zinc-800">
+                <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono uppercase font-semibold bg-zinc-100 text-zinc-700 border border-zinc-200">
                   PLAN: {tierLabel(customer.accountType)}
                 </span>
                 {customer.planExpiresAt && (
-                  <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-mono uppercase font-semibold border ${new Date(customer.planExpiresAt).getTime() < Date.now() ? 'bg-red-950/60 text-red-300 border-red-800/60' : 'bg-zinc-900 text-zinc-300 border-zinc-800'}`}>
+                  <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-mono uppercase font-semibold border ${new Date(customer.planExpiresAt).getTime() < Date.now() ? 'bg-red-50/60 text-red-700 border-red-200/60' : 'bg-zinc-100 text-zinc-700 border-zinc-200'}`}>
                     {new Date(customer.planExpiresAt).getTime() < Date.now() ? 'ENDED' : 'ENDS'} {fmtDate(customer.planExpiresAt)}
                   </span>
                 )}
                 {customer.adminProfile?.riskLevel && customer.adminProfile.riskLevel !== 'none' && (
-                  <span className="text-[10px] px-2 py-0.5 rounded-full font-mono uppercase font-semibold bg-red-950/60 text-red-400 border border-red-800/60">
+                  <span className="text-[10px] px-2 py-0.5 rounded-full font-mono uppercase font-semibold bg-red-50/60 text-red-600 border border-red-200/60">
                     RISK: {customer.adminProfile.riskLevel}
                   </span>
                 )}
               </div>
-              <p className="text-xs text-zinc-400 font-mono mt-1 break-all">{customer.email}</p>
+              <p className="text-xs text-zinc-600 font-mono mt-1 break-all">{customer.email}</p>
               {customer.contactNumber && (
-                <p className="text-xs text-zinc-400 flex items-center gap-1.5 mt-0.5">
+                <p className="text-xs text-zinc-600 flex items-center gap-1.5 mt-0.5">
                   <Phone className="h-3 w-3 text-zinc-500" />
                   <span>{customer.contactNumber}</span>
                 </p>
@@ -433,7 +433,7 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                 <button
                   type="button"
                   onClick={() => setAccountOpen(true)}
-                  className="mt-1.5 text-[11px] text-zinc-400 hover:text-white inline-flex items-center gap-1 cursor-pointer"
+                  className="mt-1.5 text-[11px] text-zinc-600 hover:text-black inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Pencil className="h-3 w-3" /> Edit account details
                 </button>
@@ -449,7 +449,7 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                   setModalInput({ ...modalInput, minutes: 60, reason: '' });
                   setActionModal('grant');
                 }}
-                className="px-3 py-2 bg-white hover:bg-zinc-200 text-black font-semibold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+                className="px-3 py-2 bg-black hover:bg-zinc-800 text-white font-semibold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Grant Minutes</span>
@@ -462,7 +462,7 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                   setModalInput({ ...modalInput, minutes: 30, reason: '', allowNegative: false });
                   setActionModal('deduct');
                 }}
-                className="px-3 py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer border border-zinc-800"
+                className="px-3 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer border border-zinc-200"
               >
                 <Minus className="h-3.5 w-3.5" />
                 <span>Deduct</span>
@@ -490,7 +490,7 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                       setModalInput({ ...modalInput, reason: '' });
                       setActionModal('restrict');
                     }}
-                    className="px-3 py-2 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="px-3 py-2 bg-amber-600/20 hover:bg-amber-600/30 text-amber-700 border border-amber-500/30 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <AlertTriangle className="h-3.5 w-3.5" />
                     <span>Restrict</span>
@@ -516,7 +516,7 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
               <button
                 onClick={handleForceLogout}
                 title="Terminate sessions"
-                className="p-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-xl text-xs cursor-pointer border border-zinc-800"
+                className="p-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-xl text-xs cursor-pointer border border-zinc-200"
               >
                 <LogOut className="h-4 w-4" />
               </button>
@@ -526,7 +526,7 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
               <button
                 onClick={handleRevokeKeys}
                 title="Revoke API Keys"
-                className="p-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-xl text-xs cursor-pointer border border-zinc-800"
+                className="p-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-xl text-xs cursor-pointer border border-zinc-200"
               >
                 <Key className="h-4 w-4" />
               </button>
@@ -540,36 +540,36 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
         </div>
 
         {/* Balance Metric Bar */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t border-zinc-800">
-          <div className="bg-black/60 border border-zinc-800/80 rounded-xl p-3.5">
-            <span className="text-[11px] font-mono uppercase text-zinc-400">Available Minutes</span>
-            <div className="text-xl font-bold font-mono text-emerald-400 mt-1">
-              {minutesRemaining} <span className="text-xs text-zinc-400 font-sans">mins</span>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t border-zinc-200">
+          <div className="bg-white/60 border border-zinc-200/80 rounded-xl p-3.5">
+            <span className="text-[11px] font-mono uppercase text-zinc-600">Available Minutes</span>
+            <div className="text-xl font-bold font-mono text-emerald-600 mt-1">
+              {minutesRemaining} <span className="text-xs text-zinc-600 font-sans">mins</span>
             </div>
             <span className="text-[10px] text-zinc-500 font-mono">
               ({customer.minutesRemainingSeconds || 0} seconds)
             </span>
           </div>
 
-          <div className="bg-black/60 border border-zinc-800/80 rounded-xl p-3.5">
-            <span className="text-[11px] font-mono uppercase text-zinc-400">Total Minutes Consumed</span>
-            <div className="text-xl font-bold font-mono text-zinc-200 mt-1">
-              {customer.totalMinutesConsumed?.toFixed(1) || 0} <span className="text-xs text-zinc-400 font-sans">mins</span>
+          <div className="bg-white/60 border border-zinc-200/80 rounded-xl p-3.5">
+            <span className="text-[11px] font-mono uppercase text-zinc-600">Total Minutes Consumed</span>
+            <div className="text-xl font-bold font-mono text-zinc-800 mt-1">
+              {customer.totalMinutesConsumed?.toFixed(1) || 0} <span className="text-xs text-zinc-600 font-sans">mins</span>
             </div>
             <span className="text-[10px] text-zinc-500 font-mono">Across all agents</span>
           </div>
 
-          <div className="bg-black/60 border border-zinc-800/80 rounded-xl p-3.5">
-            <span className="text-[11px] font-mono uppercase text-zinc-400">Legacy Credits</span>
-            <div className="text-xl font-bold font-mono text-zinc-300 mt-1">
+          <div className="bg-white/60 border border-zinc-200/80 rounded-xl p-3.5">
+            <span className="text-[11px] font-mono uppercase text-zinc-600">Legacy Credits</span>
+            <div className="text-xl font-bold font-mono text-zinc-700 mt-1">
               ₹{(customer.billingBalance || 0).toFixed(2)}
             </div>
-            <span className="text-[9px] text-amber-400/80 font-mono uppercase">Read-only legacy metric</span>
+            <span className="text-[9px] text-amber-600/80 font-mono uppercase">Read-only legacy metric</span>
           </div>
 
-          <div className="bg-black/60 border border-zinc-800/80 rounded-xl p-3.5">
-            <span className="text-[11px] font-mono uppercase text-zinc-400">Total Spent</span>
-            <div className="text-xl font-bold font-mono text-white mt-1">
+          <div className="bg-white/60 border border-zinc-200/80 rounded-xl p-3.5">
+            <span className="text-[11px] font-mono uppercase text-zinc-600">Total Spent</span>
+            <div className="text-xl font-bold font-mono text-black mt-1">
               {inr(customer.stats?.totalSpentInr)}
             </div>
             <span className="text-[10px] text-zinc-500 font-mono">{customer.stats?.callsCount || 0} total calls</span>
@@ -578,31 +578,31 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
       </div>
 
       {notice && (
-        <div role="status" className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/20 text-emerald-300 text-xs flex items-center justify-between gap-3">
+        <div role="status" className="p-3 rounded-xl bg-emerald-50/40 border border-emerald-500/20 text-emerald-700 text-xs flex items-center justify-between gap-3">
           <span className="break-words">{notice}</span>
-          <button onClick={() => setNotice(null)} className="text-emerald-400 hover:text-white cursor-pointer shrink-0">Dismiss</button>
+          <button onClick={() => setNotice(null)} className="text-emerald-600 hover:text-black cursor-pointer shrink-0">Dismiss</button>
         </div>
       )}
 
       {tabError && (
-        <div role="alert" className="p-3 rounded-xl bg-red-950/40 border border-red-500/20 text-red-300 text-xs flex items-center justify-between gap-3">
+        <div role="alert" className="p-3 rounded-xl bg-red-50/40 border border-red-500/20 text-red-700 text-xs flex items-center justify-between gap-3">
           <span className="break-words">{tabError}</span>
-          <button onClick={() => loadTabData()} className="text-red-300 hover:text-white underline cursor-pointer shrink-0">Retry</button>
+          <button onClick={() => loadTabData()} className="text-red-700 hover:text-black underline cursor-pointer shrink-0">Retry</button>
         </div>
       )}
 
       {/* Stale Calls Alert if any */}
       {staleCallsCount > 0 && (
-        <div className="p-4 rounded-xl bg-amber-950/40 border border-amber-600/40 text-amber-300 text-xs flex items-center justify-between">
+        <div className="p-4 rounded-xl bg-amber-50/40 border border-amber-600/40 text-amber-700 text-xs flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
+            <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
             <span>
               <strong>Warning:</strong> {staleCallsCount} call(s) have been in &apos;in_progress&apos; or &apos;ringing&apos; status for over 2 hours without a webhook completion. Possible orphaned provider session.
             </span>
           </div>
           <button
             onClick={() => setActiveTab('calls')}
-            className="text-[11px] text-amber-400 underline hover:text-white cursor-pointer ml-3 shrink-0"
+            className="text-[11px] text-amber-600 underline hover:text-black cursor-pointer ml-3 shrink-0"
           >
             View Calls
           </button>
@@ -610,7 +610,7 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
       )}
 
       {/* Tabs Header */}
-      <div className="border-b border-zinc-800 flex items-center gap-6 text-xs font-medium overflow-x-auto">
+      <div className="border-b border-zinc-200 flex items-center gap-6 text-xs font-medium overflow-x-auto">
         {[
           { key: 'overview', label: 'Overview' },
           { key: 'agents', label: `Agents (${customer.stats?.agentsCount ?? 0})` },
@@ -625,8 +625,8 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
             onClick={() => setActiveTab(tab.key as any)}
             className={`pb-3 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === tab.key
-                ? 'border-white text-white font-semibold'
-                : 'border-transparent text-zinc-400 hover:text-white'
+                ? 'border-black text-black font-semibold'
+                : 'border-transparent text-zinc-600 hover:text-black'
             }`}
           >
             {tab.label}
@@ -639,34 +639,34 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Account Metadata */}
-            <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-5 space-y-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 font-mono">
+            <div className="bg-zinc-50 border border-zinc-200 rounded-2xl p-5 space-y-4">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-600 font-mono">
                 Account Metadata
               </h3>
               <div className="space-y-2.5 text-xs">
-                <div className="flex justify-between py-1 border-b border-zinc-800/60">
-                  <span className="text-zinc-400">Plan features</span>
-                  <span className="font-mono text-white">{tierLabel(customer.accountType)}</span>
+                <div className="flex justify-between py-1 border-b border-zinc-200/60">
+                  <span className="text-zinc-600">Plan features</span>
+                  <span className="font-mono text-black">{tierLabel(customer.accountType)}</span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-zinc-800/60">
-                  <span className="text-zinc-400">Company GSTIN</span>
-                  <span className="font-mono text-white">{customer.companyGstin || 'Not provided'}</span>
+                <div className="flex justify-between py-1 border-b border-zinc-200/60">
+                  <span className="text-zinc-600">Company GSTIN</span>
+                  <span className="font-mono text-black">{customer.companyGstin || 'Not provided'}</span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-zinc-800/60">
-                  <span className="text-zinc-400">Vobiz Sub-Account</span>
-                  <span className="font-mono text-white">
+                <div className="flex justify-between py-1 border-b border-zinc-200/60">
+                  <span className="text-zinc-600">Vobiz Sub-Account</span>
+                  <span className="font-mono text-black">
                     {customer.vobizSubAccount?.authId || 'None (shared master)'}
                   </span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-zinc-800/60">
-                  <span className="text-zinc-400">Registered At</span>
-                  <span className="font-mono text-white">
+                <div className="flex justify-between py-1 border-b border-zinc-200/60">
+                  <span className="text-zinc-600">Registered At</span>
+                  <span className="font-mono text-black">
                     {fmtDateTime(customer.createdAt)}
                   </span>
                 </div>
                 <div className="flex justify-between py-1">
-                  <span className="text-zinc-400">Last Seen</span>
-                  <span className="font-mono text-white">
+                  <span className="text-zinc-600">Last Seen</span>
+                  <span className="font-mono text-black">
                     {customer.lastSeenAt ? fmtDateTime(customer.lastSeenAt) : 'Never'}
                   </span>
                 </div>
@@ -674,25 +674,25 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
             </div>
 
             {/* KYC Compliance Status */}
-            <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-5 space-y-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 font-mono flex items-center justify-between">
+            <div className="bg-zinc-50 border border-zinc-200 rounded-2xl p-5 space-y-4">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-600 font-mono flex items-center justify-between">
                 <span>KYC & Verification</span>
-                <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                <ShieldCheck className="h-4 w-4 text-emerald-600" />
               </h3>
               {/* customer.kyc = the same summary the customer's own KYC page shows (server kycSummary). */}
               {customer.kyc && (
                 <div className="flex items-start justify-between gap-2 text-xs">
                   <span className="min-w-0">
                     Carrier KYC:{' '}
-                    <span className={customer.kyc.status === 'verified' ? 'text-emerald-400 font-semibold' : customer.kyc.status === 'failed' ? 'text-red-300 font-semibold' : 'text-amber-300 font-semibold'}>
+                    <span className={customer.kyc.status === 'verified' ? 'text-emerald-600 font-semibold' : customer.kyc.status === 'failed' ? 'text-red-700 font-semibold' : 'text-amber-700 font-semibold'}>
                       {customer.kyc.status.replace('_', ' ')}
                     </span>
-                    {customer.kyc.callsBlocked && <span className="text-red-300"> · calls blocked</span>}
-                    {customer.kyc.source === 'company' && <span className="block text-[10px] text-zinc-400">Main carrier account (owner) — KYC done with the carrier</span>}
+                    {customer.kyc.callsBlocked && <span className="text-red-700"> · calls blocked</span>}
+                    {customer.kyc.source === 'company' && <span className="block text-[10px] text-zinc-600">Main carrier account (owner) — KYC done with the carrier</span>}
                     {customer.kyc.source === 'own' && <span className="block text-[10px] text-zinc-500">Last checked with the carrier: {customer.kyc.checkedAt ? new Date(customer.kyc.checkedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'not yet'}</span>}
                   </span>
                   {hasPermission('kyc:recheck') && customer.vobizSubAccount && !customer.kyc.simulated && customer.kyc.source === 'own' && (
-                    <button onClick={handleKycRecheck} disabled={kycChecking} className="text-[11px] text-zinc-300 hover:text-white underline cursor-pointer disabled:opacity-50">
+                    <button onClick={handleKycRecheck} disabled={kycChecking} className="text-[11px] text-zinc-700 hover:text-black underline cursor-pointer disabled:opacity-50">
                       {kycChecking ? 'Checking…' : 'Re-check now'}
                     </button>
                   )}
@@ -700,14 +700,14 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
               )}
               <div className="space-y-2.5 text-xs">
                 {(!customer.kycDocuments || customer.kycDocuments.length === 0) ? (
-                  <div className="p-3 bg-zinc-900 border border-zinc-800 rounded-xl text-zinc-400 text-xs">
+                  <div className="p-3 bg-zinc-100 border border-zinc-200 rounded-xl text-zinc-600 text-xs">
                     No KYC documents uploaded yet.
                   </div>
                 ) : (
                   customer.kycDocuments.map((doc: any) => (
-                    <div key={doc.id} className="p-2.5 bg-black border border-zinc-800 rounded-xl flex items-center justify-between">
+                    <div key={doc.id} className="p-2.5 bg-white border border-zinc-200 rounded-xl flex items-center justify-between">
                       <div>
-                        <div className="font-mono text-white font-semibold uppercase text-[11px]">
+                        <div className="font-mono text-black font-semibold uppercase text-[11px]">
                           {doc.documentType}
                         </div>
                         <div className="text-[10px] text-zinc-500 font-mono mt-0.5">
@@ -717,10 +717,10 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                       <span
                         className={`text-[10px] px-2 py-0.5 rounded-full font-mono uppercase font-semibold ${
                           doc.status === 'verified'
-                            ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-800/60'
+                            ? 'bg-emerald-50/60 text-emerald-600 border border-emerald-200/60'
                             : doc.status === 'failed'
-                            ? 'bg-red-950/60 text-red-400 border border-red-800/60'
-                            : 'bg-amber-950/60 text-amber-400 border border-amber-800/60'
+                            ? 'bg-red-50/60 text-red-600 border border-red-200/60'
+                            : 'bg-amber-50/60 text-amber-600 border border-amber-200/60'
                         }`}
                       >
                         {doc.status}
@@ -735,11 +735,11 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
             </div>
 
             {/* CRM & Governance */}
-            <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-5 space-y-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 font-mono flex items-center justify-between">
+            <div className="bg-zinc-50 border border-zinc-200 rounded-2xl p-5 space-y-4">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-600 font-mono flex items-center justify-between">
                 <span>CRM & Governance</span>
                 {hasPermission('customers:edit') && (
-                  <button onClick={openProfile} className="text-[11px] normal-case font-sans text-zinc-300 hover:text-white underline cursor-pointer">
+                  <button onClick={openProfile} className="text-[11px] normal-case font-sans text-zinc-700 hover:text-black underline cursor-pointer">
                     Edit risk & tags
                   </button>
                 )}
@@ -747,35 +747,35 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
               {(customer.adminProfile?.tags || []).length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {customer.adminProfile.tags.map((t: string) => (
-                    <span key={t} className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300 font-mono">{t}</span>
+                    <span key={t} className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-100 border border-zinc-200 text-zinc-700 font-mono">{t}</span>
                   ))}
                 </div>
               )}
               {customer.adminProfile?.riskNote && (
-                <p className="text-[11px] text-amber-300/90 break-words">{customer.adminProfile.riskNote}</p>
+                <p className="text-[11px] text-amber-700/90 break-words">{customer.adminProfile.riskNote}</p>
               )}
               <div className="space-y-2.5 text-xs">
-                <div className="flex justify-between py-1 border-b border-zinc-800/60">
-                  <span className="text-zinc-400">Assigned Staff</span>
-                  <span className="font-mono text-white">
+                <div className="flex justify-between py-1 border-b border-zinc-200/60">
+                  <span className="text-zinc-600">Assigned Staff</span>
+                  <span className="font-mono text-black">
                     {customer.adminProfile?.assignedStaffId || 'Unassigned'}
                   </span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-zinc-800/60">
-                  <span className="text-zinc-400">Risk Profile</span>
-                  <span className="font-mono text-white uppercase font-semibold">
+                <div className="flex justify-between py-1 border-b border-zinc-200/60">
+                  <span className="text-zinc-600">Risk Profile</span>
+                  <span className="font-mono text-black uppercase font-semibold">
                     {customer.adminProfile?.riskLevel || 'None'}
                   </span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-zinc-800/60">
-                  <span className="text-zinc-400">Configured Numbers</span>
-                  <span className="font-mono text-white">
+                <div className="flex justify-between py-1 border-b border-zinc-200/60">
+                  <span className="text-zinc-600">Configured Numbers</span>
+                  <span className="font-mono text-black">
                     {customer.phoneNumbers?.length || 0} numbers
                   </span>
                 </div>
                 <div className="flex justify-between py-1">
-                  <span className="text-zinc-400">Configured Agents</span>
-                  <span className="font-mono text-white">{customer.stats?.agentsCount || 0} agents</span>
+                  <span className="text-zinc-600">Configured Agents</span>
+                  <span className="font-mono text-black">{customer.stats?.agentsCount || 0} agents</span>
                 </div>
               </div>
             </div>
@@ -785,16 +785,16 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
 
       {/* Tab: Agents */}
       {activeTab === 'agents' && (
-        <div className="bg-zinc-950 border border-zinc-800 rounded-2xl overflow-hidden shadow-sm">
-          <div className="p-4 bg-black border-b border-zinc-800 flex items-center justify-between">
+        <div className="bg-zinc-50 border border-zinc-200 rounded-2xl overflow-hidden shadow-sm">
+          <div className="p-4 bg-white border-b border-zinc-200 flex items-center justify-between">
             <div>
-              <h3 className="text-xs font-bold text-white uppercase font-mono">Customer Voice Agents</h3>
-              <p className="text-[11px] text-zinc-400">Autonomous voice assistants created by this user.</p>
+              <h3 className="text-xs font-bold text-black uppercase font-mono">Customer Voice Agents</h3>
+              <p className="text-[11px] text-zinc-600">Autonomous voice assistants created by this user.</p>
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-zinc-300">
-              <thead className="bg-black text-[11px] uppercase tracking-wider text-zinc-400 font-mono border-b border-zinc-800">
+            <table className="w-full text-left text-xs text-zinc-700">
+              <thead className="bg-white text-[11px] uppercase tracking-wider text-zinc-600 font-mono border-b border-zinc-200">
                 <tr>
                   <th className="px-5 py-3.5 font-semibold">Agent Name</th>
                   <th className="px-4 py-3.5 font-semibold">Status</th>
@@ -806,11 +806,11 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                   <th className="px-4 py-3.5 font-semibold">Created</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/60">
+              <tbody className="divide-y divide-zinc-200/60">
                 {tabLoading ? (
                   <tr>
                     <td colSpan={8} className="text-center py-10 text-zinc-500">
-                      <div className="h-5 w-5 border-2 border-white/20 border-t-white rounded-full animate-spin mx-auto mb-2" />
+                      <div className="h-5 w-5 border-2 border-black/20 border-t-black rounded-full animate-spin mx-auto mb-2" />
                       Loading agents...
                     </td>
                   </tr>
@@ -822,33 +822,33 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                   </tr>
                 ) : (
                   agents.map((a) => (
-                    <tr key={a.id} className="hover:bg-zinc-900/40">
+                    <tr key={a.id} className="hover:bg-zinc-100/40">
                       <td className="px-5 py-3.5">
-                        <div className="font-semibold text-white flex items-center gap-2">
-                          <Bot className="h-3.5 w-3.5 text-zinc-400" />
+                        <div className="font-semibold text-black flex items-center gap-2">
+                          <Bot className="h-3.5 w-3.5 text-zinc-600" />
                           <span>{a.name}</span>
                         </div>
                         {a.description && (
-                          <div className="text-[11px] text-zinc-400 truncate max-w-xs mt-0.5">{a.description}</div>
+                          <div className="text-[11px] text-zinc-600 truncate max-w-xs mt-0.5">{a.description}</div>
                         )}
                       </td>
                       <td className="px-4 py-3.5">
                         <span
                           className={`text-[10px] px-2 py-0.5 rounded-full font-mono uppercase font-semibold border ${
                             a.status === 'active'
-                              ? 'bg-emerald-950/60 text-emerald-400 border-emerald-800/60'
-                              : 'bg-zinc-900 text-zinc-400 border-zinc-800'
+                              ? 'bg-emerald-50/60 text-emerald-600 border-emerald-200/60'
+                              : 'bg-zinc-100 text-zinc-600 border-zinc-200'
                           }`}
                         >
                           {a.status}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-zinc-300">{a.model || 'gemini-3.8-live'}</td>
-                      <td className="px-4 py-3.5 text-zinc-300">{a.voiceName || 'Default'}</td>
-                      <td className="px-4 py-3.5 capitalize font-mono text-zinc-400">{a.direction || 'outbound'}</td>
-                      <td className="px-4 py-3.5 font-mono text-white font-semibold">{a.callsCount || 0}</td>
-                      <td className="px-4 py-3.5 font-mono text-zinc-300">{a.campaignsCount || 0}</td>
-                      <td className="px-4 py-3.5 font-mono text-[11px] text-zinc-400">
+                      <td className="px-4 py-3.5 font-mono text-zinc-700">{a.model || 'gemini-3.8-live'}</td>
+                      <td className="px-4 py-3.5 text-zinc-700">{a.voiceName || 'Default'}</td>
+                      <td className="px-4 py-3.5 capitalize font-mono text-zinc-600">{a.direction || 'outbound'}</td>
+                      <td className="px-4 py-3.5 font-mono text-black font-semibold">{a.callsCount || 0}</td>
+                      <td className="px-4 py-3.5 font-mono text-zinc-700">{a.campaignsCount || 0}</td>
+                      <td className="px-4 py-3.5 font-mono text-[11px] text-zinc-600">
                         {new Date(a.createdAt).toLocaleDateString()}
                       </td>
                     </tr>
@@ -862,16 +862,16 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
 
       {/* Tab: Campaigns */}
       {activeTab === 'campaigns' && (
-        <div className="bg-zinc-950 border border-zinc-800 rounded-2xl overflow-hidden shadow-sm">
-          <div className="p-4 bg-black border-b border-zinc-800 flex items-center justify-between">
+        <div className="bg-zinc-50 border border-zinc-200 rounded-2xl overflow-hidden shadow-sm">
+          <div className="p-4 bg-white border-b border-zinc-200 flex items-center justify-between">
             <div>
-              <h3 className="text-xs font-bold text-white uppercase font-mono">Batch Campaigns</h3>
-              <p className="text-[11px] text-zinc-400">Bulk voice broadcast and calling batches.</p>
+              <h3 className="text-xs font-bold text-black uppercase font-mono">Batch Campaigns</h3>
+              <p className="text-[11px] text-zinc-600">Bulk voice broadcast and calling batches.</p>
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-zinc-300">
-              <thead className="bg-black text-[11px] uppercase tracking-wider text-zinc-400 font-mono border-b border-zinc-800">
+            <table className="w-full text-left text-xs text-zinc-700">
+              <thead className="bg-white text-[11px] uppercase tracking-wider text-zinc-600 font-mono border-b border-zinc-200">
                 <tr>
                   <th className="px-5 py-3.5 font-semibold">Campaign Name</th>
                   <th className="px-4 py-3.5 font-semibold">Agent</th>
@@ -882,11 +882,11 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                   <th className="px-4 py-3.5 font-semibold">Created</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/60">
+              <tbody className="divide-y divide-zinc-200/60">
                 {tabLoading ? (
                   <tr>
                     <td colSpan={7} className="text-center py-10 text-zinc-500">
-                      <div className="h-5 w-5 border-2 border-white/20 border-t-white rounded-full animate-spin mx-auto mb-2" />
+                      <div className="h-5 w-5 border-2 border-black/20 border-t-black rounded-full animate-spin mx-auto mb-2" />
                       Loading campaigns...
                     </td>
                   </tr>
@@ -898,31 +898,31 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                   </tr>
                 ) : (
                   campaigns.map((b) => (
-                    <tr key={b.id} className="hover:bg-zinc-900/40">
+                    <tr key={b.id} className="hover:bg-zinc-100/40">
                       <td className="px-5 py-3.5">
-                        <div className="font-semibold text-white flex items-center gap-2">
-                          <Megaphone className="h-3.5 w-3.5 text-zinc-400" />
+                        <div className="font-semibold text-black flex items-center gap-2">
+                          <Megaphone className="h-3.5 w-3.5 text-zinc-600" />
                           <span>{b.name}</span>
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 text-zinc-300">{b.agent?.name || 'Default'}</td>
+                      <td className="px-4 py-3.5 text-zinc-700">{b.agent?.name || 'Default'}</td>
                       <td className="px-4 py-3.5">
                         <span
                           className={`text-[10px] px-2 py-0.5 rounded-full font-mono uppercase font-semibold border ${
                             b.status === 'completed'
-                              ? 'bg-emerald-950/60 text-emerald-400 border-emerald-800/60'
+                              ? 'bg-emerald-50/60 text-emerald-600 border-emerald-200/60'
                               : b.status === 'failed'
-                              ? 'bg-red-950/60 text-red-400 border-red-800/60'
-                              : 'bg-indigo-950/60 text-indigo-300 border-indigo-800/60'
+                              ? 'bg-red-50/60 text-red-600 border-red-200/60'
+                              : 'bg-indigo-50/60 text-indigo-700 border-indigo-200/60'
                           }`}
                         >
                           {b.status}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-white font-semibold">{b.totalRecipients || 0}</td>
-                      <td className="px-4 py-3.5 font-mono text-emerald-400">{b.completedCount || 0}</td>
-                      <td className="px-4 py-3.5 font-mono text-red-400">{b.failedCount || 0}</td>
-                      <td className="px-4 py-3.5 font-mono text-[11px] text-zinc-400">
+                      <td className="px-4 py-3.5 font-mono text-black font-semibold">{b.totalRecipients || 0}</td>
+                      <td className="px-4 py-3.5 font-mono text-emerald-600">{b.completedCount || 0}</td>
+                      <td className="px-4 py-3.5 font-mono text-red-600">{b.failedCount || 0}</td>
+                      <td className="px-4 py-3.5 font-mono text-[11px] text-zinc-600">
                         {new Date(b.createdAt).toLocaleDateString()}
                       </td>
                     </tr>
@@ -936,14 +936,14 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
 
       {/* Tab: Calls */}
       {activeTab === 'calls' && (
-        <div className="bg-zinc-950 border border-zinc-800 rounded-2xl overflow-hidden shadow-sm">
-          <div className="p-4 bg-black border-b border-zinc-800">
-            <h3 className="text-xs font-bold text-white uppercase font-mono">Call History</h3>
-            <p className="text-[11px] text-zinc-400">All telephone call sessions associated with this customer.</p>
+        <div className="bg-zinc-50 border border-zinc-200 rounded-2xl overflow-hidden shadow-sm">
+          <div className="p-4 bg-white border-b border-zinc-200">
+            <h3 className="text-xs font-bold text-black uppercase font-mono">Call History</h3>
+            <p className="text-[11px] text-zinc-600">All telephone call sessions associated with this customer.</p>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-zinc-300">
-              <thead className="bg-black text-[11px] uppercase tracking-wider text-zinc-400 font-mono border-b border-zinc-800">
+            <table className="w-full text-left text-xs text-zinc-700">
+              <thead className="bg-white text-[11px] uppercase tracking-wider text-zinc-600 font-mono border-b border-zinc-200">
                 <tr>
                   <th className="px-5 py-3.5 font-semibold">Recipient</th>
                   <th className="px-4 py-3.5 font-semibold">Direction</th>
@@ -953,7 +953,7 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                   <th className="px-4 py-3.5 font-semibold">Timestamp</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/60">
+              <tbody className="divide-y divide-zinc-200/60">
                 {calls.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="text-center py-10 text-zinc-500">
@@ -966,29 +966,29 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                       Date.now() - new Date(c.createdAt).getTime() > 2 * 60 * 60 * 1000;
 
                     return (
-                      <tr key={c.id} className="hover:bg-zinc-900/40">
-                        <td className="px-5 py-3.5 font-mono text-white">{c.recipientPhoneNumber}</td>
-                        <td className="px-4 py-3.5 capitalize text-zinc-400">{c.callDirection || 'outbound'}</td>
+                      <tr key={c.id} className="hover:bg-zinc-100/40">
+                        <td className="px-5 py-3.5 font-mono text-black">{c.recipientPhoneNumber}</td>
+                        <td className="px-4 py-3.5 capitalize text-zinc-600">{c.callDirection || 'outbound'}</td>
                         <td className="px-4 py-3.5">
                           <span
                             className={`text-[10px] px-2 py-0.5 rounded-full font-mono uppercase font-semibold border ${
                               c.status === 'completed'
-                                ? 'bg-emerald-950/60 text-emerald-400 border-emerald-800/60'
+                                ? 'bg-emerald-50/60 text-emerald-600 border-emerald-200/60'
                                 : c.status === 'failed'
-                                ? 'bg-red-950/60 text-red-400 border-red-800/60'
+                                ? 'bg-red-50/60 text-red-600 border-red-200/60'
                                 : isStale
-                                ? 'bg-amber-950/60 text-amber-300 border-amber-600 font-bold animate-pulse'
-                                : 'bg-zinc-900 text-zinc-300 border-zinc-700'
+                                ? 'bg-amber-50/60 text-amber-700 border-amber-600 font-bold animate-pulse'
+                                : 'bg-zinc-100 text-zinc-700 border-zinc-300'
                             }`}
                           >
                             {c.status} {isStale ? '(STALE)' : ''}
                           </span>
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-zinc-200">
+                        <td className="px-4 py-3.5 font-mono text-zinc-800">
                           {Math.floor((c.durationSeconds || 0) / 60)}m {(c.durationSeconds || 0) % 60}s
                         </td>
-                        <td className="px-4 py-3.5 text-zinc-300">{c.agent?.name || 'Default'}</td>
-                        <td className="px-4 py-3.5 text-[11px] font-mono text-zinc-400">
+                        <td className="px-4 py-3.5 text-zinc-700">{c.agent?.name || 'Default'}</td>
+                        <td className="px-4 py-3.5 text-[11px] font-mono text-zinc-600">
                           {new Date(c.createdAt).toLocaleString()}
                         </td>
                       </tr>
@@ -1003,14 +1003,14 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
 
       {/* Tab: Payments & Invoices */}
       {activeTab === 'payments' && (
-        <div className="bg-zinc-950 border border-zinc-800 rounded-2xl overflow-hidden shadow-sm">
-          <div className="p-4 bg-black border-b border-zinc-800">
-            <h3 className="text-xs font-bold text-white uppercase font-mono">Payment Transactions & Invoices</h3>
-            <p className="text-[11px] text-zinc-400">Billing history, plan upgrades, and GST invoices.</p>
+        <div className="bg-zinc-50 border border-zinc-200 rounded-2xl overflow-hidden shadow-sm">
+          <div className="p-4 bg-white border-b border-zinc-200">
+            <h3 className="text-xs font-bold text-black uppercase font-mono">Payment Transactions & Invoices</h3>
+            <p className="text-[11px] text-zinc-600">Billing history, plan upgrades, and GST invoices.</p>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-zinc-300">
-              <thead className="bg-black text-[11px] uppercase tracking-wider text-zinc-400 font-mono border-b border-zinc-800">
+            <table className="w-full text-left text-xs text-zinc-700">
+              <thead className="bg-white text-[11px] uppercase tracking-wider text-zinc-600 font-mono border-b border-zinc-200">
                 <tr>
                   <th className="px-5 py-3.5 font-semibold">Payment / Order ID</th>
                   <th className="px-4 py-3.5 font-semibold">Plan</th>
@@ -1023,11 +1023,11 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                   {hasPermission('refunds:manage') && <th className="px-4 py-3.5 font-semibold text-right">Refund</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/60">
+              <tbody className="divide-y divide-zinc-200/60">
                 {tabLoading ? (
                   <tr>
                     <td colSpan={8} className="text-center py-10 text-zinc-500">
-                      <div className="h-5 w-5 border-2 border-white/20 border-t-white rounded-full animate-spin mx-auto mb-2" />
+                      <div className="h-5 w-5 border-2 border-black/20 border-t-black rounded-full animate-spin mx-auto mb-2" />
                       Loading payments...
                     </td>
                   </tr>
@@ -1041,34 +1041,34 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                   payments.map((p) => {
                     const inv = p.invoice;
                     return (
-                      <tr key={p.id} className="hover:bg-zinc-900/40">
+                      <tr key={p.id} className="hover:bg-zinc-100/40">
                         <td className="px-5 py-3.5">
-                          <div className="font-mono text-white text-[11px]">{p.paymentId || p.orderId}</div>
+                          <div className="font-mono text-black text-[11px]">{p.paymentId || p.orderId}</div>
                           {p.source && (
                             <div className="text-[10px] text-zinc-500 uppercase font-mono mt-0.5">
                               Src: {p.source}
                             </div>
                           )}
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-zinc-200">{p.planName}</td>
-                        <td className="px-4 py-3.5 font-mono font-semibold text-white">
+                        <td className="px-4 py-3.5 font-mono text-zinc-800">{p.planName}</td>
+                        <td className="px-4 py-3.5 font-mono font-semibold text-black">
                           {inr(p.amount)}
                         </td>
                         <td className="px-4 py-3.5">
                           <span
                             className={`text-[10px] px-2 py-0.5 rounded-full font-mono uppercase font-semibold border ${
                               p.status === 'paid' || p.status === 'completed'
-                                ? 'bg-emerald-950/60 text-emerald-400 border-emerald-800/60'
-                                : 'bg-zinc-900 text-zinc-400 border-zinc-800'
+                                ? 'bg-emerald-50/60 text-emerald-600 border-emerald-200/60'
+                                : 'bg-zinc-100 text-zinc-600 border-zinc-200'
                             }`}
                           >
                             {p.status}
                           </span>
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-zinc-300">
+                        <td className="px-4 py-3.5 font-mono text-zinc-700">
                           {inv?.invoiceNumber || p.invoiceNo || '—'}
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-[11px] text-zinc-400">
+                        <td className="px-4 py-3.5 font-mono text-[11px] text-zinc-600">
                           {inv ? (
                             <div>
                               <span>₹{inv.subtotalInr} + ₹{inv.gstAmountInr} (GST)</span>
@@ -1077,7 +1077,7 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                             <span>18% inclusive</span>
                           )}
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-[11px] text-zinc-400">
+                        <td className="px-4 py-3.5 font-mono text-[11px] text-zinc-600">
                           {fmtDate(p.createdAt)}
                         </td>
                         <td className="px-4 py-3.5 text-right">
@@ -1086,13 +1086,13 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                               href={inv.pdfUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-[11px] text-zinc-300 hover:text-white underline cursor-pointer"
+                              className="inline-flex items-center gap-1 text-[11px] text-zinc-700 hover:text-black underline cursor-pointer"
                             >
                               <FileText className="h-3.5 w-3.5" />
                               <span>View PDF</span>
                             </a>
                           ) : (
-                            <span className="text-[10px] text-zinc-600 font-mono">Not yet generated</span>
+                            <span className="text-[10px] text-zinc-400 font-mono">Not yet generated</span>
                           )}
                         </td>
                         {hasPermission('refunds:manage') && (
@@ -1100,12 +1100,12 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                             {(p.status === 'completed' || p.status === 'paid') && p.paymentId && Number(p.amount) > 0 ? (
                               <button
                                 onClick={() => setRefundTarget({ id: p.id, amount: Number(p.amount), planName: p.planName, paymentId: p.paymentId })}
-                                className="text-[11px] text-red-300 hover:text-white underline cursor-pointer"
+                                className="text-[11px] text-red-700 hover:text-black underline cursor-pointer"
                               >
                                 Refund
                               </button>
                             ) : (
-                              <span className="text-[10px] text-zinc-600 font-mono">—</span>
+                              <span className="text-[10px] text-zinc-400 font-mono">—</span>
                             )}
                           </td>
                         )}
@@ -1121,18 +1121,18 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
 
       {/* Tab: Minutes Ledger */}
       {activeTab === 'ledger' && (
-        <div className="bg-zinc-950 border border-zinc-800 rounded-2xl overflow-hidden shadow-sm">
-          <div className="p-4 bg-black border-b border-zinc-800 flex items-center justify-between">
+        <div className="bg-zinc-50 border border-zinc-200 rounded-2xl overflow-hidden shadow-sm">
+          <div className="p-4 bg-white border-b border-zinc-200 flex items-center justify-between">
             <div>
-              <h3 className="text-xs font-bold text-white uppercase font-mono">Minutes Transaction Ledger</h3>
-              <p className="text-[11px] text-zinc-400">
+              <h3 className="text-xs font-bold text-black uppercase font-mono">Minutes Transaction Ledger</h3>
+              <p className="text-[11px] text-zinc-600">
                 Immutable, append-only financial audit trail for this customer.
               </p>
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-zinc-300">
-              <thead className="bg-black text-[11px] uppercase tracking-wider text-zinc-400 font-mono border-b border-zinc-800">
+            <table className="w-full text-left text-xs text-zinc-700">
+              <thead className="bg-white text-[11px] uppercase tracking-wider text-zinc-600 font-mono border-b border-zinc-200">
                 <tr>
                   <th className="px-5 py-3 font-semibold">Date & Time</th>
                   <th className="px-4 py-3 font-semibold">Delta</th>
@@ -1142,7 +1142,7 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                   <th className="px-4 py-3 font-semibold">Idempotency Key</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/60">
+              <tbody className="divide-y divide-zinc-200/60">
                 {ledgerEntries.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="text-center py-10 text-zinc-500">
@@ -1154,24 +1154,24 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                     const isCredit = e.deltaSeconds > 0;
                     const deltaMins = (Math.abs(e.deltaSeconds) / 60).toFixed(1);
                     return (
-                      <tr key={e.id} className="hover:bg-zinc-900/40 font-mono">
-                        <td className="px-5 py-3 text-zinc-400 text-[11px]">
+                      <tr key={e.id} className="hover:bg-zinc-100/40 font-mono">
+                        <td className="px-5 py-3 text-zinc-600 text-[11px]">
                           {fmtDateTime(e.createdAt)}
                         </td>
                         <td className="px-4 py-3">
                           <span
                             className={`px-2 py-0.5 rounded font-bold ${
-                              isCredit ? 'text-emerald-400 bg-emerald-950/60' : 'text-red-400 bg-red-950/60'
+                              isCredit ? 'text-emerald-600 bg-emerald-50/60' : 'text-red-600 bg-red-50/60'
                             }`}
                           >
                             {isCredit ? `+${deltaMins}` : `-${deltaMins}`} min
                           </span>
                         </td>
-                        <td className="px-4 py-3 font-sans text-white capitalize">{String(e.reason).split('_').join(' ')}</td>
-                        <td className="px-4 py-3 text-zinc-400 text-[11px] uppercase">
+                        <td className="px-4 py-3 font-sans text-black capitalize">{String(e.reason).split('_').join(' ')}</td>
+                        <td className="px-4 py-3 text-zinc-600 text-[11px] uppercase">
                           {e.actorType} {e.actorId ? `(${e.actorId.slice(0, 8)})` : ''}
                         </td>
-                        <td className="px-4 py-3 font-bold text-white">
+                        <td className="px-4 py-3 font-bold text-black">
                           {(e.balanceAfterSeconds / 60).toFixed(1)} min
                         </td>
                         <td className="px-4 py-3 text-[10px] text-zinc-500 truncate max-w-xs">
@@ -1191,21 +1191,21 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
       {activeTab === 'notes' && (
         <div className="space-y-6">
           {/* Add Note Form */}
-          <form onSubmit={handleAddNote} className="bg-zinc-950 border border-zinc-800 rounded-2xl p-4">
-            <h3 className="text-xs font-semibold text-white uppercase font-mono mb-2">Add Staff Note</h3>
+          <form onSubmit={handleAddNote} className="bg-zinc-50 border border-zinc-200 rounded-2xl p-4">
+            <h3 className="text-xs font-semibold text-black uppercase font-mono mb-2">Add Staff Note</h3>
             <textarea
               value={modalInput.noteText}
               onChange={(e) => setModalInput({ ...modalInput, noteText: e.target.value })}
               placeholder="Record notes from phone call, sales discussion, KYC inquiry, or risk review..."
               rows={3}
               required
-              className="w-full p-3 rounded-xl bg-black border border-zinc-800 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-500"
+              className="w-full p-3 rounded-xl bg-white border border-zinc-200 text-xs text-black placeholder-zinc-500 focus:outline-none focus:border-zinc-500"
             />
             <div className="mt-3 flex justify-end">
               <button
                 type="submit"
                 disabled={modalLoading || !modalInput.noteText.trim()}
-                className="px-4 py-2 bg-white hover:bg-zinc-200 text-black font-semibold rounded-xl text-xs cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 bg-black hover:bg-zinc-800 text-white font-semibold rounded-xl text-xs cursor-pointer disabled:opacity-50"
               >
                 Save Note
               </button>
@@ -1215,14 +1215,14 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
           {/* Notes list */}
           <div className="space-y-3">
             {notes.map((n) => (
-              <div key={n.id} className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 flex items-start gap-3">
-                <MessageSquare className="h-4 w-4 text-zinc-400 shrink-0 mt-0.5" />
+              <div key={n.id} className="p-4 rounded-xl bg-zinc-50 border border-zinc-200 flex items-start gap-3">
+                <MessageSquare className="h-4 w-4 text-zinc-600 shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between text-[11px] text-zinc-400 mb-1">
-                    <span className="font-semibold text-white">{n.staffEmail || 'Staff Member'}</span>
+                  <div className="flex items-center justify-between text-[11px] text-zinc-600 mb-1">
+                    <span className="font-semibold text-black">{n.staffEmail || 'Staff Member'}</span>
                     <span className="font-mono">{fmtDateTime(n.createdAt)}</span>
                   </div>
-                  <p className="text-xs text-zinc-200 whitespace-pre-wrap">{n.body}</p>
+                  <p className="text-xs text-zinc-800 whitespace-pre-wrap">{n.body}</p>
                 </div>
               </div>
             ))}
@@ -1230,7 +1230,7 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
 
           {/* Scheduled Follow-ups */}
           {hasPermission('customers:edit') && (
-            <form onSubmit={handleAddFollowUp} className="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-3 items-end">
+            <form onSubmit={handleAddFollowUp} className="bg-zinc-50 border border-zinc-200 rounded-2xl p-4 grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-3 items-end">
               <div className="min-w-0">
                 <label className={labelClass}>Follow-up</label>
                 <input value={followUpInput.note} onChange={(e) => setFollowUpInput({ ...followUpInput, note: e.target.value })} maxLength={2000} placeholder="e.g. Call back about Enterprise pricing" className={fieldClass} required />
@@ -1243,31 +1243,31 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
             </form>
           )}
           {followUps.length > 0 && (
-            <div className="pt-4 border-t border-zinc-800 space-y-3">
-              <h4 className="text-xs font-semibold text-white uppercase font-mono">Scheduled Follow-Ups</h4>
+            <div className="pt-4 border-t border-zinc-200 space-y-3">
+              <h4 className="text-xs font-semibold text-black uppercase font-mono">Scheduled Follow-Ups</h4>
               <div className="space-y-2">
                 {followUps.map((f) => (
-                  <div key={f.id} className="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-between text-xs">
+                  <div key={f.id} className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2.5">
-                      <Clock className="h-4 w-4 text-amber-400 shrink-0" />
+                      <Clock className="h-4 w-4 text-amber-600 shrink-0" />
                       <div>
-                        <p className="font-medium text-white">{f.note}</p>
-                        <p className="text-[11px] text-zinc-400 font-mono mt-0.5">
+                        <p className="font-medium text-black">{f.note}</p>
+                        <p className="text-[11px] text-zinc-600 font-mono mt-0.5">
                           Due: {fmtDate(f.dueAt)}
                         </p>
                       </div>
                     </div>
                     {f.doneAt ? (
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-400 border border-emerald-800/60 font-mono shrink-0">
+                      <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-50/60 text-emerald-600 border border-emerald-200/60 font-mono shrink-0">
                         COMPLETED
                       </span>
                     ) : (
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className={`text-[10px] px-2 py-0.5 rounded font-mono border ${new Date(f.dueAt).getTime() < Date.now() ? 'bg-red-950/60 text-red-300 border-red-800/60' : 'bg-amber-950/60 text-amber-400 border-amber-800/60'}`}>
+                        <span className={`text-[10px] px-2 py-0.5 rounded font-mono border ${new Date(f.dueAt).getTime() < Date.now() ? 'bg-red-50/60 text-red-700 border-red-200/60' : 'bg-amber-50/60 text-amber-600 border-amber-200/60'}`}>
                           {new Date(f.dueAt).getTime() < Date.now() ? 'OVERDUE' : 'PENDING'}
                         </span>
                         {hasPermission('customers:edit') && (
-                          <button onClick={() => handleFollowUpDone(f.id)} className="text-[11px] text-zinc-300 hover:text-white underline cursor-pointer">Mark done</button>
+                          <button onClick={() => handleFollowUpDone(f.id)} className="text-[11px] text-zinc-700 hover:text-black underline cursor-pointer">Mark done</button>
                         )}
                       </div>
                     )}
@@ -1281,9 +1281,9 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
 
       {/* Action Modals */}
       {actionModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-6 max-w-md w-full shadow-2xl">
-            <h3 className="text-base font-bold text-white mb-1 capitalize">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="bg-zinc-50 border border-zinc-200 rounded-2xl p-6 max-w-md w-full shadow-2xl">
+            <h3 className="text-base font-bold text-black mb-1 capitalize">
               {actionModal === 'grant' && 'Grant Promotional Minutes'}
               {actionModal === 'deduct' && 'Deduct Minutes'}
               {actionModal === 'suspend' && 'Suspend Customer Account'}
@@ -1293,18 +1293,18 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
               {actionModal === 'revokeKeys' && 'Revoke all API keys'}
             </h3>
             {actionModal === 'forceLogout' && (
-              <p className="text-xs text-amber-300/90 mb-2">Every browser and device this customer is signed in on is signed out at its next request. They can sign in again with their password or Google.</p>
+              <p className="text-xs text-amber-700/90 mb-2">Every browser and device this customer is signed in on is signed out at its next request. They can sign in again with their password or Google.</p>
             )}
             {actionModal === 'revokeKeys' && (
-              <p className="text-xs text-amber-300/90 mb-2">All active API keys stop working immediately. Automations that use them will fail until the customer creates new keys.</p>
+              <p className="text-xs text-amber-700/90 mb-2">All active API keys stop working immediately. Automations that use them will fail until the customer creates new keys.</p>
             )}
-            <p className="text-xs text-zinc-400 mb-4">
+            <p className="text-xs text-zinc-600 mb-4">
               All mutating administrative actions are immutably logged with actor identity.
             </p>
 
             {modalError && (
-              <div className="mb-4 p-3 rounded-xl bg-red-950/40 border border-red-500/20 text-red-300 text-xs flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 text-red-400 shrink-0" />
+              <div className="mb-4 p-3 rounded-xl bg-red-50/40 border border-red-500/20 text-red-700 text-xs flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 text-red-600 shrink-0" />
                 <span>{modalError}</span>
               </div>
             )}
@@ -1312,7 +1312,7 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
             <form onSubmit={handleActionSubmit} className="space-y-4">
               {(actionModal === 'grant' || actionModal === 'deduct') && (
                 <div>
-                  <label className="block text-xs font-mono uppercase text-zinc-400 mb-1">Minutes Quantity</label>
+                  <label className="block text-xs font-mono uppercase text-zinc-600 mb-1">Minutes Quantity</label>
                   <input
                     type="number"
                     min={1}
@@ -1321,7 +1321,7 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                     value={modalInput.minutes}
                     onChange={(e) => setModalInput({ ...modalInput, minutes: parseInt(e.target.value, 10) || 0 })}
                     required
-                    className="w-full px-3 py-2 bg-black border border-zinc-800 rounded-xl text-xs text-white"
+                    className="w-full px-3 py-2 bg-white border border-zinc-200 rounded-xl text-xs text-black"
                   />
                   <p className="text-[10px] text-zinc-500 mt-1">Whole minutes, 1 to 1,00,000. Your role's caps apply.</p>
                 </div>
@@ -1329,11 +1329,11 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
 
               {actionModal === 'suspend' && (
                 <div>
-                  <label className="block text-xs font-mono uppercase text-zinc-400 mb-1">Suspension Category</label>
+                  <label className="block text-xs font-mono uppercase text-zinc-600 mb-1">Suspension Category</label>
                   <select
                     value={modalInput.category}
                     onChange={(e) => setModalInput({ ...modalInput, category: e.target.value })}
-                    className="w-full px-3 py-2 bg-black border border-zinc-800 rounded-xl text-xs text-white"
+                    className="w-full px-3 py-2 bg-white border border-zinc-200 rounded-xl text-xs text-black"
                   >
                     {SUSPENSION_CATEGORIES.map(([value, label]) => (
                       <option key={value} value={value}>{label}</option>
@@ -1349,23 +1349,23 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                     id="allowNegative"
                     checked={modalInput.allowNegative}
                     onChange={(e) => setModalInput({ ...modalInput, allowNegative: e.target.checked })}
-                    className="rounded bg-black border-zinc-800"
+                    className="rounded bg-white border-zinc-200"
                   />
-                  <label htmlFor="allowNegative" className="text-xs text-zinc-300">
+                  <label htmlFor="allowNegative" className="text-xs text-zinc-700">
                     Allow balance to go negative (Owner override)
                   </label>
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-mono uppercase text-zinc-400 mb-1">Mandatory Audit Reason</label>
+                <label className="block text-xs font-mono uppercase text-zinc-600 mb-1">Mandatory Audit Reason</label>
                 <textarea
                   value={modalInput.reason}
                   onChange={(e) => setModalInput({ ...modalInput, reason: e.target.value })}
                   placeholder="Detailed justification for this administrative operation..."
                   required
                   rows={3}
-                  className="w-full p-3 bg-black border border-zinc-800 rounded-xl text-xs text-white placeholder-zinc-500"
+                  className="w-full p-3 bg-white border border-zinc-200 rounded-xl text-xs text-black placeholder-zinc-500"
                 />
               </div>
 
@@ -1373,14 +1373,14 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                 <button
                   type="button"
                   onClick={() => setActionModal(null)}
-                  className="px-3.5 py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-xl text-xs cursor-pointer border border-zinc-800"
+                  className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-xl text-xs cursor-pointer border border-zinc-200"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={modalLoading || modalInput.reason.trim().length < 3}
-                  className="px-4 py-2 bg-white hover:bg-zinc-200 text-black font-semibold rounded-xl text-xs cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 bg-black hover:bg-zinc-800 text-white font-semibold rounded-xl text-xs cursor-pointer disabled:opacity-50"
                 >
                   {modalLoading ? 'Executing...' : 'Confirm Operation'}
                 </button>

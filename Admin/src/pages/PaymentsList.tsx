@@ -62,12 +62,12 @@ function rangeOf(key: RangeKey, custom: { from: string; to: string }): { from: s
 
 const statusClass = (s: string) =>
   s === 'completed' || s === 'paid'
-    ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+    ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20'
     : s === 'refunded'
-      ? 'bg-zinc-800 text-zinc-300 border border-zinc-700'
-      : 'bg-amber-500/10 text-amber-400 border border-amber-500/20';
+      ? 'bg-zinc-200 text-zinc-700 border border-zinc-300'
+      : 'bg-amber-500/10 text-amber-600 border border-amber-500/20';
 
-const selectClass = 'px-3 py-2 bg-black border border-zinc-800 rounded-xl text-xs text-white';
+const selectClass = 'px-3 py-2 bg-white border border-zinc-200 rounded-xl text-xs text-black';
 
 export const PaymentsList: React.FC<PaymentsListProps> = ({ onSelectCustomer }) => {
   const { hasPermission } = useAuth();
@@ -154,14 +154,14 @@ export const PaymentsList: React.FC<PaymentsListProps> = ({ onSelectCustomer }) 
     <div className="space-y-6 min-w-0">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-bold text-white flex items-center gap-2">
-            <CreditCard className="h-5 w-5 text-white" />
+          <h1 className="text-xl font-bold text-black flex items-center gap-2">
+            <CreditCard className="h-5 w-5 text-black" />
             <span>Payments & GST Invoices</span>
           </h1>
-          <p className="text-xs text-slate-400 mt-1">Every payment the platform received, with its invoice. Dates and months are in IST.</p>
+          <p className="text-xs text-slate-600 mt-1">Every payment the platform received, with its invoice. Dates and months are in IST.</p>
         </div>
         {canExport && (
-          <button type="button" onClick={exportCsv} disabled={exporting || customInvalid} className="self-start px-3 py-2 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-xl text-xs text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
+          <button type="button" onClick={exportCsv} disabled={exporting || customInvalid} className="self-start px-3 py-2 bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 rounded-xl text-xs text-black flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
             <Download className="h-3.5 w-3.5" /> {exporting ? 'Preparing…' : 'Export CSV (this filter)'}
           </button>
         )}
@@ -173,7 +173,7 @@ export const PaymentsList: React.FC<PaymentsListProps> = ({ onSelectCustomer }) 
       <PaymentIssues onSelectCustomer={onSelectCustomer} onChanged={fetchPayments} />
 
       {/* One filter for the analysis, the records and the export. */}
-      <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 space-y-3">
+      <div className="bg-zinc-50 border border-zinc-200 rounded-2xl p-4 space-y-3">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Period">
           {RANGES.map(([key, label]) => (
             <button
@@ -181,17 +181,17 @@ export const PaymentsList: React.FC<PaymentsListProps> = ({ onSelectCustomer }) 
               type="button"
               aria-pressed={rangeKey === key}
               onClick={() => setRangeKey(key)}
-              className={`px-3 py-1.5 rounded-lg text-xs border cursor-pointer ${rangeKey === key ? 'bg-white text-black border-white font-semibold' : 'bg-black text-zinc-300 border-zinc-800 hover:border-zinc-600'}`}
+              className={`px-3 py-1.5 rounded-lg text-xs border cursor-pointer ${rangeKey === key ? 'bg-black text-white border-black font-semibold' : 'bg-white text-zinc-700 border-zinc-200 hover:border-zinc-400'}`}
             >
               {label}
             </button>
           ))}
         </div>
         {rangeKey === 'custom' && (
-          <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-600">
             <label className="flex items-center gap-2">From <input type="date" value={custom.from} max={istToday()} onChange={(e) => setCustom({ ...custom, from: e.target.value })} className={selectClass} /></label>
             <label className="flex items-center gap-2">To <input type="date" value={custom.to} max={istToday()} onChange={(e) => setCustom({ ...custom, to: e.target.value })} className={selectClass} /></label>
-            {customInvalid && <span className="text-red-400">“From” must be on or before “To”.</span>}
+            {customInvalid && <span className="text-red-600">“From” must be on or before “To”.</span>}
           </div>
         )}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
@@ -217,13 +217,13 @@ export const PaymentsList: React.FC<PaymentsListProps> = ({ onSelectCustomer }) 
         <PaymentAnalysis query={filterQuery} onSelectCustomer={onSelectCustomer} onPlans={(p) => setPlans((prev) => Array.from(new Set([...prev, ...p])))} />
       )}
 
-      <div className="bg-slate-900/60 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
-        <div className="px-5 py-3 border-b border-slate-800 text-xs text-slate-400">
-          Payment records: <strong className="text-white">{totalCount.toLocaleString('en-IN')}</strong> match this filter
+      <div className="bg-slate-100/60 border border-slate-200 rounded-2xl overflow-hidden shadow-xl">
+        <div className="px-5 py-3 border-b border-slate-200 text-xs text-slate-600">
+          Payment records: <strong className="text-black">{totalCount.toLocaleString('en-IN')}</strong> match this filter
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-300 min-w-[860px]">
-            <thead className="bg-slate-950/80 text-[11px] uppercase tracking-wider text-slate-400 font-mono border-b border-slate-800">
+          <table className="w-full text-left text-xs text-slate-700 min-w-[860px]">
+            <thead className="bg-slate-50/80 text-[11px] uppercase tracking-wider text-slate-600 font-mono border-b border-slate-200">
               <tr>
                 <th className="px-5 py-3.5 font-semibold">Payment / Order ID</th>
                 <th className="px-4 py-3.5 font-semibold">Customer</th>
@@ -235,11 +235,11 @@ export const PaymentsList: React.FC<PaymentsListProps> = ({ onSelectCustomer }) 
                 {canRefund && <th className="px-4 py-3.5 font-semibold text-right">Refund</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60">
+            <tbody className="divide-y divide-slate-200/60">
               {loading ? (
                 <tr>
                   <td colSpan={8} className="text-center py-12 text-slate-500">
-                    <div className="h-5 w-5 border-2 border-white/20 border-t-white rounded-full animate-spin mx-auto mb-2" />
+                    <div className="h-5 w-5 border-2 border-black/20 border-t-black rounded-full animate-spin mx-auto mb-2" />
                     <span>Loading payment transactions...</span>
                   </td>
                 </tr>
@@ -249,9 +249,9 @@ export const PaymentsList: React.FC<PaymentsListProps> = ({ onSelectCustomer }) 
                 </tr>
               ) : (
                 payments.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-800/40 transition-colors">
+                  <tr key={p.id} className="hover:bg-slate-200/40 transition-colors">
                     <td className="px-5 py-3.5">
-                      <div className="font-mono text-white text-[11px] break-all">{p.paymentId}</div>
+                      <div className="font-mono text-black text-[11px] break-all">{p.paymentId}</div>
                       <div className="font-mono text-slate-500 text-[10px] mt-0.5 break-all">{p.orderId}</div>
                       {p.source && <div className="text-slate-500 text-[10px]">{sourceLabel(p.source)}</div>}
                     </td>
@@ -259,16 +259,16 @@ export const PaymentsList: React.FC<PaymentsListProps> = ({ onSelectCustomer }) 
                       <button
                         type="button"
                         onClick={() => p.userId && onSelectCustomer?.(p.userId)}
-                        className={`text-left text-white font-medium block ${onSelectCustomer && p.userId ? 'cursor-pointer hover:underline' : ''}`}
+                        className={`text-left text-black font-medium block ${onSelectCustomer && p.userId ? 'cursor-pointer hover:underline' : ''}`}
                       >
                         {p.user?.fullName || 'User'}
                       </button>
-                      <div className="text-[11px] text-slate-400 font-mono break-all">{p.user?.email}</div>
+                      <div className="text-[11px] text-slate-600 font-mono break-all">{p.user?.email}</div>
                     </td>
-                    <td className="px-4 py-3.5 font-medium text-slate-200">{planLabel(String(p.planName || ''))}</td>
-                    <td className="px-4 py-3.5 font-mono text-white font-bold">
+                    <td className="px-4 py-3.5 font-medium text-slate-800">{planLabel(String(p.planName || ''))}</td>
+                    <td className="px-4 py-3.5 font-mono text-black font-bold">
                       {inr(p.amount)}
-                      {Number(p.refundedAmount) > 0 && <div className="text-[10px] text-zinc-400 font-normal">−{inr(p.refundedAmount)} refunded</div>}
+                      {Number(p.refundedAmount) > 0 && <div className="text-[10px] text-zinc-600 font-normal">−{inr(p.refundedAmount)} refunded</div>}
                     </td>
                     <td className="px-4 py-3.5">
                       <span className={`text-[10px] px-2 py-0.5 rounded font-mono uppercase font-semibold ${statusClass(p.status)}`}>{String(p.status).split('_').join(' ')}</span>
@@ -276,28 +276,28 @@ export const PaymentsList: React.FC<PaymentsListProps> = ({ onSelectCustomer }) 
                     <td className="px-4 py-3.5">
                       {p.invoice ? (
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-[11px] text-zinc-300">{p.invoice.invoiceNumber}</span>
+                          <span className="font-mono text-[11px] text-zinc-700">{p.invoice.invoiceNumber}</span>
                           {p.invoice.pdfUrl && (
-                            <a href={p.invoice.pdfUrl} target="_blank" rel="noreferrer" className="text-slate-400 hover:text-white" aria-label="Open invoice PDF">
+                            <a href={p.invoice.pdfUrl} target="_blank" rel="noreferrer" className="text-slate-600 hover:text-black" aria-label="Open invoice PDF">
                               <ExternalLink className="h-3 w-3" />
                             </a>
                           )}
                         </div>
                       ) : (
-                        <span className="text-[10px] text-slate-600 font-mono">No invoice</span>
+                        <span className="text-[10px] text-slate-400 font-mono">No invoice</span>
                       )}
                     </td>
-                    <td className="px-4 py-3.5 font-mono text-[11px] text-slate-400">{fmtDateTime(p.createdAt)}</td>
+                    <td className="px-4 py-3.5 font-mono text-[11px] text-slate-600">{fmtDateTime(p.createdAt)}</td>
                     {canRefund && (
                       <td className="px-4 py-3.5 text-right">
                         {(p.status === 'completed' || p.status === 'paid') && p.paymentId && Number(p.amount) > 0 ? (
                           <button
-                            className="text-[11px] text-red-300 hover:text-white underline cursor-pointer"
+                            className="text-[11px] text-red-700 hover:text-black underline cursor-pointer"
                             onClick={() => setRefundTarget({ id: p.id, amount: Number(p.amount), planName: p.planName, paymentId: p.paymentId })}
                           >
                             Refund
                           </button>
-                        ) : <span className="text-[10px] text-zinc-600">—</span>}
+                        ) : <span className="text-[10px] text-zinc-400">—</span>}
                       </td>
                     )}
                   </tr>
@@ -307,15 +307,15 @@ export const PaymentsList: React.FC<PaymentsListProps> = ({ onSelectCustomer }) 
           </table>
         </div>
 
-        <div className="px-5 py-3.5 bg-slate-950/80 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+        <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
           <span>
-            Page <strong className="text-white">{page}</strong> of <strong className="text-white">{totalPages}</strong>
+            Page <strong className="text-black">{page}</strong> of <strong className="text-black">{totalPages}</strong>
           </span>
           <div className="flex items-center gap-2">
-            <button onClick={() => setPage((x) => Math.max(1, x - 1))} disabled={page <= 1} aria-label="Previous page" className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+            <button onClick={() => setPage((x) => Math.max(1, x - 1))} disabled={page <= 1} aria-label="Previous page" className="p-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-black disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <button onClick={() => setPage((x) => Math.min(totalPages, x + 1))} disabled={page >= totalPages} aria-label="Next page" className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+            <button onClick={() => setPage((x) => Math.min(totalPages, x + 1))} disabled={page >= totalPages} aria-label="Next page" className="p-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-black disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>

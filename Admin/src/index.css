@@ -4,7 +4,7 @@
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 
-  /* Strict Monochrome Grayscale & Pure Obsidian / Crisp White */
+  /* Strict monochrome grayscale: pure black to crisp white */
   --color-slate-950: #000000;
   --color-slate-900: #09090b;
   --color-slate-800: #18181b;
@@ -30,64 +30,78 @@
   --color-zinc-50: #ffffff;
 }
 
+/* Light theme: white background, black text (owner request 2026-12-01). */
+:root {
+  color-scheme: light;
+}
+
 @layer base {
   * {
-    border-color: #27272a;
+    border-color: #e4e4e7;
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: #000000 !important;
-    color: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #09090b !important;
   }
 
   input, select, textarea {
-    background-color: #000000 !important;
-    border-color: #27272a !important;
-    color: #ffffff !important;
+    background-color: #ffffff !important;
+    border-color: #d4d4d8 !important;
+    color: #09090b !important;
+  }
+
+  input::placeholder, textarea::placeholder {
+    color: #71717a;
   }
 
   input:focus, select:focus, textarea:focus {
-    border-color: #52525b !important;
+    border-color: #71717a !important;
     outline: none !important;
+  }
+
+  input:disabled, select:disabled, textarea:disabled {
+    background-color: #f4f4f5 !important;
+    color: #71717a !important;
   }
 }
 
-/* ── Primary Action Buttons (High-Contrast Monochrome) ── */
+/* ── Primary action buttons (high-contrast monochrome) ── */
 .bg-indigo-600,
 .bg-indigo-500 {
-  background-color: #ffffff !important;
-  color: #000000 !important;
+  background-color: #000000 !important;
+  color: #ffffff !important;
   font-weight: 600 !important;
 }
 
 .bg-indigo-600:hover,
 .bg-indigo-500:hover {
-  background-color: #e4e4e7 !important;
-  color: #000000 !important;
-}
-
-.bg-indigo-600 svg,
-.bg-indigo-500 svg {
-  color: #000000 !important;
-  stroke: #000000 !important;
-}
-
-/* ── Secondary / Dark Buttons ── */
-.bg-slate-800,
-.bg-zinc-800 {
-  background-color: #18181b !important;
-  color: #ffffff !important;
-  border-color: #27272a !important;
-}
-
-.bg-slate-800:hover,
-.bg-zinc-800:hover {
   background-color: #27272a !important;
   color: #ffffff !important;
 }
 
-/* ── Badge & Tag Monochrome Overrides ── */
+.bg-indigo-600 svg,
+.bg-indigo-500 svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+/* ── Secondary (light gray) buttons ── */
+.bg-slate-200,
+.bg-zinc-200 {
+  background-color: #e4e4e7 !important;
+  color: #09090b !important;
+  border-color: #d4d4d8 !important;
+}
+
+.bg-slate-200:hover,
+.bg-zinc-200:hover {
+  background-color: #d4d4d8 !important;
+  color: #09090b !important;
+}
+
+/* ── Badge & tag monochrome overrides ── */
 .bg-indigo-500\/10,
 .bg-indigo-600\/10,
 .bg-emerald-500\/10,
@@ -97,21 +111,21 @@
 .bg-amber-600\/20,
 .bg-rose-500\/10,
 .bg-red-500\/10 {
-  background-color: #18181b !important;
-  color: #f4f4f5 !important;
-  border-color: #27272a !important;
+  background-color: #f4f4f5 !important;
+  color: #09090b !important;
+  border-color: #e4e4e7 !important;
 }
 
-.text-indigo-400,
+.text-indigo-600,
 .text-indigo-500,
-.text-emerald-400,
-.text-blue-400,
-.text-purple-400,
-.text-amber-400,
-.text-amber-300,
-.text-rose-400,
-.text-red-400 {
-  color: #f4f4f5 !important;
+.text-emerald-600,
+.text-blue-600,
+.text-purple-600,
+.text-amber-600,
+.text-amber-700,
+.text-rose-600,
+.text-red-600 {
+  color: #09090b !important;
 }
 
 .border-indigo-500\/20,
@@ -122,36 +136,36 @@
 .border-amber-500\/30,
 .border-rose-500\/20,
 .border-red-500\/20 {
-  border-color: #27272a !important;
+  border-color: #e4e4e7 !important;
 }
 
-/* ── Active Tab Underlines ── */
+/* ── Active tab underlines ── */
 .border-indigo-500 {
-  border-color: #ffffff !important;
+  border-color: #000000 !important;
 }
 
-/* ── Status Indicator Pulse ── */
+/* ── Status indicator pulse ── */
 .animate-pulse.bg-emerald-400,
 .animate-pulse.bg-indigo-600,
 .animate-pulse.bg-indigo-500 {
-  background-color: #ffffff !important;
+  background-color: #000000 !important;
 }
 
-/* ── Custom Minimalist Monochrome Scrollbar ── */
+/* ── Minimal monochrome scrollbar ── */
 ::-webkit-scrollbar {
   width: 5px;
   height: 5px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #000000;
+  background: #ffffff;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #27272a;
+  background: #d4d4d8;
   border-radius: 2px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #52525b;
+  background: #a1a1aa;
 }
