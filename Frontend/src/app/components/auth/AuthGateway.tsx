@@ -146,7 +146,7 @@ function LeftPanel() {
       {/* Top: Brand */}
       <div className="relative z-10">
         <div className="flex items-center gap-3 mb-3">
-          <img src="/logo.png" alt="Claritiy Voice" className="h-9 w-auto object-contain" />
+          <img src="/logo-sm.webp" width={162} height={108} alt="Claritiy Voice" className="h-9 w-auto object-contain" />
           <span className="text-xl font-extrabold tracking-tight">
             Claritiy<span className="text-[#34D399]">Voice</span>
           </span>

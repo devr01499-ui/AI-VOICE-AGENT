@@ -44,10 +44,15 @@ export default defineConfig({
     rollupOptions: {
       output: {
         // Split node_modules into a separate vendor chunk to improve caching and reduce individual chunk sizes
+        // One "vendor" file for all libraries used to force everything (animation player, flow
+        // editor, ...) into the first download of every page. Now only the libraries every page
+        // needs get stable, long-cacheable files; the rest is split and loaded with the part that
+        // uses it.
         manualChunks(id) {
-          if (id.includes('node_modules')) {
-            return 'vendor';
-          }
+          if (!id.includes('node_modules')) return undefined;
+          if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react';
+          if (id.includes('@supabase/')) return 'supabase';
+          return undefined;
         },
       },
     },

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import Lottie, { LottieRefCurrentProps } from "lottie-react";
+import type { LottieRefCurrentProps } from "lottie-react";
+import Lottie from "./LazyLottie";
 import { voiceOrbLottieData } from "./lottieVoiceData";
 import { 
   Play, Pause, Zap, 

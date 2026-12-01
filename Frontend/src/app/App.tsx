@@ -6,11 +6,6 @@ import { planDisplayName } from "./lib/planNames";
 import SEO_PAGES_FILE from "./data/seoPages.json";
 const SEO_PAGES = SEO_PAGES_FILE.pages;
 import { Session } from "@supabase/supabase-js";
-import { ApiKeyManagement } from './components/settings/ApiKeyManagement';
-import AgentConfigPanel from "./components/agents/AgentConfigPanel";
-import VisualFlowCanvas from "./components/agents/VisualFlowCanvas";
-import SinglePromptStudio from "./components/agents/SinglePromptStudio";
-import { DashCalendar } from "./components/calendar/CalendarOverview";
 import PlatformBanner from "./components/platform/PlatformBanner";
 import { loadLivePlatform, getPlatformState, AUTH_NOTICE_KEY } from "./lib/plans";
 import {
@@ -39,22 +34,9 @@ import {
 import { Popover, PopoverTrigger, PopoverContent } from "./components/ui/popover";
 import Navbar from "./components/layout/Navbar";
 import Footer from "./components/layout/Footer";
-import { DashCompanionCall } from "./DashCompanionCall";
-import { NumberSearchAndPurchase } from "./components/numbers/NumberSearchAndPurchase";
-import { DashCallingConfig } from "./components/calling/DashCallingConfig";
 import { csvRow } from "./lib/csv";
 import { RecordingPlayer } from "./components/calls/RecordingPlayer";
 import { CallHandoffsPanel } from "./components/calls/CallHandoffsPanel";
-import { DashChatHistory } from "./components/chat/DashChatHistory";
-import { DashContacts } from "./components/contacts/DashContacts";
-import { DashAnalytics } from "./components/analytics/DashAnalytics";
-import { DashLiveMonitoring } from "./components/monitoring/DashLiveMonitoring";
-import { DashAIQualityAssurance } from "./components/qa/DashAIQualityAssurance";
-import { DashAlerting } from "./components/alerting/DashAlerting";
-import { DashIntegrations } from "./components/integrations/DashIntegrations";
-import { KycComplianceSettings } from "./components/kyc/KycComplianceSettings";
-import { ReportsHome } from "./components/reports/ReportsHome";
-import { RealCallModal } from "./components/calls/RealCallModal";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { formatDateTime, formatDate, formatTime, formatRelativeTime, normalizeTimezone } from "./lib/dateFormat";
 import { ProtectedRoute } from "./components/auth/ProtectedRoute";
@@ -63,6 +45,73 @@ import { resolveRoute, pathForPage, type Page } from "./lib/routes";
 import { initialAuthRedirect } from "./lib/authRedirect";
 import SiteChatMount from "./components/siteChat/SiteChatMount";
 import { PUBLIC_PLANS, maxConcurrency, usePublicPlans } from './lib/plans';
+
+// ─── Dashboard parts load on demand (page speed, 2026-12-01) ───────────────────────────────────
+// They used to be in the first download of EVERY page, so website visitors downloaded the whole
+// dashboard. Each part has its own small loading boundary, so a part that is still loading never
+// blanks the section around it; once someone is signed in, all parts are fetched in the background
+// (prefetchDashboardParts) so sections still open instantly.
+function SectionLoading() {
+  return (
+    <div className="flex items-center justify-center py-16" role="status" aria-label="Loading">
+      <div className="h-6 w-6 rounded-full border-2 border-[var(--nm-text-muted,#8C8A82)] border-t-transparent animate-spin" />
+    </div>
+  );
+}
+const DASHBOARD_PARTS = {
+  apiKeys: () => import('./components/settings/ApiKeyManagement'),
+  agentConfig: () => import('./components/agents/AgentConfigPanel'),
+  flowCanvas: () => import('./components/agents/VisualFlowCanvas'),
+  promptStudio: () => import('./components/agents/SinglePromptStudio'),
+  calendar: () => import('./components/calendar/CalendarOverview'),
+  companionCall: () => import('./DashCompanionCall'),
+  numberPurchase: () => import('./components/numbers/NumberSearchAndPurchase'),
+  callingConfig: () => import('./components/calling/DashCallingConfig'),
+  chatHistory: () => import('./components/chat/DashChatHistory'),
+  contacts: () => import('./components/contacts/DashContacts'),
+  analytics: () => import('./components/analytics/DashAnalytics'),
+  liveMonitoring: () => import('./components/monitoring/DashLiveMonitoring'),
+  qa: () => import('./components/qa/DashAIQualityAssurance'),
+  alerting: () => import('./components/alerting/DashAlerting'),
+  integrations: () => import('./components/integrations/DashIntegrations'),
+  kyc: () => import('./components/kyc/KycComplianceSettings'),
+  reports: () => import('./components/reports/ReportsHome'),
+  realCall: () => import('./components/calls/RealCallModal'),
+};
+function deferred<T extends React.ComponentType<any>>(load: () => Promise<T>, fallback: React.ReactNode = <SectionLoading />) {
+  const Lazy = lazy(() => load().then((C) => ({ default: C })));
+  return function Deferred(props: React.ComponentProps<T>) {
+    return <Suspense fallback={fallback}><Lazy {...(props as any)} /></Suspense>;
+  };
+}
+let dashboardPartsRequested = false;
+/** Fetches every dashboard part in the background once (after sign-in, when the browser is idle). */
+function prefetchDashboardParts() {
+  if (dashboardPartsRequested) return;
+  dashboardPartsRequested = true;
+  const run = () => Object.values(DASHBOARD_PARTS).forEach((load) => { load().catch(() => {}); });
+  const w = window as any;
+  if (typeof w.requestIdleCallback === 'function') w.requestIdleCallback(run, { timeout: 4000 });
+  else window.setTimeout(run, 2000);
+}
+const ApiKeyManagement = deferred(() => DASHBOARD_PARTS.apiKeys().then((m) => m.ApiKeyManagement));
+const AgentConfigPanel = deferred(() => DASHBOARD_PARTS.agentConfig().then((m) => m.default));
+const VisualFlowCanvas = deferred(() => DASHBOARD_PARTS.flowCanvas().then((m) => m.default), <BrandSplash />);
+const SinglePromptStudio = deferred(() => DASHBOARD_PARTS.promptStudio().then((m) => m.default), <BrandSplash />);
+const DashCalendar = deferred(() => DASHBOARD_PARTS.calendar().then((m) => m.DashCalendar));
+const DashCompanionCall = deferred(() => DASHBOARD_PARTS.companionCall().then((m) => m.DashCompanionCall));
+const NumberSearchAndPurchase = deferred(() => DASHBOARD_PARTS.numberPurchase().then((m) => m.NumberSearchAndPurchase));
+const DashCallingConfig = deferred(() => DASHBOARD_PARTS.callingConfig().then((m) => m.DashCallingConfig));
+const DashChatHistory = deferred(() => DASHBOARD_PARTS.chatHistory().then((m) => m.DashChatHistory));
+const DashContacts = deferred(() => DASHBOARD_PARTS.contacts().then((m) => m.DashContacts));
+const DashAnalytics = deferred(() => DASHBOARD_PARTS.analytics().then((m) => m.DashAnalytics));
+const DashLiveMonitoring = deferred(() => DASHBOARD_PARTS.liveMonitoring().then((m) => m.DashLiveMonitoring));
+const DashAIQualityAssurance = deferred(() => DASHBOARD_PARTS.qa().then((m) => m.DashAIQualityAssurance));
+const DashAlerting = deferred(() => DASHBOARD_PARTS.alerting().then((m) => m.DashAlerting));
+const DashIntegrations = deferred(() => DASHBOARD_PARTS.integrations().then((m) => m.DashIntegrations));
+const KycComplianceSettings = deferred(() => DASHBOARD_PARTS.kyc().then((m) => m.KycComplianceSettings));
+const ReportsHome = deferred(() => DASHBOARD_PARTS.reports().then((m) => m.ReportsHome));
+const RealCallModal = deferred(() => DASHBOARD_PARTS.realCall().then((m) => m.RealCallModal), null);
 const Home = lazy(() => import("./pages/Home"));
 const Solutions = lazy(() => import("./pages/Solutions"));
 const HowItWorks = lazy(() => import("./pages/HowItWorks"));
@@ -3935,7 +3984,7 @@ function VoiceAvatar({ voiceId, gender }: { voiceId: string; gender: string }) {
     hash = voiceId.charCodeAt(i) + ((hash << 5) - hash);
   }
   const avatarIndex = (Math.abs(hash) % 3) + 1; // 1, 2, or 3
-  const src = `/avatars/${isMale ? 'male' : 'female'}_${avatarIndex}.png`;
+  const src = `/avatars/${isMale ? 'male' : 'female'}_${avatarIndex}.webp`;
   return (
     <img
       src={src}
@@ -5501,6 +5550,8 @@ function DashboardPage({ session }: { session: Session }) {
       setApiAgents(data);
       localStorage.setItem('cache_api_agents', JSON.stringify(data));
     }).catch(() => {});
+    // Signed in: fetch the rest of the dashboard in the background so every section opens instantly.
+    prefetchDashboardParts();
   }, [session]);
 
 

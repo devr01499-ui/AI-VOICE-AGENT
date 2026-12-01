@@ -4,7 +4,7 @@ import {
   ArrowRight, Zap, Globe, Phone, Play, 
   Activity, Database, Lock, 
   Radio} from "lucide-react";
-import Lottie from "lottie-react";
+import Lottie from "../animation/LazyLottie";
 import { voiceOrbLottieData } from "../animation/lottieVoiceData";
 import { formatInr, usePublicPlans, lowestPricePlan } from "../../lib/plans";
 
