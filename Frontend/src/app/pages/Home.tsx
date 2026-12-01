@@ -387,7 +387,9 @@ function FinalCTA({ setPage }: { setPage: (p: Page) => void }) {
 // ── Main Home Page ──────────────────────────────────────────────────────────
 export default function Home({ setPage }: HomeProps) {
   return (
-    <div className="overflow-hidden" style={{ background: "#E5E3DC" }}>
+    // -mt: the shared page wrapper (App.tsx) adds pt-20 under the fixed navbar (55 px from md up, 61 px
+    // below); the hero diagram starts right at the navbar edge.
+    <div className="overflow-hidden -mt-[19px] md:-mt-[25px]" style={{ background: "#E5E3DC" }}>
       <ScrollProgress />
 
       {/* ── HERO ── */}

@@ -961,3 +961,18 @@ Three branches, each test fails on the code before it (test:call-reports, in tes
 - **Cost:** one 80 ms timer, only while the stage is on screen and the tab is visible; CSS waveform instead of per-frame React updates; the lottie player is no longer loaded by the hero. Reduced-motion users see each call complete, without animation. First-load JS unchanged (271 KB gz, budget 300).
 - **Tests:** new e2e/home-hero.spec.ts 5/5 (stage full width with the headline below, playback through summary into the next story, tabs and pause, reduced motion, no sideways scroll at 390/768/1440/1920; screenshots docs/proof/home-hero-*.png); home suites (seo-guide, responsive-viewports, seo-signups incl. CLS < 0.1 on /, audit-batch11, site-chat) 82/82; full Playwright and test:security before merge.
 - **Not verifiable here:** how real visitors respond (no analytics tool yet, owner step 44d).
+
+## fix/hero-diagram-fullframe (owner 2026-12-01: "you did it wrong, remove this animation; I want the exact animation design that was there earlier, use the complete frame, no space left, right, top or bottom, make it look big")
+- **Reverted:** the animated example-call stage (feat/hero-live-call) is removed (LiveCallShowcase.tsx deleted).
+- **Restored:** the original "How a call flows" diagram, with the same design, content, tabs (Diagram Flow / USP Grid), auto-rotation and pause; the headline, explanation, buttons and key facts stay below it, as asked earlier.
+- **Full frame:** the diagram spans the full browser width (no side margins), starts right under the fixed navbar, and on desktop fills the rest of the first screen (min-height 100svh minus the navbar). Sizes are scaled up (cards, icons, hub, waveform, text). There are compact spacings for short laptop screens (max-height 820 px) and larger ones for tall screens (min-height 1000 px), so it fits exactly at 1280x720, 1366x768, 1440x900, 1536x864, 1920x1080 and 2560x1440 (measured: top = navbar bottom, bottom = screen bottom).
+- **Gap under the navbar:** the shared page wrapper (App.tsx pt-20) left 25 px; Home.tsx root offsets it (-19 px below md where the navbar is 61 px, -25 px from md up). Other pages are unchanged.
+- **Pre-existing defect found and fixed:** the hub's voice orb never showed. lottieVoiceData.ts is hand-written and incomplete (layers have no ip/op/st, keyframes have no easing handles), so the player rendered every layer hidden. Adding the missing timing and easing did not make it render. The hero now draws the same intended orb (emerald core, gold orbit, emerald ripples) with CSS and motion, so the 300 KB lottie player is no longer loaded by the hero. The same data file still feeds LottieVoiceOrb elsewhere on the home page, which therefore also shows nothing (logged, not changed here).
+- **Tests:** e2e/home-hero.spec.ts rewritten, 3/3:
+  - flush under the navbar, full width, reaches the bottom of the first screen, headline below, at 1440x900, 1920x1080 and 1280x720;
+  - tabs, pause and the orb;
+  - no sideways scroll at 390/768/1280/1440/1920, with screenshots docs/proof/home-hero-*.png.
+- **Other results:**
+  - home suites incl. CLS < 0.1 on /: 77/77;
+  - build bundle budget PASS (first-load JS 271 KB gz);
+  - full Playwright 201 passed + 1 skipped; the 2 hero layout checks first measured during the page's 0.3 s entry slide (3 px off) and now wait for it to settle: 9/9 when run 3 times in parallel; test:security 39/39.
