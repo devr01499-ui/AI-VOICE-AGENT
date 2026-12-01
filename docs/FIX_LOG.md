@@ -976,3 +976,26 @@ Three branches, each test fails on the code before it (test:call-reports, in tes
   - home suites incl. CLS < 0.1 on /: 77/77;
   - build bundle budget PASS (first-load JS 271 KB gz);
   - full Playwright 201 passed + 1 skipped; the 2 hero layout checks first measured during the page's 0.3 s entry slide (3 px off) and now wait for it to settle: 9/9 when run 3 times in parallel; test:security 39/39.
+
+## feat/hero-diagram-motion (owner 2026-12-01: "it's good but something is missing; upgrade the animation and movements while keeping the website theme")
+- **Theme kept:** beige/black brutalist look; the only colour is the voice orb's green, used for moving audio dots and status dots.
+- **Connection lines:** drawn between the real card positions, measured with ResizeObserver, so they meet the cards exactly at every width. The old background lines were stretched SVG paths that did not meet the cards.
+  - phone network to engine: dashes flow, black dots travel to the engine and a green dot comes back ("bi-directional audio");
+  - engine to the capability in focus: dark dashed line with green dots;
+  - the other capability lines stay light;
+  - on phones the stacked stages get vertical flow lines.
+- **Cards:**
+  - phone network: the phone rings (wiggle and ripples) and its signal bars move;
+  - engine: corner brackets, a soft scan line and an animated status (Listening / Understanding / Speaking);
+  - capabilities: a black accent bar slides to the card in focus, its icon turns black, and it gets a hard offset shadow in the site style;
+  - description card: the icon spins in and the figure scales in; a thin bar shows the time until the next part.
+- **Controls and background:** step dots in the top bar (click to jump); the dot grid drifts slowly; columns fade in; USP Grid cards come in one after another and lift on hover.
+- **Cost and access:**
+  - everything stops while the diagram is off screen, including the waveform's per-frame updates, which used to run all the time;
+  - with reduced motion nothing moves;
+  - first-load JS unchanged (271 KB gz).
+- **Tests:**
+  - e2e/home-hero.spec.ts 4/4; the new test checks that the line starts at the card edge within 2 px, that 5 moving dots run when a capability is in focus, that the status is shown, and that there are no moving dots with reduced motion;
+  - home suites 78/78;
+  - full Playwright 204 passed + 1 skipped;
+  - test:security 39/39.

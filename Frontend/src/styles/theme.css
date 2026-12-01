@@ -444,3 +444,8 @@
   scrollbar-width: none;
 }
 .scrollbar-hide::-webkit-scrollbar { display: none; }
+
+/* Home hero: dashes moving along the call-flow connector lines */
+@keyframes flowDash { to { stroke-dashoffset: -28; } }
+.flow-dash { animation: flowDash 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .flow-dash { animation: none; } }

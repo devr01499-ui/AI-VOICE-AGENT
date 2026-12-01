@@ -77,3 +77,40 @@ test('phone, tablet, laptop and wide: no sideways scroll (proof screenshots)', a
     await page.screenshot({ path: path.join(PROOF, `home-hero-${vp.name}.png`) });
   }
 });
+
+test('connection lines meet the cards and carry moving audio; still with reduced motion', async ({ page, browser }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const d = page.getByTestId('hero-diagram');
+  await expect(d.getByText('Claritiy Voice AI')).toBeVisible({ timeout: 30_000 });
+  await settledLayout(page);
+  await d.getByText('Answers From Your Documents').click(); // a capability in focus: audio flows out to it
+  const check = await page.evaluate(() => {
+    const root = document.querySelector('[data-testid=hero-diagram]')!;
+    const svg = root.querySelector('svg.overflow-visible')!;
+    const s = svg.getBoundingClientRect();
+    const gateway = [...root.querySelectorAll('h5')].find((h) => h.textContent === 'Phone Network')!.closest('div.cursor-pointer')!.getBoundingClientRect();
+    const firstPath = svg.querySelector('path')!.getAttribute('d')!; // "M x y C ..."
+    const [, x, y] = firstPath.match(/^M ([\d.]+) ([\d.]+)/)!.map(Number) as unknown as [string, number, number];
+    return {
+      paths: svg.querySelectorAll('path').length,
+      moving: svg.querySelectorAll('animateMotion').length,
+      startOffX: Math.abs(s.left + x - gateway.right),
+      startOffY: Math.abs(s.top + y - (gateway.top + gateway.height / 2)),
+    };
+  });
+  expect(check.paths).toBe(6); // 2 for the phone line + 4 to the capabilities
+  expect(check.moving).toBe(5); // audio both ways (3) + out to the capability in focus (2)
+  expect(check.startOffX).toBeLessThanOrEqual(2); // the line starts exactly at the card edge
+  expect(check.startOffY).toBeLessThanOrEqual(2);
+  await expect(d.getByText(/^(Listening|Understanding|Speaking)$/)).toBeVisible();
+
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const still = await ctx.newPage();
+  await stubBackend(still);
+  await still.goto('/');
+  await expect(still.getByTestId('hero-diagram').getByText('Claritiy Voice AI')).toBeVisible({ timeout: 30_000 });
+  await still.waitForTimeout(800);
+  expect(await still.evaluate(() => document.querySelectorAll('[data-testid=hero-diagram] animateMotion').length)).toBe(0);
+  await ctx.close();
+});
