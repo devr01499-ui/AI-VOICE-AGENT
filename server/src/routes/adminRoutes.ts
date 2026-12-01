@@ -1506,7 +1506,7 @@ adminRouter.post('/customers/:id/revoke-api-keys', requireStaff('security:revoke
 /**
  * GET /api/v2/admin/metrics/overview
  * Platform-wide overview counters including agents, campaigns, call status breakdown.
- * NOTE: Gemini token usage is not tracked at the provider level — reported as unavailable.
+ * Gemini tokens: the last 30 days from the usage meter (a failed read never breaks the page).
  */
 adminRouter.get('/metrics/overview', requireStaff('metrics:view'), async (_req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
   try {
@@ -1551,6 +1551,10 @@ adminRouter.get('/metrics/overview', requireStaff('metrics:view'), async (_req: 
       where: { reason: 'plan_purchase', deltaSeconds: { gt: 0 } },
       _sum: { deltaSeconds: true },
     });
+    const geminiLast30 = await usageOverview({ days: 30 }).catch((err: any) => {
+      logger.warn('[ADMIN_API] Overview could not read Gemini usage', { error: err?.message });
+      return null;
+    });
 
     res.status(200).json({
       success: true,
@@ -1572,10 +1576,10 @@ adminRouter.get('/metrics/overview', requireStaff('metrics:view'), async (_req: 
         totalMinutesGranted: Math.round((totalMinutesLedger._sum.deltaSeconds || 0) / 60),
         totalMinutesPurchased: Math.round((purchasedMinutes._sum.deltaSeconds || 0) / 60),
         vobizMinutesUsed: Math.round(Math.abs(vobizMinutesUsed._sum.deltaSeconds || 0) / 60),
-        geminiTokenUsage: {
-          available: false,
-          note: 'Gemini token usage is not tracked at the provider level. No GeminiTokenUsage table exists in the current schema.',
-        },
+        // Metered per call/request since 2026-12-01 (gemini_usage_events); details on AI Usage.
+        geminiTokenUsage: geminiLast30
+          ? { available: true, days: 30, totalTokens: geminiLast30.total.totalTokens, requests: geminiLast30.total.requests, costUsd: geminiLast30.total.costUsd }
+          : { available: false, note: 'Token usage could not be read right now. Open AI Usage for details.' },
         dataSource: 'internal_ledger',
         lastSyncedAt: new Date().toISOString(),
       },
