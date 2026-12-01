@@ -15,11 +15,13 @@ interface Settings {
   voicePerVisitorPerDay: number;
   voiceMinutesPerDay: number;
   maxConcurrentVoice: number;
+  voiceName: string;
   extraKnowledge: Array<{ q: string; a: string }>;
 }
 interface Overview {
   settings: Settings;
   defaults: Settings;
+  voices: string[];
   keyConfigured: boolean;
   dedicatedKey: boolean;
   liveVoiceChats: number;
@@ -118,6 +120,13 @@ export const SiteChatSettingsPanel: React.FC<{ days: number }> = ({ days }) => {
               {k === 'enabled' ? 'Assistant on the website' : 'Voice chat'}
             </label>
           ))}
+          <label className="inline-flex items-center gap-2 text-xs text-zinc-200">
+            Voice
+            <select disabled={!canEdit} value={draft.voiceName} onChange={(e) => setDraft({ ...draft, voiceName: e.target.value })} aria-label="Assistant voice"
+              className="px-2 py-1 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-white">
+              {data.voices.map((v) => <option key={v} value={v}>{v}{v === data.defaults.voiceName ? ' (default)' : ''}</option>)}
+            </select>
+          </label>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {NUMBERS.map((n) => (
@@ -177,6 +186,7 @@ interface Lead {
   email: string | null;
   company: string | null;
   message: string | null;
+  preferredTime: string | null;
   channel: string;
   status: 'new' | 'contacted' | 'closed';
   consentVersion: string;
@@ -276,7 +286,10 @@ export const LeadsPage: React.FC = () => {
                   {l.phone && <div><a className="underline" href={`tel:${l.phone}`}>{l.phone}</a></div>}
                   {l.email && <div><a className="underline" href={`mailto:${l.email}`}>{l.email}</a></div>}
                 </td>
-                <td className="px-4 py-3 max-w-[22rem] whitespace-pre-wrap break-words text-zinc-300">{l.message || <span className="text-zinc-600">—</span>}</td>
+                <td className="px-4 py-3 max-w-[22rem] whitespace-pre-wrap break-words text-zinc-300">
+                  {l.message || <span className="text-zinc-600">—</span>}
+                  {l.preferredTime && <div className="mt-1 text-[11px] text-emerald-300">Best time: {l.preferredTime}</div>}
+                </td>
                 <td className="px-4 py-3 text-[11px]">
                   <div>{fmtDateTime(l.createdAt)}</div>
                   <div className="text-zinc-500 inline-flex items-center gap-1 mt-1" title={`Consent ${l.consentVersion} at ${fmtDateTime(l.consentAt)}`}><CheckCircle2 className="h-3 w-3 text-emerald-400" /> consent</div>
