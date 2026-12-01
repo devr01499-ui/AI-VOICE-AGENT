@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { fmtDate, fmtDateTime, inr, tierLabel } from '../../lib/format';
 import { Dialog, ErrorNote, SuccessNote, dangerBtn, fieldClass, labelClass, primaryBtn, secondaryBtn } from '../Dialog';
 import {
-  CRM, CrmStaff, DealDetail, KINDS, KIND_LABEL, SOURCE_LABEL, STAGES, STAGE_LABEL, Stage, inOneHourLocal, stageLabel,
+  CrmStaff, DealDetail, KINDS, KIND_LABEL, SOURCE_LABEL, STAGES, STAGE_LABEL, Stage, inOneHourLocal, stageLabel,
 } from '../../lib/crm';
 import { ExternalLink, Trash2 } from 'lucide-react';
 
@@ -53,7 +53,7 @@ export const DealDrawer: React.FC<{
     if (!dealId) return;
     try {
       setError(null);
-      const res = await adminFetch<{ data: DealDetail }>(`${CRM}/deals/${dealId}`);
+      const res = await adminFetch<{ data: DealDetail }>(`/api/v2/admin/crm/deals/${dealId}`);
       const d = res.data;
       setDeal(d);
       setForm({ title: d.title, contactName: d.contactName || '', company: d.company || '', email: d.email || '', phone: d.phone || '', valueInr: d.valueInr == null ? '' : String(d.valueInr), ownerStaffId: d.ownerStaffId || '' });
@@ -104,12 +104,15 @@ export const DealDrawer: React.FC<{
     }
   };
 
-  const post = (path: string, body: unknown, method = 'POST') => adminFetch(`${CRM}${path}`, { method, body: JSON.stringify(body) });
+  const api = {
+    post: (path: string, body: unknown) => adminFetch(path, { method: 'POST', body: JSON.stringify(body) }),
+    patch: (path: string, body: unknown) => adminFetch(path, { method: 'PATCH', body: JSON.stringify(body) }),
+  };
 
   const doMove = (e: React.FormEvent) => {
     e.preventDefault();
     if (!deal || !move.stage) return;
-    run(() => post(`/deals/${deal.id}/move`, { stage: move.stage, fromStage: deal.stage, lostReason: move.lostReason || undefined, note: move.note || undefined }), `Moved to ${STAGE_LABEL[move.stage as Stage]}.`);
+    run(() => api.post(`/api/v2/admin/crm/deals/${deal.id}/move`, { stage: move.stage, fromStage: deal.stage, lostReason: move.lostReason || undefined, note: move.note || undefined }), `Moved to ${STAGE_LABEL[move.stage as Stage]}.`);
   };
 
   const saveDetails = (e: React.FormEvent) => {
@@ -125,7 +128,7 @@ export const DealDrawer: React.FC<{
     if (form.valueInr !== (deal.valueInr == null ? '' : String(deal.valueInr))) body.valueInr = form.valueInr === '' ? null : Number(form.valueInr);
     if (form.ownerStaffId !== (deal.ownerStaffId || '')) body.ownerStaffId = form.ownerStaffId || null;
     if (!Object.keys(body).length) { setNotice('Nothing changed.'); return; }
-    run(() => post(`/deals/${deal.id}`, body, 'PATCH'), 'Card saved.');
+    run(() => api.patch(`/api/v2/admin/crm/deals/${deal.id}`, body), 'Card saved.');
   };
 
   const searchAccounts = async () => {
@@ -220,7 +223,7 @@ export const DealDrawer: React.FC<{
               {linkResults.map((u) => (
                 <div key={u.id} className="flex items-center justify-between gap-2 border border-zinc-800 rounded-lg px-3 py-2">
                   <span className="min-w-0 truncate">{u.fullName || 'Customer'} <span className="text-zinc-500 font-mono">{u.email}</span></span>
-                  <button type="button" disabled={busy} onClick={() => run(() => post(`/deals/${deal.id}`, { userId: u.id }, 'PATCH'), 'Card linked to the account.')} className={secondaryBtn}>Link</button>
+                  <button type="button" disabled={busy} onClick={() => run(() => api.patch(`/api/v2/admin/crm/deals/${deal.id}`, { userId: u.id }), 'Card linked to the account.')} className={secondaryBtn}>Link</button>
                 </div>
               ))}
             </section>
@@ -236,7 +239,7 @@ export const DealDrawer: React.FC<{
                   <strong className="text-white">{KIND_LABEL[a.kind] || a.kind}</strong> · {fmtDateTime(a.dueAt)} · {a.staffName || 'staff'}{a.note ? ` · ${a.note}` : ''}
                 </span>
                 {canEdit && (
-                  <button type="button" disabled={busy} onClick={() => run(() => post(`/appointments/${a.id}/done`, { done: !a.doneAt }), a.doneAt ? 'Marked not done.' : 'Marked done.')} className="text-[11px] underline text-zinc-300 hover:text-white cursor-pointer">
+                  <button type="button" disabled={busy} onClick={() => run(() => api.post(`/api/v2/admin/crm/appointments/${a.id}/done`, { done: !a.doneAt }), a.doneAt ? 'Marked not done.' : 'Marked done.')} className="text-[11px] underline text-zinc-300 hover:text-white cursor-pointer">
                     {a.doneAt ? 'Not done' : 'Done'}
                   </button>
                 )}
@@ -248,7 +251,7 @@ export const DealDrawer: React.FC<{
                   e.preventDefault();
                   const due = new Date(appt.dueAt);
                   if (Number.isNaN(due.getTime())) { setError('Pick a date and time.'); return; }
-                  run(() => post(`/deals/${deal.id}/appointments`, { kind: appt.kind, dueAt: due.toISOString(), staffId: appt.staffId || undefined, note: appt.note || undefined }), 'Reminder set. An email goes out 30 minutes before.').then((ok) => ok && setAppt({ kind: 'follow_up', dueAt: inOneHourLocal(), staffId: '', note: '' }));
+                  run(() => api.post(`/api/v2/admin/crm/deals/${deal.id}/appointments`, { kind: appt.kind, dueAt: due.toISOString(), staffId: appt.staffId || undefined, note: appt.note || undefined }), 'Reminder set. An email goes out 30 minutes before.').then((ok) => ok && setAppt({ kind: 'follow_up', dueAt: inOneHourLocal(), staffId: '', note: '' }));
                 }}
                 className="grid grid-cols-1 sm:grid-cols-[1fr_1.6fr_1fr_auto] gap-2"
               >
@@ -286,7 +289,7 @@ export const DealDrawer: React.FC<{
                   </div>
                 )}
                 {r.status === 'pending' && canEdit && (
-                  <button type="button" disabled={busy} onClick={() => run(() => post(`/invoice-requests/${r.id}/cancel`, {}), 'Invoice request cancelled.')} className="text-[11px] underline text-zinc-400 hover:text-white cursor-pointer">Cancel request</button>
+                  <button type="button" disabled={busy} onClick={() => run(() => api.post(`/api/v2/admin/crm/invoice-requests/${r.id}/cancel`, {}), 'Invoice request cancelled.')} className="text-[11px] underline text-zinc-400 hover:text-white cursor-pointer">Cancel request</button>
                 )}
               </div>
             ))}
@@ -295,7 +298,7 @@ export const DealDrawer: React.FC<{
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    run(() => post(`/deals/${deal.id}/invoice-requests`, { planKey: invoice.planKey, discountPercent: discount, note: invoice.note || undefined, idempotencyKey: invoice.key }), 'Invoice requested. An owner, admin or finance approves it; then a payment link goes to the customer.')
+                    run(() => api.post(`/api/v2/admin/crm/deals/${deal.id}/invoice-requests`, { planKey: invoice.planKey, discountPercent: discount, note: invoice.note || undefined, idempotencyKey: invoice.key }), 'Invoice requested. An owner, admin or finance approves it; then a payment link goes to the customer.')
                       .then((ok) => ok && setInvoice({ planKey: invoice.planKey, discountPercent: '0', note: '', key: newRequestKey() }));
                   }}
                   className="grid grid-cols-1 sm:grid-cols-3 gap-2"
@@ -322,7 +325,7 @@ export const DealDrawer: React.FC<{
           <section className="space-y-2">
             <div className={sectionTitle}>Notes & timeline</div>
             {canEdit && (
-              <form onSubmit={(e) => { e.preventDefault(); if (!noteText.trim()) return; run(() => post(`/deals/${deal.id}/notes`, { body: noteText }), 'Note added.').then((ok) => ok && setNoteText('')); }} className="space-y-2">
+              <form onSubmit={(e) => { e.preventDefault(); if (!noteText.trim()) return; run(() => api.post(`/api/v2/admin/crm/deals/${deal.id}/notes`, { body: noteText }), 'Note added.').then((ok) => ok && setNoteText('')); }} className="space-y-2">
                 <textarea aria-label="New note" value={noteText} onChange={(e) => setNoteText(e.target.value)} rows={2} maxLength={2000} placeholder="What happened? (call outcome, next step…)" className={fieldClass} />
                 <div className="flex justify-end"><button type="submit" className={secondaryBtn} disabled={busy || !noteText.trim()}>Add note</button></div>
               </form>
@@ -357,7 +360,7 @@ export const DealDrawer: React.FC<{
                       onClick={async () => {
                         try {
                           setBusy(true);
-                          await adminFetch(`${CRM}/deals/${deal.id}`, { method: 'DELETE', body: JSON.stringify({ reason: deleteReason.trim() }) });
+                          await adminFetch(`/api/v2/admin/crm/deals/${deal.id}`, { method: 'DELETE', body: JSON.stringify({ reason: deleteReason.trim() }) });
                           onChanged();
                           onClose();
                         } catch (err: any) {

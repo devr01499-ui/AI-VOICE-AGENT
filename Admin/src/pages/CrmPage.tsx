@@ -6,7 +6,7 @@ import { Dialog, ErrorNote, SuccessNote, fieldClass, labelClass, primaryBtn, sec
 import { DealDrawer } from '../components/crm/DealDrawer';
 import { InvoiceApprovals, MyReminders } from '../components/crm/CrmPanels';
 import {
-  Appointment, CRM, Card, Column, CrmStaff, InvoiceRequest, KIND_LABEL, SOURCE_LABEL, STAGES, STAGE_HINT, STAGE_LABEL, Stage, Stats,
+  Appointment, Card, Column, CrmStaff, InvoiceRequest, KIND_LABEL, SOURCE_LABEL, STAGES, STAGE_HINT, STAGE_LABEL, Stage, Stats,
 } from '../lib/crm';
 import { CalendarClock, Plus, RefreshCw, Search, SquareKanban } from 'lucide-react';
 
@@ -56,10 +56,10 @@ export const CrmPage: React.FC<{ onSelectCustomer?: (id: string) => void }> = ({
       if (search) qs.set('q', search);
       if (mine) qs.set('owner', 'me');
       const [board, st, mineRes, appr] = await Promise.all([
-        adminFetch<{ data: Column[] }>(`${CRM}/board?${qs.toString()}`),
-        adminFetch<{ data: Stats }>(`${CRM}/stats`),
-        adminFetch<{ data: Appointment[] }>(`${CRM}/appointments/mine`),
-        canApprove ? adminFetch<{ data: InvoiceRequest[] }>(`${CRM}/invoice-requests?status=pending`) : Promise.resolve({ data: [] as InvoiceRequest[] }),
+        adminFetch<{ data: Column[] }>(`/api/v2/admin/crm/board?${qs.toString()}`),
+        adminFetch<{ data: Stats }>(`/api/v2/admin/crm/stats`),
+        adminFetch<{ data: Appointment[] }>(`/api/v2/admin/crm/appointments/mine`),
+        canApprove ? adminFetch<{ data: InvoiceRequest[] }>(`/api/v2/admin/crm/invoice-requests?status=pending`) : Promise.resolve({ data: [] as InvoiceRequest[] }),
       ]);
       setColumns(board.data);
       setStats(st.data);
@@ -74,7 +74,7 @@ export const CrmPage: React.FC<{ onSelectCustomer?: (id: string) => void }> = ({
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
-    adminFetch<{ data: CrmStaff[] }>(`${CRM}/staff`).then((r) => setStaffList(r.data)).catch(() => {});
+    adminFetch<{ data: CrmStaff[] }>(`/api/v2/admin/crm/staff`).then((r) => setStaffList(r.data)).catch(() => {});
   }, []);
   // Keep reminders and the board fresh while the page is open.
   useEffect(() => {
@@ -93,7 +93,7 @@ export const CrmPage: React.FC<{ onSelectCustomer?: (id: string) => void }> = ({
     }));
     try {
       setError(null);
-      await adminFetch(`${CRM}/deals/${card.id}/move`, { method: 'POST', body: JSON.stringify({ stage: to, fromStage: card.stage, lostReason: lost }) });
+      await adminFetch(`/api/v2/admin/crm/deals/${card.id}/move`, { method: 'POST', body: JSON.stringify({ stage: to, fromStage: card.stage, lostReason: lost }) });
       setNotice(`“${card.title}” moved to ${STAGE_LABEL[to]}.`);
       load();
     } catch (err: any) {
@@ -121,7 +121,7 @@ export const CrmPage: React.FC<{ onSelectCustomer?: (id: string) => void }> = ({
       const body: Record<string, unknown> = { title: newCard.title, stage: newCard.stage };
       for (const k of ['contactName', 'company', 'phone', 'email'] as const) if (newCard[k].trim()) body[k] = newCard[k].trim();
       if (newCard.valueInr !== '') body.valueInr = Number(newCard.valueInr);
-      const res = await adminFetch<{ data: { id: string } }>(`${CRM}/deals`, { method: 'POST', body: JSON.stringify(body) });
+      const res = await adminFetch<{ data: { id: string } }>(`/api/v2/admin/crm/deals`, { method: 'POST', body: JSON.stringify(body) });
       setAdding(false);
       setNewCard(NEW_CARD);
       setNotice('Card added.');

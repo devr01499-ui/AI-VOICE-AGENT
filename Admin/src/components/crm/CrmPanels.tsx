@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { adminFetch } from '../../lib/api';
 import { fmtDateTime, inr } from '../../lib/format';
 import { Dialog, ErrorNote, fieldClass, labelClass, primaryBtn, secondaryBtn, dangerBtn } from '../Dialog';
-import { Appointment, CRM, InvoiceRequest, KIND_LABEL } from '../../lib/crm';
+import { Appointment, InvoiceRequest, KIND_LABEL } from '../../lib/crm';
 import { BellRing, ReceiptText } from 'lucide-react';
 
 /** My reminders: overdue first (red), then today and the next 14 days. */
@@ -12,7 +12,7 @@ export const MyReminders: React.FC<{ items: Appointment[]; onOpen: (dealId: stri
   const done = async (id: string) => {
     try {
       setError(null);
-      await adminFetch(`${CRM}/appointments/${id}/done`, { method: 'POST', body: JSON.stringify({ done: true }) });
+      await adminFetch(`/api/v2/admin/crm/appointments/${id}/done`, { method: 'POST', body: JSON.stringify({ done: true }) });
       onChanged();
     } catch (err: any) {
       setError(err?.message || 'Could not update the reminder');
@@ -59,7 +59,7 @@ export const InvoiceApprovals: React.FC<{ items: InvoiceRequest[]; myStaffId?: s
     try {
       setBusy(true);
       setError(null);
-      const res = await adminFetch<{ data: { testMode?: boolean } }>(`${CRM}/invoice-requests/${target.req.id}/decision`, {
+      const res = await adminFetch<{ data: { testMode?: boolean } }>(`/api/v2/admin/crm/invoice-requests/${target.req.id}/decision`, {
         method: 'POST',
         body: JSON.stringify({ decision: target.decision, note: note.trim() || undefined, expiresInDays: Number(days) }),
       });

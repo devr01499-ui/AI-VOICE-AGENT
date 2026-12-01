@@ -118,7 +118,6 @@ export interface DealDetail extends Card {
 
 export interface CrmStaff { id: string; name: string; email: string; role: string }
 
-export const CRM = '/api/v2/admin/crm';
 
 export const stageLabel = (s: string | null | undefined) => (s && (STAGE_LABEL as Record<string, string>)[s]) || s || '';
 

@@ -400,6 +400,12 @@ async function main() {
     for (const layer of adminCrmRouter.stack.filter((l) => l.route)) {
       assert.ok(layer.route.stack.length >= 2, `${Object.keys(layer.route.methods)} ${layer.route.path} has no permission gate`);
     }
+    // The API contract test must see nested routers (Express 5 layers carry no path).
+    const { buildRouteTable } = require('./lib/routeTable.cjs');
+    const table = buildRouteTable().map((r) => `${r.method} ${r.path}`);
+    for (const r of ['GET /api/v2/admin/crm/board', 'POST /api/v2/admin/crm/deals/:id/move', 'POST /api/v2/admin/crm/invoice-requests/:id/decision']) {
+      assert.ok(table.includes(r), `route table misses ${r}`);
+    }
     const listBad = await call(handlerOf(adminCrmRouter, 'get', '/invoice-requests'), { query: { status: 'stolen' }, staff: FINANCE });
     assert.strictEqual(listBad.statusCode, 400);
     const unknown = await call(handlerOf(adminCrmRouter, 'get', '/deals/:id'), { params: { id: 'not-a-uuid' }, staff: SALES });
