@@ -6,6 +6,31 @@ const fs = require('fs');
 const path = require('path');
 const d = (p) => require(path.join(__dirname, '../../dist', p));
 
+/**
+ * Mount path of a nested router (someRouter.use('/x', sub)). Express 5 layers keep no path or
+ * regexp, so it is read from the routes' source: `.use('/x', name)` where `name` is imported from
+ * another routes file and is the very same router object. Without this, nested routers (the admin
+ * CRM, 2026-12-01) were silently left out of the table.
+ */
+let nestedMounts = null;
+function nestedMountPath(handle) {
+  if (!nestedMounts) {
+    nestedMounts = [];
+    const dir = path.join(__dirname, '../../src/routes');
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.ts'))) {
+      const src = fs.readFileSync(path.join(dir, f), 'utf8');
+      const imports = {};
+      for (const m of src.matchAll(/import\s+\{([^}]+)\}\s+from\s+'\.\/(\w+)'/g)) for (const n of m[1].split(',')) { const [orig, alias] = n.trim().split(/\s+as\s+/); if (orig) imports[(alias || orig).trim()] = { file: m[2], name: orig.trim() }; }
+      for (const m of src.matchAll(/\.use\(\s*'(\/[^']*)'\s*,\s*(\w+)\s*\)/g)) {
+        const imp = imports[m[2]];
+        if (imp) nestedMounts.push({ mount: m[1].replace(/\/+$/, ''), router: () => d(`routes/${imp.file}`)[imp.name] });
+      }
+    }
+  }
+  const hit = nestedMounts.find((n) => n.router() === handle);
+  return hit ? hit.mount : null;
+}
+
 /** [{ method, path }] for every route the API serves under /api and /api/v2. */
 function buildRouteTable() {
   const out = [];
@@ -14,10 +39,16 @@ function buildRouteTable() {
     for (const l of router.stack) {
       if (l.route) {
         for (const m of Object.keys(l.route.methods)) for (const p of [].concat(l.route.path)) out.push({ method: m.toUpperCase(), path: (prefix + p).replace(/\/+$/, '') || '/' });
-      } else if (l.handle && l.handle.stack && l.regexp) {
+      } else if (l.handle && l.handle.stack) {
         // nested router mounted with router.use('/x', sub)
-        const m = String(l.regexp).match(/\^\\\/([^\\?(]+)/);
-        add(prefix + (m ? '/' + m[1].replace(/\\\//g, '/') : ''), l.handle);
+        if (l.regexp) {
+          const m = String(l.regexp).match(/\^\\\/([^\\?(]+)/);
+          add(prefix + (m ? '/' + m[1].replace(/\\\//g, '/') : ''), l.handle);
+        } else {
+          const mount = nestedMountPath(l.handle);
+          if (mount === null) throw new Error(`routeTable: a nested router under ${prefix || '/'} has no readable mount path; add it as .use('/x', importedRouter)`);
+          add(prefix + mount, l.handle);
+        }
       }
     }
   };

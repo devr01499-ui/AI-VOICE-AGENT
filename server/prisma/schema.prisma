@@ -73,6 +73,8 @@ model User {
   calendarConnection   CalendarConnection?
   calendarBookings     CalendarBooking[]
   whatsappAccount      WhatsAppAccount?
+  /// Sales CRM card of this account (admin console). Deleted with the account.
+  crmDeal              CrmDeal?
   whatsappMessages     WhatsAppMessage[]
   whatsappConsents     WhatsAppConsent[]
   callTransfers        CallTransfer[]
@@ -1675,4 +1677,116 @@ model SiteChatLead {
   @@index([phone])
   @@index([email])
   @@map("site_chat_leads")
+}
+
+// ─────────────────────────────────────────────
+// SALES CRM (admin console, 2026-12-01)
+// ─────────────────────────────────────────────
+
+/// One card on the sales board: a prospect (website lead or added by staff) or a customer account.
+/// Stages: signup | lead | demo | follow_up | invoice | won | lost | renewal.
+/// Contact fields are personal data: a card without an account is deleted 12 months after its
+/// last change (DataRetentionJob), with the website lead it came from, or on request.
+model CrmDeal {
+  id               String    @id @default(uuid())
+  stage            String    @default("lead")
+  title            String
+  contactName      String?   @map("contact_name")
+  email            String?
+  phone            String?
+  company          String?
+  /// signup (new account) | website_lead | manual
+  source           String    @default("manual")
+  userId           String?   @unique @map("user_id")
+  siteLeadId       String?   @unique @map("site_lead_id")
+  ownerStaffId     String?   @map("owner_staff_id")
+  /// Expected value of the deal in INR (staff estimate; the real price comes from the plan).
+  valueInr         Float?    @map("value_inr")
+  planKey          String?   @map("plan_key")
+  lostReason       String?   @map("lost_reason")
+  renewalDueAt     DateTime? @map("renewal_due_at")
+  stageChangedAt   DateTime  @default(now()) @map("stage_changed_at")
+  createdByStaffId String?   @map("created_by_staff_id")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  user            User?               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activities      CrmActivity[]
+  appointments    CrmAppointment[]
+  invoiceRequests CrmInvoiceRequest[]
+
+  @@index([stage, updatedAt])
+  @@index([ownerStaffId])
+  @@index([createdAt])
+  @@map("crm_deals")
+}
+
+/// Timeline of a card: created, stage moves, notes, appointments, invoice requests, assignment.
+model CrmActivity {
+  id         String   @id @default(uuid())
+  dealId     String   @map("deal_id")
+  staffId    String?  @map("staff_id")
+  staffEmail String?  @map("staff_email")
+  /// created | stage | note | appointment | invoice_request | assign | system
+  type       String
+  body       String?
+  fromStage  String?  @map("from_stage")
+  toStage    String?  @map("to_stage")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  deal CrmDeal @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@index([dealId, createdAt])
+  @@map("crm_activities")
+}
+
+/// A demo, call or follow-up a staff member must do at a time (reminded in the console and by email).
+model CrmAppointment {
+  id               String    @id @default(uuid())
+  dealId           String    @map("deal_id")
+  /// The staff member who must do it (gets the reminder).
+  staffId          String    @map("staff_id")
+  createdByStaffId String    @map("created_by_staff_id")
+  /// demo | call | follow_up | meeting | renewal
+  kind             String    @default("follow_up")
+  dueAt            DateTime  @map("due_at")
+  note             String?
+  doneAt           DateTime? @map("done_at")
+  remindedAt       DateTime? @map("reminded_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  deal CrmDeal @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@index([staffId, dueAt])
+  @@index([dueAt])
+  @@index([dealId])
+  @@map("crm_appointments")
+}
+
+/// Sales asks for an invoice; owner/admin/finance approve it. Approval creates a Razorpay payment
+/// link priced by the server from the plan; the GST tax invoice is issued only when it is paid.
+model CrmInvoiceRequest {
+  id                String    @id @default(uuid())
+  dealId            String    @map("deal_id")
+  requestedByStaffId String   @map("requested_by_staff_id")
+  requestedByEmail  String    @map("requested_by_email")
+  planKey           String    @map("plan_key")
+  discountPercent   Float     @default(0) @map("discount_percent")
+  note              String?
+  /// pending | approved | rejected | cancelled
+  status            String    @default("pending")
+  decidedByStaffId  String?   @map("decided_by_staff_id")
+  decidedByEmail    String?   @map("decided_by_email")
+  decidedAt         DateTime? @map("decided_at")
+  decisionNote      String?   @map("decision_note")
+  paymentLinkId     String?   @map("payment_link_id")
+  idempotencyKey    String    @unique @map("idempotency_key")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  deal CrmDeal @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([dealId])
+  @@map("crm_invoice_requests")
 }

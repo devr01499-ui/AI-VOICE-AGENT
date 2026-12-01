@@ -21,7 +21,8 @@ const { installAuthStub } = require('./lib/demoApp.cjs');
 
 const d = (p) => require(path.join(__dirname, '../dist', p));
 const port = Number(process.argv[2] || 54410);
-const origin = process.argv[3] || 'http://localhost:5185';
+/** One console origin, or several separated by commas (e.g. an owner-key console and a staff one). */
+const origin = (process.argv[3] || 'http://localhost:5185').split(',').map((o) => o.trim()).filter(Boolean);
 
 /** Fictional staff (example.test addresses never deliver mail). */
 const STAFF = [
@@ -101,6 +102,8 @@ async function seed() {
   }
 
   // Website leads (fictional; consent recorded as the real widget does).
+  // Sales CRM cards made from the previous run's leads (account cards go with the accounts above).
+  await prisma.crmDeal.deleteMany({ where: { email: { endsWith: '@lead.example.test' } } });
   await prisma.siteChatLead.deleteMany({ where: { email: { endsWith: '@lead.example.test' } } });
   const leads = [['Ravi Kulkarni', 'ravi@lead.example.test', 'Kulkarni Motors'], ['Priya Nair', 'priya@lead.example.test', 'Nair Hospitals']];
   for (const [i, [name, email, company]] of leads.entries()) {

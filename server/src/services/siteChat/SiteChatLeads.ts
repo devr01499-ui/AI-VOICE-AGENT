@@ -195,6 +195,10 @@ export async function deleteLead(id: string, ctx: Ctx): Promise<boolean> {
   return withAudit({ ...ctx, action: 'site_chat:lead_delete', targetType: 'SiteChatLead', targetId: id }, async (tx) => {
     const lead = await tx.siteChatLead.findUnique({ where: { id }, select: { createdAt: true, status: true } });
     if (!lead) return { result: false };
+    // The sales CRM card made from this lead holds the same personal data: a prospect card is
+    // erased with it; a card that now belongs to a customer account only loses the link.
+    await tx.crmDeal.deleteMany({ where: { siteLeadId: id, userId: null } });
+    await tx.crmDeal.updateMany({ where: { siteLeadId: id }, data: { siteLeadId: null } });
     await tx.siteChatLead.delete({ where: { id } });
     return { result: true, before: { createdAt: lead.createdAt, status: lead.status }, after: { deleted: true } };
   });

@@ -62,6 +62,12 @@ class FakeWS extends EventEmitter {
   close() { if (this.readyState === 3) return; this.readyState = 3; this.emit('close', 1000, Buffer.from('')); }
 }
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+/** Waits (up to 2 s) until cond() is true: a session reads settings, quota and prices from the
+ *  database before it connects, which can take longer than one tick on a loaded machine. */
+async function until(cond, ms = 2000) {
+  const end = Date.now() + ms;
+  while (!cond() && Date.now() < end) await tick(10);
+}
 
 async function main() {
   console.log('\n--- WEBSITE CHATBOT ---');
@@ -364,7 +370,7 @@ async function main() {
       // 1. First model refuses (closes before setup), fallback model accepts.
       const browser = new FakeWS('browser');
       const run = voice.runSiteVoiceSession(browser, { visitor: 'vv1', conversationId: 'conv-w9-0001' });
-      await tick();
+      await until(() => upstreams[0] && upstreams[0].sent.length > 0);
       assert.ok(upstreams[0].url.includes('key=test-site-chat-key'));
       const setup1 = upstreams[0].sent[0].setup;
       assert.ok(setup1.systemInstruction.parts[0].text.includes('PRICES (live'));
@@ -377,7 +383,7 @@ async function main() {
       const formTool = setup1.tools[0].functionDeclarations.find((f) => f.name === 'show_lead_form');
       assert.deepStrictEqual(Object.keys(formTool.parameters.properties), ['name', 'company', 'need', 'preferred_time']);
       upstreams[0].close();
-      await tick();
+      await until(() => upstreams[1] && upstreams[1].sent.length > 0);
       const setup2 = upstreams[1].sent[0].setup;
       assert.ok(/native-audio/.test(setup2.model), `fallback model: ${setup2.model}`);
       assert.ok(!setup2.inputAudioTranscription, 'fallback without optional transcription');
@@ -473,7 +479,7 @@ async function main() {
     const parts = ['Namaste Asha! ', 'Our telephony ', 'runs on Vob', 'iz ', 'so calls ', 'are clear. ', '**Book** a demo?\n@@ME', 'TA {"sources": [], "showForm": true, "form": {"name": "Asha", "need": "clinic receptionist", "preferredTime": "9 am to 12 noon"}}'];
     textModel.setTextModelTransportForTests({
       async generate(req) {
-        for (const p of parts) req.onDelta && req.onDelta(p);
+        for (const p of parts) if (req.onDelta) req.onDelta(p);
         return { text: parts.join('') };
       },
     });
