@@ -999,3 +999,21 @@ Three branches, each test fails on the code before it (test:call-reports, in tes
   - home suites 78/78;
   - full Playwright 204 passed + 1 skipped;
   - test:security 39/39.
+
+## feat/hero-billboard (owner 2026-12-01: "it needs more animation, cards or flows; attractive, self-selling, a marketing billboard that grabs attention")
+- **Added to the hero diagram, same theme:**
+  - **Billboard row:** a large rotating headline (5 messages, all real features: never miss a call, Hindi/English + 5 languages, bookings/COD/reminders, own +91 number, transcripts and summaries). Words rise in and a black box wipes behind the key phrase. A "Build Your AI Agent" button (same action as the hero button below) and progress dashes sit beside it.
+  - **Language card** (black, green offset shadow) above the gateway: the greeting flips through all 7 supported languages in their own scripts (नमस्ते, Hello, வணக்கம், নমস্কার, ನಮಸ್ಕಾರ, നമസ്കാരം, નમસ્તે) with the language name and dots.
+  - **"Example outcomes" feed** beside the description card (desktop): one outcome slides in at a time, the oldest fades out. It is labelled as examples and has no figures.
+  - **Black feature ticker** along the bottom of the frame (12 real features, including "Batch calls within TRAI calling hours" and "Recording off by default"); it pauses on hover.
+- **Fit:** a third spacing tier for 821-950 px tall screens, plus the existing short (≤820 px) and tall (≥1000 px) tiers. The frame still ends at the screen bottom (measured at 1280x720, 1366x768, 1440x900, 1536x864, 1920x1080 and 2560x1440). On short screens the language card and outcome feed hide; on phones the outcome feed hides.
+- **Tests:**
+  - e2e/home-hero.spec.ts 5/5;
+  - the new billboard test checks that the headline rotates, the greeting cycles through languages, the 3 outcome rows fit, the ticker sits inside the first screen and the CTA leaves the home page;
+  - two locators were made exact because the ticker repeats feature names;
+  - home suites incl. CLS and the site chatbot: 87/87.
+  - full Playwright 205 passed + 1 skipped;
+  - build budget PASS (271 KB gz);
+  - test:security 39/39 (after the flaky-test fix below and with a calm machine).
+- **Flaky server test fixed (test only, no product change):** test_voice_ready_before_answer R4 waited a fixed 100 ms for the voice session to open. On a busy machine (CPU 72-96% from parallel sessions) opening took about 230 ms, so it failed every time. It now waits until the session opens (max 3 s), then 300 ms more, and still asserts exactly one model session per call. 5/5 three times after the change.
+- **Test database:** the shared PGlite on 54330 dropped connections while another session also used it (P1017). It was restarted with migrations re-applied; that session now uses its own database on 54331.

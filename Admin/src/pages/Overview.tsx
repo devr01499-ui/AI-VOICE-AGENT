@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import {
   Users, PhoneCall, ShieldAlert, Sparkles, Activity, AlertTriangle,
   ArrowRight, CheckCircle2, Bot, Megaphone, Clock, AlertCircle,
-  TrendingUp, RefreshCw, Database, Info,
+  TrendingUp, RefreshCw, Database,
 } from 'lucide-react';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -101,13 +101,22 @@ export const Overview: React.FC<OverviewProps> = ({ onNavigate }) => {
       icon: TrendingUp,
       suffix: 'min',
     },
-    {
-      label: 'Gemini Token Usage',
-      value: null,
-      sub: 'Not tracked — see note below',
-      icon: AlertCircle,
-      unavailable: true,
-    },
+    metrics?.geminiTokenUsage?.available
+      ? {
+          label: 'Gemini Tokens (30 days)',
+          value: metrics.geminiTokenUsage.totalTokens ?? 0,
+          sub: `${(metrics.geminiTokenUsage.requests ?? 0).toLocaleString('en-IN')} requests · open AI Usage`,
+          icon: Sparkles,
+          href: '/ai-usage',
+        }
+      : {
+          label: 'Gemini Tokens (30 days)',
+          value: null,
+          sub: loading ? 'Loading…' : 'Could not be read now · open AI Usage',
+          icon: AlertCircle,
+          unavailable: !loading,
+          href: '/ai-usage',
+        },
   ];
 
   const callStatusItems = [
@@ -167,10 +176,12 @@ export const Overview: React.FC<OverviewProps> = ({ onNavigate }) => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {kpiCards.map((card) => {
           const Icon = card.icon;
+          const href = (card as { href?: string }).href;
           return (
             <div
               key={card.label}
-              className={`bg-zinc-950 border ${card.unavailable ? 'border-zinc-700/50 opacity-70' : 'border-zinc-800'} rounded-2xl p-5 shadow-sm relative overflow-hidden`}
+              {...(href ? { role: 'link', tabIndex: 0, onClick: () => onNavigate(href), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter') onNavigate(href); } } : {})}
+              className={`bg-zinc-950 border ${card.unavailable ? 'border-zinc-700/50 opacity-70' : 'border-zinc-800'} ${href ? 'cursor-pointer hover:border-zinc-600' : ''} rounded-2xl p-5 shadow-sm relative overflow-hidden`}
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-mono uppercase text-zinc-400">{card.label}</span>
@@ -335,20 +346,6 @@ export const Overview: React.FC<OverviewProps> = ({ onNavigate }) => {
           >
             Open Health Dashboard
           </button>
-        </div>
-      </div>
-
-      {/* Gemini Usage Notice */}
-      <div className="bg-zinc-950 border border-amber-700/30 rounded-2xl p-5 shadow-sm flex items-start gap-3">
-        <Info className="h-4 w-4 text-amber-400 mt-0.5 shrink-0" />
-        <div className="space-y-1">
-          <p className="text-xs font-semibold text-amber-300">Gemini Token Usage — Tracking Not Available</p>
-          <p className="text-[11px] text-zinc-400 leading-relaxed">
-            Gemini Live API token counts are not currently persisted to the database.
-            No <code className="bg-zinc-900 px-1 rounded text-zinc-300">GeminiTokenUsage</code> table exists in the schema.
-            To enable this, an interceptor in <code className="bg-zinc-900 px-1 rounded text-zinc-300">GeminiLiveProvider</code> must log tokens per session.
-            All Gemini token metrics will show as <strong className="text-white">Unavailable</strong> until this is implemented.
-          </p>
         </div>
       </div>
 

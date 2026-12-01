@@ -43,7 +43,7 @@ test('the diagram fills the first screen edge to edge; the headline is below it'
     expect(l.bottom).toBeGreaterThanOrEqual(l.vh - 4); // reaches the bottom of the first screen
     expect(l.h1Top).toBeGreaterThan(l.bottom); // headline below the animation
   }
-  await expect(page.getByRole('button', { name: /Build Your AI Agent/ })).toBeVisible();
+  await expect(page.getByTestId('hero-diagram').getByRole('button', { name: /Build Your AI Agent/ })).toBeVisible(); // billboard CTA in the first screen
 });
 
 test('tabs, pause and the voice orb', async ({ page }) => {
@@ -84,7 +84,7 @@ test('connection lines meet the cards and carry moving audio; still with reduced
   const d = page.getByTestId('hero-diagram');
   await expect(d.getByText('Claritiy Voice AI')).toBeVisible({ timeout: 30_000 });
   await settledLayout(page);
-  await d.getByText('Answers From Your Documents').click(); // a capability in focus: audio flows out to it
+  await d.getByText('Answers From Your Documents', { exact: true }).click(); // a capability in focus: audio flows out to it
   const check = await page.evaluate(() => {
     const root = document.querySelector('[data-testid=hero-diagram]')!;
     const svg = root.querySelector('svg.overflow-visible')!;
@@ -113,4 +113,30 @@ test('connection lines meet the cards and carry moving audio; still with reduced
   await still.waitForTimeout(800);
   expect(await still.evaluate(() => document.querySelectorAll('[data-testid=hero-diagram] animateMotion').length)).toBe(0);
   await ctx.close();
+});
+
+test('billboard: rotating headline, call to action, 7-language card, outcome feed and feature ticker', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const d = page.getByTestId('hero-diagram');
+  await expect(d.getByText('customer call', { exact: true })).toBeVisible({ timeout: 30_000 });
+  // the headline rotates to the next message
+  await expect(d.getByText('Hindi, English', { exact: true })).toBeVisible({ timeout: 8_000 });
+  // greeting cycles through the languages, with the language name
+  await expect(d.getByText('Speaks 7 Indian languages')).toBeVisible();
+  const seen = new Set<string>();
+  for (let k = 0; k < 6; k++) { seen.add(await d.getByText(/^(Hindi|English|Tamil|Bengali|Kannada|Malayalam|Gujarati)$/).first().innerText()); await page.waitForTimeout(900); }
+  expect(seen.size).toBeGreaterThanOrEqual(3);
+  // outcome feed is labelled as examples and shows 3 rows that fit
+  await expect(d.getByText('Example outcomes')).toBeVisible();
+  const feed = await page.evaluate(() => { const ul = [...document.querySelectorAll('[data-testid=hero-diagram] ul')].pop()!; const u = ul.getBoundingClientRect(); return [...ul.children].map((li) => li.getBoundingClientRect().bottom <= u.bottom + 0.5); });
+  expect(feed.length).toBe(3);
+  expect(feed.every(Boolean)).toBe(true);
+  // ticker at the bottom of the first screen
+  await expect(d.getByLabel('Features')).toBeVisible();
+  const tickerBottom = await d.getByLabel('Features').evaluate((el) => el.getBoundingClientRect().bottom);
+  expect(tickerBottom).toBeLessThanOrEqual(900);
+  // the call to action opens the sign-in / dashboard flow
+  await d.getByRole('button', { name: /Build Your AI Agent/ }).click();
+  await expect(page).not.toHaveURL(/:\d+\/$/);
 });
