@@ -100,7 +100,7 @@ export default function Footer({ setPage }: FooterProps) {
             onClick={() => navigate("home")}
             className="flex items-center gap-3 text-left group"
           >
-            <img src="/logo.png" alt="Claritiy Voice Logo" className="h-9 w-auto object-contain" />
+            <img src="/logo-sm.webp" width={162} height={108} loading="lazy" alt="Claritiy Voice Logo" className="h-9 w-auto object-contain" />
             <span className="font-extrabold text-xl tracking-tight text-[#121212]">
               Claritiy <span className="font-mono text-xs uppercase tracking-widest text-[#5E5D57]">Voice</span>
             </span>

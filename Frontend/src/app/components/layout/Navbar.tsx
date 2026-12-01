@@ -59,7 +59,7 @@ export default function Navbar({ page, setPage, session }: NavbarProps) {
             onClick={() => navigate("home")}
             className="flex items-center gap-2.5 group flex-shrink-0"
           >
-            <img src="/logo.png" alt="Claritiy Voice" className="h-7 w-auto object-contain" />
+            <img src="/logo-sm.webp" width={162} height={108} alt="Claritiy Voice" className="h-7 w-auto object-contain" />
             <span className="font-semibold text-[15px] tracking-tight text-[#121212] font-mono">
               Claritiy <span className="text-[#5E5D57]">Voice</span>
             </span>
