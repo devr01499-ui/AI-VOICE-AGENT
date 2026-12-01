@@ -5,6 +5,7 @@ import { Check, Loader2 } from "lucide-react";
 import { API_BASE } from "../api";
 import { formatInr, effectiveRate, PLAN_VALIDITY_DAYS, NUMBER_RELEASE_GRACE_DAYS, usePublicPlans } from '../lib/plans';
 import { supabase } from "../lib/supabaseClient";
+import { loadRazorpay, prefetchRazorpay } from "../lib/razorpay";
 
 declare global {
   interface Window {
@@ -24,23 +25,9 @@ export default function Pricing({ setPage, isDashboard }: PricingProps) {
   const livePlans = usePublicPlans();
   const [purchasingPlan, setPurchasingPlan] = useState<string | null>(null);
 
-  const waitForRazorpay = () => {
-    return new Promise((resolve) => {
-      if (window.Razorpay) return resolve(true);
-      let retries = 0;
-      const interval = setInterval(() => {
-        if (window.Razorpay) {
-          clearInterval(interval);
-          resolve(true);
-        }
-        retries++;
-        if (retries > 20) {
-          clearInterval(interval);
-          resolve(false);
-        }
-      }, 250);
-    });
-  };
+  // Checkout code loads in the background on this page only (it used to load on every page).
+  useEffect(() => { prefetchRazorpay(); }, []);
+  const waitForRazorpay = () => loadRazorpay();
 
   const handlePurchase = async (planName: string, price: number) => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
