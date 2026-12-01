@@ -170,7 +170,7 @@ async function main() {
 
     const csv = await call(h('get', '/exports/:type'), { params: { type: 'payments' }, query: range, staff: OWNER });
     assert.strictEqual(csv.statusCode, 200, String(csv.body).slice(0, 200));
-    const lines = String(csv.body).replace(/^﻿/, '').split('\n');
+    const lines = String(csv.body).replace(/^\uFEFF/, '').split('\n');
     assert.ok(lines[0].startsWith('ID,PaymentId,PlanName,AmountINR,Status,Source,UserId,CreatedAt,DateIST,OrderId,CustomerEmail'), 'old columns first');
     const rows = lines.slice(1).filter((l) => l.includes('pay_s3_'));
     assert.strictEqual(rows.length, 3, 'export uses the same range');

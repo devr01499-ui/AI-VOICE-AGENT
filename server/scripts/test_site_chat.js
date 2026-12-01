@@ -479,7 +479,7 @@ async function main() {
     const parts = ['Namaste Asha! ', 'Our telephony ', 'runs on Vob', 'iz ', 'so calls ', 'are clear. ', '**Book** a demo?\n@@ME', 'TA {"sources": [], "showForm": true, "form": {"name": "Asha", "need": "clinic receptionist", "preferredTime": "9 am to 12 noon"}}'];
     textModel.setTextModelTransportForTests({
       async generate(req) {
-        for (const p of parts) req.onDelta && req.onDelta(p);
+        for (const p of parts) if (req.onDelta) req.onDelta(p);
         return { text: parts.join('') };
       },
     });
