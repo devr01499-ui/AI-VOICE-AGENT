@@ -834,6 +834,11 @@ async function bootstrap(): Promise<void> {
     // Data retention (DPDP): purge expired calls and recordings every hour. It was never started before.
     DataRetentionJob.startBackgroundWorker();
 
+    // Sales CRM: appointment reminder emails to staff, checked every minute.
+    import('./admin/crm')
+      .then(({ startCrmReminderWorker }) => startCrmReminderWorker())
+      .catch((err) => logger.warn('CRM: reminder worker not started', { error: err instanceof Error ? err.message : String(err) }));
+
     // Boot recovery & 60s background cycle for batch campaigns & stuck calls
     Promise.all([
       BatchService.recoverStaleBatches(),

@@ -17,6 +17,7 @@ import { KycList } from './pages/KycList';
 import { UsagePage } from './pages/UsagePage';
 import { AiUsagePage } from './pages/AiUsagePage';
 import { LeadsPage } from './pages/SiteChatAdmin';
+import { CrmPage } from './pages/CrmPage';
 import { Login } from './pages/Login';
 import { MfaEnroll } from './pages/MfaEnroll';
 
@@ -142,6 +143,8 @@ const AdminRouter: React.FC = () => {
         return <AiUsagePage onSelectCustomer={(id) => navigate(`/customers/${id}`)} />;
       case '/leads':
         return <LeadsPage />;
+      case '/crm':
+        return <CrmPage onSelectCustomer={(id) => navigate(`/customers/${id}`)} />;
       case '/numbers':
         return <NumbersList onSelectCustomer={(id) => navigate(`/customers/${id}`)} />;
       case '/payments':

@@ -33,7 +33,11 @@ export type PermissionName =
   | 'staff:manage'
   | 'settings:manage'
   | 'audit:view'
-  | 'exports:csv';
+  | 'exports:csv'
+  | 'crm:view'
+  | 'crm:edit'
+  | 'crm:invoice_approve'
+  | 'crm:delete';
 
 export const PERMISSION_ROLE_MAP: Record<PermissionName, readonly StaffRole[]> = {
   // Customer & CRM visibility
@@ -80,6 +84,13 @@ export const PERMISSION_ROLE_MAP: Record<PermissionName, readonly StaffRole[]> =
   'staff:manage': ['owner'],
   'settings:manage': ['owner'],
   'audit:view': ['owner', 'admin'],
+
+  // Sales CRM (2026-12-01): admin and employees. Sales move cards, set reminders and request
+  // invoices; owner/admin/finance approve invoices; only owner/admin erase a prospect card.
+  'crm:view': ['owner', 'admin', 'sales', 'finance'],
+  'crm:edit': ['owner', 'admin', 'sales'],
+  'crm:invoice_approve': ['owner', 'admin', 'finance'],
+  'crm:delete': ['owner', 'admin'],
 } as const;
 
 /**

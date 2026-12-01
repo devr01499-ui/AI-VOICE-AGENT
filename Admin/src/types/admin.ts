@@ -28,7 +28,11 @@ export type PermissionName =
   | 'staff:manage'
   | 'settings:manage'
   | 'audit:view'
-  | 'exports:csv';
+  | 'exports:csv'
+  | 'crm:view'
+  | 'crm:edit'
+  | 'crm:invoice_approve'
+  | 'crm:delete';
 
 export interface StaffUser {
   id: string;

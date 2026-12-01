@@ -26,6 +26,7 @@ import { siteChatApiKey } from '../services/siteChat/SiteChatService';
 import { normalizePhoneNumber } from '../utils/phoneValidator';
 import { parsePaymentFilter, paymentSummary, paymentWhere } from '../admin/paymentAnalytics';
 import { computedDiscountPercent, createPlanPaymentLink, resolveSellablePlan } from '../admin/planLinks';
+import { adminCrmRouter } from './adminCrm';
 
 /** Kept exported from here for existing importers; the implementation lives in admin/planLinks. */
 export { computedDiscountPercent };
@@ -48,6 +49,9 @@ const adminIpLimiter = rateLimit({
 });
 
 adminRouter.use(adminIpLimiter);
+
+// Sales CRM (2026-12-01): every route declares its own requireStaff('crm:*') permission.
+adminRouter.use('/crm', adminCrmRouter);
 
 // ─── Shared input rules ─────────────────────────
 /** Largest number of minutes one admin action may add or remove. */

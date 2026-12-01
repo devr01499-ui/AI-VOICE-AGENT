@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { ACCESS_KEY_MODE } from '../../lib/api';
+import { ACCESS_KEY_MODE, adminFetch } from '../../lib/api';
 import { CommandPalette } from '../CommandPalette';
 import {
   LayoutDashboard,
@@ -24,6 +24,7 @@ import {
   SlidersHorizontal,
   BadgeCheck,
   Receipt,
+  SquareKanban,
 } from 'lucide-react';
 
 interface AdminLayoutProps {
@@ -36,6 +37,19 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ currentPath, onNavigat
   const { staff, signOut, hasPermission } = useAuth();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // Sales CRM: my reminders that are due today or overdue, shown on the menu item everywhere.
+  const [crmDue, setCrmDue] = useState(0);
+  const canCrm = hasPermission('crm:view');
+  useEffect(() => {
+    if (!canCrm) return;
+    let stop = false;
+    const check = () => adminFetch<{ data: { myAppointmentsToday: number; myAppointmentsOverdue: number } }>('/api/v2/admin/crm/stats')
+      .then((r) => { if (!stop) setCrmDue((r.data?.myAppointmentsToday || 0) + (r.data?.myAppointmentsOverdue || 0)); })
+      .catch(() => { /* the badge is a hint; the CRM page shows errors */ });
+    check();
+    const t = setInterval(check, 120_000);
+    return () => { stop = true; clearInterval(t); };
+  }, [canCrm]);
 
   // Ctrl+K / Cmd+K toggles the search palette (the hint next to the search box promises it).
   useEffect(() => {
@@ -57,6 +71,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ currentPath, onNavigat
     { label: 'Calls & Telephony', path: '/calls', icon: PhoneCall },
     { label: 'Usage & Telemetry', path: '/usage', icon: BarChart3, perm: 'metrics:view' },
     { label: 'AI Usage', path: '/ai-usage', icon: Sparkles, perm: 'metrics:view' },
+    { label: 'Sales CRM', path: '/crm', icon: SquareKanban, perm: 'crm:view' },
     { label: 'Website leads', path: '/leads', icon: Inbox, perm: 'customers:view' },
     { label: 'Phone Numbers', path: '/numbers', icon: Hash, perm: 'numbers:activate' },
     { label: 'Payments & GST', path: '/payments', icon: Receipt, perm: 'payments:view' },
@@ -125,6 +140,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ currentPath, onNavigat
                 <div className="flex items-center gap-3">
                   <Icon className={`h-4 w-4 ${isActive ? 'text-black' : 'text-zinc-500'}`} />
                   <span>{item.label}</span>
+                  {item.path === '/crm' && crmDue > 0 && (
+                    <span aria-label={`${crmDue} reminders due`} className="ml-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">{crmDue}</span>
+                  )}
                 </div>
                 {isActive && <ChevronRight className="h-3.5 w-3.5 text-black" />}
               </button>
@@ -196,7 +214,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ currentPath, onNavigat
                   isActive ? 'bg-white text-black font-semibold' : 'text-zinc-300 hover:bg-zinc-900'
                 }`}
               >
-                {item.label}
+                {item.label}{item.path === '/crm' && crmDue > 0 ? ` (${crmDue} due)` : ''}
               </button>
             );
           })}

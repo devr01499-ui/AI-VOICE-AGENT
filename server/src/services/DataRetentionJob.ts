@@ -11,6 +11,7 @@ import { logger } from '../utils/logger';
 import { logAuditEvent } from '../utils/auditLogger';
 import { deleteCarrierRecording } from './RecordingService';
 import { purgeExpiredLeads } from './siteChat/SiteChatLeads';
+import { purgeExpiredCrmDeals } from '../admin/crm';
 
 /** Recordings are kept at most this many days (RECORDING_RETENTION_DAYS, default 90), even without a workspace setting. */
 export function recordingRetentionDays(): number {
@@ -36,6 +37,10 @@ export class DataRetentionJob {
       // Website chatbot leads: 12-month retention (DPDP; docs/COMPLIANCE_NOTES.md).
       purgeExpiredLeads().catch((err) => {
         logger.error('DataRetentionJob: Error deleting expired website leads', { error: err.message });
+      });
+      // Sales CRM prospect cards (no account): same 12-month retention as website leads.
+      purgeExpiredCrmDeals().catch((err) => {
+        logger.error('DataRetentionJob: Error deleting expired CRM prospect cards', { error: err.message });
       });
     }, intervalMs);
   }
