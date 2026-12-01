@@ -14,10 +14,10 @@ interface SecurityState {
 interface CapRow { maxMinutesPerGrant: number | null; maxMinutesPerDay: number | null; maxDiscountPercent: number; canGrant: boolean; canDeduct: boolean; overridden: boolean }
 
 const Row: React.FC<{ label: string; ok?: boolean; value: React.ReactNode; hint?: string }> = ({ label, ok, value, hint }) => (
-  <div className="py-2 border-b border-zinc-800/60 last:border-0">
+  <div className="py-2 border-b border-zinc-200/60 last:border-0">
     <div className="flex justify-between gap-3">
-      <span className="text-zinc-400">{label}</span>
-      <span className={`font-mono text-[11px] flex items-center gap-1 text-right ${ok === undefined ? 'text-white' : ok ? 'text-emerald-400' : 'text-amber-300'}`}>
+      <span className="text-zinc-600">{label}</span>
+      <span className={`font-mono text-[11px] flex items-center gap-1 text-right ${ok === undefined ? 'text-black' : ok ? 'text-emerald-600' : 'text-amber-700'}`}>
         {ok === true && <CheckCircle2 className="h-3 w-3 shrink-0" />}
         {ok === false && <XCircle className="h-3 w-3 shrink-0" />}
         <span className="break-all">{value}</span>
@@ -59,11 +59,11 @@ export const Settings: React.FC = () => {
     <div className="space-y-6 min-w-0">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-white flex items-center gap-2">
+          <h1 className="text-xl font-bold text-black flex items-center gap-2">
             <SettingsIcon className="h-5 w-5" />
             <span>Security Settings</span>
           </h1>
-          <p className="text-xs text-zinc-400 mt-1">How this console is protected right now, read from the live server. Server settings (environment variables) are changed on Render; staff limits are changed in the Control Panel.</p>
+          <p className="text-xs text-zinc-600 mt-1">How this console is protected right now, read from the live server. Server settings (environment variables) are changed on Render; staff limits are changed in the Control Panel.</p>
         </div>
         <button onClick={load} className={secondaryBtn + ' flex items-center gap-1.5 self-start'}><RefreshCw className="h-3.5 w-3.5" /> Refresh</button>
       </div>
@@ -73,10 +73,10 @@ export const Settings: React.FC = () => {
 
       {security && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-5">
+          <div className="bg-zinc-50 border border-zinc-200 rounded-2xl p-5">
             <div className="flex items-center gap-2 mb-3">
               <Lock className="h-4 w-4" />
-              <h2 className="text-xs font-bold text-white uppercase font-mono">Sign-in protection</h2>
+              <h2 className="text-xs font-bold text-black uppercase font-mono">Sign-in protection</h2>
             </div>
             <div className="text-xs">
               <Row label="Admin access switch (ENABLE_STRICT_AUTH)" ok={security.strictAuth} value={security.strictAuth ? 'On' : 'Off — console refuses everyone'} />
@@ -85,10 +85,10 @@ export const Settings: React.FC = () => {
               <Row label="Call recordings and transcripts" value="Owner only" />
             </div>
           </div>
-          <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-5">
+          <div className="bg-zinc-50 border border-zinc-200 rounded-2xl p-5">
             <div className="flex items-center gap-2 mb-3">
               <Globe className="h-4 w-4" />
-              <h2 className="text-xs font-bold text-white uppercase font-mono">Network and data</h2>
+              <h2 className="text-xs font-bold text-black uppercase font-mono">Network and data</h2>
             </div>
             <div className="text-xs">
               <Row label="Allowed console address" value={security.adminOrigin} />
@@ -110,20 +110,20 @@ export const Settings: React.FC = () => {
       )}
 
       {caps && (
-        <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-5">
+        <div className="bg-zinc-50 border border-zinc-200 rounded-2xl p-5">
           <div className="flex items-center gap-2 mb-3">
             <Shield className="h-4 w-4" />
-            <h2 className="text-xs font-bold text-white uppercase font-mono">Staff limits in force</h2>
+            <h2 className="text-xs font-bold text-black uppercase font-mono">Staff limits in force</h2>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-zinc-300 min-w-[560px]">
-              <thead className="text-[11px] uppercase tracking-wider text-zinc-400 font-mono border-b border-zinc-800">
+            <table className="w-full text-left text-xs text-zinc-700 min-w-[560px]">
+              <thead className="text-[11px] uppercase tracking-wider text-zinc-600 font-mono border-b border-zinc-200">
                 <tr><th className="px-3 py-2">Role</th><th className="px-3 py-2">Per grant</th><th className="px-3 py-2">Per day</th><th className="px-3 py-2">Max discount</th><th className="px-3 py-2">Deduct</th></tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/60 font-mono">
+              <tbody className="divide-y divide-zinc-200/60 font-mono">
                 {Object.entries(caps).map(([role, c]) => (
                   <tr key={role}>
-                    <td className="px-3 py-2 font-bold uppercase text-white">{role}{c.overridden && <span className="ml-2 text-[9px] text-blue-300">(edited)</span>}</td>
+                    <td className="px-3 py-2 font-bold uppercase text-black">{role}{c.overridden && <span className="ml-2 text-[9px] text-blue-700">(edited)</span>}</td>
                     <td className="px-3 py-2">{c.canGrant ? minutesText(c.maxMinutesPerGrant) : 'Cannot grant'}</td>
                     <td className="px-3 py-2">{c.canGrant ? minutesText(c.maxMinutesPerDay) : '—'}</td>
                     <td className="px-3 py-2">{c.maxDiscountPercent}%</td>

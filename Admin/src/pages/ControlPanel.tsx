@@ -164,17 +164,17 @@ export const ControlPanel: React.FC = () => {
   if (loading && !view) {
     return (
       <div className="py-20 text-center text-zinc-500">
-        <div className="h-6 w-6 border-2 border-white/20 border-t-white rounded-full animate-spin mx-auto mb-3" />
+        <div className="h-6 w-6 border-2 border-black/20 border-t-black rounded-full animate-spin mx-auto mb-3" />
         <p className="text-sm">Loading control panel…</p>
       </div>
     );
   }
   if (loadError || !view || !switchDraft) {
     return (
-      <div className="p-8 text-center bg-zinc-950 border border-zinc-800 rounded-2xl space-y-3">
-        <AlertTriangle className="h-8 w-8 text-red-400 mx-auto" />
-        <p className="text-sm text-white">Could not load the control panel</p>
-        <p className="text-xs text-zinc-400 break-words">{loadError}</p>
+      <div className="p-8 text-center bg-zinc-50 border border-zinc-200 rounded-2xl space-y-3">
+        <AlertTriangle className="h-8 w-8 text-red-600 mx-auto" />
+        <p className="text-sm text-black">Could not load the control panel</p>
+        <p className="text-xs text-zinc-600 break-words">{loadError}</p>
         <button onClick={load} className={primaryBtn}>Try again</button>
       </div>
     );
@@ -196,11 +196,11 @@ export const ControlPanel: React.FC = () => {
     <div className="space-y-6 min-w-0">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-bold text-white flex items-center gap-2">
+          <h1 className="text-xl font-bold text-black flex items-center gap-2">
             <SlidersHorizontal className="h-5 w-5" />
             <span>Control Panel</span>
           </h1>
-          <p className="text-xs text-zinc-400 mt-1">Change prices, plans and platform switches here instead of in the code. Every change needs a reason and is saved in the audit log.</p>
+          <p className="text-xs text-zinc-600 mt-1">Change prices, plans and platform switches here instead of in the code. Every change needs a reason and is saved in the audit log.</p>
         </div>
         <button onClick={load} className={secondaryBtn + ' flex items-center gap-1.5 self-start'}><RefreshCw className="h-3.5 w-3.5" /> Refresh</button>
       </div>
@@ -209,41 +209,41 @@ export const ControlPanel: React.FC = () => {
       {view.status.lastRefreshError && <ErrorNote message={`The server could not re-read the settings recently (${view.status.lastRefreshError}). It keeps using the last values it loaded.`} />}
 
       {/* ── Platform switches ── */}
-      <section className={`border rounded-2xl p-5 space-y-5 ${view.switches.outboundCallingPaused ? 'bg-red-950/20 border-red-800/60' : 'bg-zinc-950 border-zinc-800'}`}>
+      <section className={`border rounded-2xl p-5 space-y-5 ${view.switches.outboundCallingPaused ? 'bg-red-50/20 border-red-200/60' : 'bg-zinc-50 border-zinc-200'}`}>
         <div className="flex items-center gap-2">
           <Power className="h-4 w-4" />
-          <h2 className="text-sm font-bold text-white uppercase font-mono">Platform switches</h2>
+          <h2 className="text-sm font-bold text-black uppercase font-mono">Platform switches</h2>
           {view.switches.outboundCallingPaused && <span className="text-[10px] px-2 py-0.5 rounded bg-red-600 text-white font-bold">CALLING PAUSED</span>}
           {view.switches.signupsPaused && <span className="text-[10px] px-2 py-0.5 rounded bg-amber-600 text-black font-bold">SIGN-UPS PAUSED</span>}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div className="p-4 rounded-xl bg-black border border-zinc-800 space-y-3 min-w-0">
-            <label className="flex items-center justify-between gap-3 text-xs text-white font-semibold">
+          <div className="p-4 rounded-xl bg-white border border-zinc-200 space-y-3 min-w-0">
+            <label className="flex items-center justify-between gap-3 text-xs text-black font-semibold">
               <span>Pause all outgoing calls</span>
               <input type="checkbox" checked={switchDraft.outboundCallingPaused} onChange={(e) => setSwitchDraft({ ...switchDraft, outboundCallingPaused: e.target.checked })} className="h-4 w-4" />
             </label>
-            <p className="text-[11px] text-zinc-400">Emergency stop: no new outgoing call, campaign call or scheduled call is placed. Calls already in progress continue. Incoming calls are not affected. Paused campaigns resume by themselves when you switch this off.</p>
+            <p className="text-[11px] text-zinc-600">Emergency stop: no new outgoing call, campaign call or scheduled call is placed. Calls already in progress continue. Incoming calls are not affected. Paused campaigns resume by themselves when you switch this off.</p>
             <div>
               <label className={labelClass}>Message customers see</label>
               <textarea rows={2} maxLength={300} value={switchDraft.outboundPausedMessage} onChange={(e) => setSwitchDraft({ ...switchDraft, outboundPausedMessage: e.target.value })} className={fieldClass} />
             </div>
           </div>
 
-          <div className="p-4 rounded-xl bg-black border border-zinc-800 space-y-3 min-w-0">
-            <label className="flex items-center justify-between gap-3 text-xs text-white font-semibold">
+          <div className="p-4 rounded-xl bg-white border border-zinc-200 space-y-3 min-w-0">
+            <label className="flex items-center justify-between gap-3 text-xs text-black font-semibold">
               <span>Pause new sign-ups</span>
               <input type="checkbox" checked={switchDraft.signupsPaused} onChange={(e) => setSwitchDraft({ ...switchDraft, signupsPaused: e.target.checked })} className="h-4 w-4" />
             </label>
-            <p className="text-[11px] text-zinc-400">No new accounts (email or Google). Existing customers sign in as usual.</p>
+            <p className="text-[11px] text-zinc-600">No new accounts (email or Google). Existing customers sign in as usual.</p>
             <div>
               <label className={labelClass}>Message on the sign-up page</label>
               <textarea rows={2} maxLength={300} value={switchDraft.signupsPausedMessage} onChange={(e) => setSwitchDraft({ ...switchDraft, signupsPausedMessage: e.target.value })} className={fieldClass} />
             </div>
           </div>
 
-          <div className="p-4 rounded-xl bg-black border border-zinc-800 space-y-3 min-w-0">
-            <label className="flex items-center justify-between gap-3 text-xs text-white font-semibold">
+          <div className="p-4 rounded-xl bg-white border border-zinc-200 space-y-3 min-w-0">
+            <label className="flex items-center justify-between gap-3 text-xs text-black font-semibold">
               <span>Banner on every dashboard</span>
               <input type="checkbox" checked={switchDraft.maintenanceBanner.enabled} onChange={(e) => setSwitchDraft({ ...switchDraft, maintenanceBanner: { ...switchDraft.maintenanceBanner, enabled: e.target.checked } })} className="h-4 w-4" />
             </label>
@@ -279,12 +279,12 @@ export const ControlPanel: React.FC = () => {
       </section>
 
       {/* ── Plans & prices ── */}
-      <section className="bg-zinc-950 border border-zinc-800 rounded-2xl p-5 space-y-4">
+      <section className="bg-zinc-50 border border-zinc-200 rounded-2xl p-5 space-y-4">
         <div className="flex items-center gap-2">
           <Tag className="h-4 w-4" />
-          <h2 className="text-sm font-bold text-white uppercase font-mono">Plans & prices</h2>
+          <h2 className="text-sm font-bold text-black uppercase font-mono">Plans & prices</h2>
         </div>
-        <p className="text-[11px] text-zinc-400">These are the prices customers are charged at checkout and the limits their plan gets. A change applies to new checkouts at once; anyone already paying keeps the price and minutes they saw. The website pricing reads these live (search-engine copies of the page update on the next site deploy). Prices are one-time, GST inclusive, in whole rupees.</p>
+        <p className="text-[11px] text-zinc-600">These are the prices customers are charged at checkout and the limits their plan gets. A change applies to new checkouts at once; anyone already paying keeps the price and minutes they saw. The website pricing reads these live (search-engine copies of the page update on the next site deploy). Prices are one-time, GST inclusive, in whole rupees.</p>
 
         <div className="space-y-3">
           {view.plans.map((p) => {
@@ -294,15 +294,15 @@ export const ControlPanel: React.FC = () => {
             const invalid = [d.price, d.minutes, d.maxConcurrentCalls, ...Object.values(d.kbLimits), ...Object.values(d.calendarLimits)].some((n) => !Number.isInteger(n) || n < 1);
             const rate = d.minutes > 0 ? (d.price / d.minutes).toFixed(2) : '—';
             return (
-              <div key={p.key} className="p-4 rounded-xl bg-black border border-zinc-800 space-y-3 min-w-0">
+              <div key={p.key} className="p-4 rounded-xl bg-white border border-zinc-200 space-y-3 min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
-                    <span className="text-sm font-bold text-white">{p.name}</span>
+                    <span className="text-sm font-bold text-black">{p.name}</span>
                     <span className="text-[10px] font-mono text-zinc-500">{p.key} · {tierLabel(p.accountType)} features</span>
-                    {p.overridden && <span className="text-[10px] px-2 py-0.5 rounded bg-blue-950/60 text-blue-300 border border-blue-800/60 font-mono">CHANGED FROM STANDARD</span>}
-                    {!p.live.purchasable && <span className="text-[10px] px-2 py-0.5 rounded bg-amber-950/60 text-amber-300 border border-amber-800/60 font-mono">NOT ON SALE</span>}
+                    {p.overridden && <span className="text-[10px] px-2 py-0.5 rounded bg-blue-50/60 text-blue-700 border border-blue-200/60 font-mono">CHANGED FROM STANDARD</span>}
+                    {!p.live.purchasable && <span className="text-[10px] px-2 py-0.5 rounded bg-amber-50/60 text-amber-700 border border-amber-200/60 font-mono">NOT ON SALE</span>}
                   </div>
-                  <span className="text-[11px] text-zinc-400 font-mono">₹{rate} / min</span>
+                  <span className="text-[11px] text-zinc-600 font-mono">₹{rate} / min</span>
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   <div>
@@ -329,7 +329,7 @@ export const ControlPanel: React.FC = () => {
                   </div>
                 </div>
 
-                <button type="button" onClick={() => setOpenLimits(openLimits === p.key ? null : p.key)} className="text-[11px] text-zinc-300 hover:text-white underline cursor-pointer">
+                <button type="button" onClick={() => setOpenLimits(openLimits === p.key ? null : p.key)} className="text-[11px] text-zinc-700 hover:text-black underline cursor-pointer">
                   {openLimits === p.key ? 'Hide' : 'Show'} knowledge-base and calendar limits
                 </button>
                 {openLimits === p.key && (
@@ -362,7 +362,7 @@ export const ControlPanel: React.FC = () => {
                     Save {p.name}
                   </button>
                 </div>
-                {invalid && <p className="text-[11px] text-red-300">Every value must be a whole number of 1 or more.</p>}
+                {invalid && <p className="text-[11px] text-red-700">Every value must be a whole number of 1 or more.</p>}
               </div>
             );
           })}
@@ -370,31 +370,31 @@ export const ControlPanel: React.FC = () => {
       </section>
 
       {/* ── Announcements ── */}
-      <section className="bg-zinc-950 border border-zinc-800 rounded-2xl p-5 space-y-4">
+      <section className="bg-zinc-50 border border-zinc-200 rounded-2xl p-5 space-y-4">
         <div className="flex items-center gap-2">
           <Megaphone className="h-4 w-4" />
-          <h2 className="text-sm font-bold text-white uppercase font-mono">Announcements</h2>
+          <h2 className="text-sm font-bold text-black uppercase font-mono">Announcements</h2>
         </div>
-        <p className="text-[11px] text-zinc-400">Appears in the notification bell of every customer.</p>
+        <p className="text-[11px] text-zinc-600">Appears in the notification bell of every customer.</p>
         <div className="space-y-3">
           <textarea rows={3} maxLength={2000} value={newAnnouncement.message} onChange={(e) => setNewAnnouncement({ ...newAnnouncement, message: e.target.value })} placeholder="e.g. New: Hindi voices are now available for all plans." className={fieldClass} />
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <label className="flex items-center gap-2 text-xs text-zinc-300">
+            <label className="flex items-center gap-2 text-xs text-zinc-700">
               <input type="checkbox" checked={newAnnouncement.isImportant} onChange={(e) => setNewAnnouncement({ ...newAnnouncement, isImportant: e.target.checked })} />
               Mark as important
             </label>
             <button type="button" className={primaryBtn} disabled={!newAnnouncement.message.trim()} onClick={() => openConfirm({ kind: 'announce', message: newAnnouncement.message.trim(), isImportant: newAnnouncement.isImportant })}>Post to all customers</button>
           </div>
         </div>
-        <div className="divide-y divide-zinc-800/60">
+        <div className="divide-y divide-zinc-200/60">
           {announcements.length === 0 && <p className="text-xs text-zinc-500 py-3">No announcements yet.</p>}
           {announcements.map((a) => (
             <div key={a.id} className="py-3 flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs text-white whitespace-pre-wrap break-words">{a.isImportant && <span className="text-[10px] mr-2 px-1.5 py-0.5 rounded bg-amber-600 text-black font-bold">IMPORTANT</span>}{a.message}</p>
+                <p className="text-xs text-black whitespace-pre-wrap break-words">{a.isImportant && <span className="text-[10px] mr-2 px-1.5 py-0.5 rounded bg-amber-600 text-black font-bold">IMPORTANT</span>}{a.message}</p>
                 <p className="text-[10px] text-zinc-500 font-mono mt-1">{fmtDateTime(a.createdAt)} · read or dismissed by {a.readOrDismissedBy}</p>
               </div>
-              <button type="button" aria-label="Delete announcement" className="p-2 rounded-lg text-zinc-400 hover:text-red-300 hover:bg-zinc-900 cursor-pointer shrink-0" onClick={() => openConfirm({ kind: 'deleteAnnouncement', id: a.id, message: a.message })}>
+              <button type="button" aria-label="Delete announcement" className="p-2 rounded-lg text-zinc-600 hover:text-red-700 hover:bg-zinc-100 cursor-pointer shrink-0" onClick={() => openConfirm({ kind: 'deleteAnnouncement', id: a.id, message: a.message })}>
                 <Trash2 className="h-4 w-4" />
               </button>
             </div>
@@ -403,15 +403,15 @@ export const ControlPanel: React.FC = () => {
       </section>
 
       {/* ── Staff caps ── */}
-      <section className="bg-zinc-950 border border-zinc-800 rounded-2xl p-5 space-y-4">
+      <section className="bg-zinc-50 border border-zinc-200 rounded-2xl p-5 space-y-4">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-4 w-4" />
-          <h2 className="text-sm font-bold text-white uppercase font-mono">Staff limits</h2>
+          <h2 className="text-sm font-bold text-black uppercase font-mono">Staff limits</h2>
         </div>
-        <p className="text-[11px] text-zinc-400">How many free minutes each role may give, and the largest discount it may offer. The owner is always unlimited.</p>
+        <p className="text-[11px] text-zinc-600">How many free minutes each role may give, and the largest discount it may offer. The owner is always unlimited.</p>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-zinc-300 min-w-[720px]">
-            <thead className="text-[11px] uppercase tracking-wider text-zinc-400 font-mono border-b border-zinc-800">
+          <table className="w-full text-left text-xs text-zinc-700 min-w-[720px]">
+            <thead className="text-[11px] uppercase tracking-wider text-zinc-600 font-mono border-b border-zinc-200">
               <tr>
                 <th className="px-3 py-2">Role</th>
                 <th className="px-3 py-2">Minutes per grant</th>
@@ -422,7 +422,7 @@ export const ControlPanel: React.FC = () => {
                 <th className="px-3 py-2"></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-800/60">
+            <tbody className="divide-y divide-zinc-200/60">
               {Object.entries(capDrafts).map(([role, c]) => {
                 const live = view.caps[role];
                 const changed = JSON.stringify(live) !== JSON.stringify(c);
@@ -430,7 +430,7 @@ export const ControlPanel: React.FC = () => {
                 if (!c.editable) {
                   return (
                     <tr key={role}>
-                      <td className="px-3 py-2 font-bold uppercase text-white">{role}</td>
+                      <td className="px-3 py-2 font-bold uppercase text-black">{role}</td>
                       <td className="px-3 py-2" colSpan={6}>Unlimited (fixed)</td>
                     </tr>
                   );
@@ -439,7 +439,7 @@ export const ControlPanel: React.FC = () => {
                 const invalid = nums.some((n) => n === null || !Number.isInteger(n) || n < 0) || (c.maxMinutesPerGrant ?? 0) > (c.maxMinutesPerDay ?? 0) || c.maxDiscountPercent > 100;
                 return (
                   <tr key={role}>
-                    <td className="px-3 py-2 font-bold uppercase text-white">{role}</td>
+                    <td className="px-3 py-2 font-bold uppercase text-black">{role}</td>
                     <td className="px-3 py-2 w-32">{numberInput(c.maxMinutesPerGrant ?? NaN, (n) => set({ maxMinutesPerGrant: n }), 0, 100000)}</td>
                     <td className="px-3 py-2 w-32">{numberInput(c.maxMinutesPerDay ?? NaN, (n) => set({ maxMinutesPerDay: n }), 0, 1000000)}</td>
                     <td className="px-3 py-2 w-28">{numberInput(c.maxDiscountPercent, (n) => set({ maxDiscountPercent: n }), 0, 100)}</td>
@@ -459,7 +459,7 @@ export const ControlPanel: React.FC = () => {
                       >
                         Save
                       </button>
-                      {invalid && <p className="text-[10px] text-red-300 mt-1">Per grant must not exceed per day.</p>}
+                      {invalid && <p className="text-[10px] text-red-700 mt-1">Per grant must not exceed per day.</p>}
                     </td>
                   </tr>
                 );
@@ -485,15 +485,15 @@ export const ControlPanel: React.FC = () => {
         <ErrorNote message={actionError} />
         <form onSubmit={run} className="space-y-4">
           {(pending?.kind === 'plan' || pending?.kind === 'switches' || pending?.kind === 'caps') && (
-            <ul className="text-xs text-zinc-200 list-disc pl-5 space-y-1">
+            <ul className="text-xs text-zinc-800 list-disc pl-5 space-y-1">
               {pending.changes.map((c) => <li key={c} className="break-words">{c}</li>)}
             </ul>
           )}
           {pending?.kind === 'switches' && pending.danger && (
-            <p className="text-xs text-red-300">Customers are affected immediately. Remember to switch it back when you are done.</p>
+            <p className="text-xs text-red-700">Customers are affected immediately. Remember to switch it back when you are done.</p>
           )}
           {(pending?.kind === 'announce' || pending?.kind === 'deleteAnnouncement') && (
-            <p className="text-xs text-zinc-200 whitespace-pre-wrap break-words p-3 rounded-xl bg-black border border-zinc-800">{pending.message}</p>
+            <p className="text-xs text-zinc-800 whitespace-pre-wrap break-words p-3 rounded-xl bg-white border border-zinc-200">{pending.message}</p>
           )}
           {pending?.kind !== 'announce' && pending?.kind !== 'deleteAnnouncement' && <ReasonField value={reason} onChange={setReason} />}
           <div className="flex justify-end gap-2">

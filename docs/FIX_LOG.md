@@ -1041,3 +1041,13 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
   - Known limit: in automated browsers a second drag on the same page does not start (Playwright drag emulation); the CI spec covers Lost through the card's "Move card" form, and drag-to-Lost was proven against the real API.
 - **Also fixed:** test:site-chat W9 waited one 20 ms tick for the voice upstream, which needs three database reads first; it failed now and then under load. It now waits up to 2 s (test-only change).
 - **Not verifiable here:** real Razorpay payment links and payment (keys are blanked in tests; links run in test mode), real reminder emails (no RESEND key in tests), production data volumes.
+
+## feat/admin-light-theme (owner 2026-12-01: "the admin console is black, make it white background and black font colour")
+- **Was:** the console was designed dark: black page, sidebar and cards, white text (Admin/src/index.css base layer, index.html body classes, ~1,100 gray/white/black utility classes in 29 files, two charts with dark hex colours).
+- **Changed (Admin only; no server, API or customer dashboard change):**
+  - every gray shade class swapped for its light counterpart (950↔50, 900↔100, 800↔200, 700↔300, 600↔400; 500 unchanged), white↔black, and dark accent tints for light ones (e.g. red-950/60 → red-50/60, text-red-300 → text-red-700), so the code says what it shows;
+  - kept on purpose: white text on solid red/green/amber buttons, black text on the amber "IMPORTANT"/"SIGN-UPS PAUSED" tags, a dim (black/40) backdrop behind dialogs, the white box behind the MFA QR code;
+  - index.css: white body with black text, white inputs with gray borders, light scrollbar, `color-scheme: light` (native date pickers), black primary buttons, light gray badges; the monochrome badge overrides keep the same behaviour as before, in light colours;
+  - charts (Overview trend, Payments monthly revenue): light grid, white tooltip, black bars/line.
+- **Proof:** every page and Customer 360 tab opened against the real admin API on a test database: no console errors, no failed requests; screenshots docs/proof/admin-light/*.png (1440 and 390 wide). New e2e-admin/light-theme.spec.ts (page, sidebar, active menu item, inputs): 3 failed on the old dark files, 3 pass now; all 10 admin browser tests pass.
+- **Not verifiable here:** the Login and MFA pages only appear without the owner access key; they use the same converted classes but were not screenshotted.

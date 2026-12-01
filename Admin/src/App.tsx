@@ -78,8 +78,8 @@ const AdminRouter: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-black flex flex-col items-center justify-center text-zinc-400">
-        <div className="h-10 w-10 rounded-xl bg-white text-black flex items-center justify-center font-bold text-lg shadow-sm mb-4 animate-pulse">
+      <div className="min-h-screen bg-white flex flex-col items-center justify-center text-zinc-600">
+        <div className="h-10 w-10 rounded-xl bg-black text-white flex items-center justify-center font-bold text-lg shadow-sm mb-4 animate-pulse">
           C
         </div>
         <p className="text-xs font-mono tracking-wider uppercase text-zinc-500">
@@ -103,18 +103,18 @@ const AdminRouter: React.FC = () => {
   // never render the console shell without a verified staff profile.
   if (!staff) {
     return (
-      <div className="min-h-screen bg-black flex items-center justify-center p-4 text-white">
-        <div className="max-w-md w-full bg-zinc-950 border border-zinc-800 rounded-2xl p-6 space-y-4 text-center">
+      <div className="min-h-screen bg-white flex items-center justify-center p-4 text-black">
+        <div className="max-w-md w-full bg-zinc-50 border border-zinc-200 rounded-2xl p-6 space-y-4 text-center">
           <h1 className="text-base font-bold">{accessDenied ? 'No access to the admin console' : 'Could not open the console'}</h1>
-          <p className="text-xs text-zinc-400 break-words">
+          <p className="text-xs text-zinc-600 break-words">
             {accessDenied || authError || 'The server did not confirm your staff access.'}
           </p>
           <p className="text-[11px] text-zinc-500 break-all">Signed in as {user.email}</p>
           <div className="flex justify-center gap-2">
             {!accessDenied && (
-              <button onClick={() => recheck()} className="px-4 py-2 bg-white text-black font-semibold rounded-xl text-xs cursor-pointer">Try again</button>
+              <button onClick={() => recheck()} className="px-4 py-2 bg-black text-white font-semibold rounded-xl text-xs cursor-pointer">Try again</button>
             )}
-            <button onClick={() => signOut()} className="px-4 py-2 bg-zinc-900 border border-zinc-800 text-zinc-200 rounded-xl text-xs cursor-pointer">Sign out</button>
+            <button onClick={() => signOut()} className="px-4 py-2 bg-zinc-100 border border-zinc-200 text-zinc-800 rounded-xl text-xs cursor-pointer">Sign out</button>
           </div>
         </div>
       </div>
@@ -165,16 +165,16 @@ const AdminRouter: React.FC = () => {
         return <KycList onSelectCustomer={(id) => navigate(`/customers/${id}`)} />;
       default:
         return (
-          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-8 text-center space-y-3">
-            <h2 className="text-lg font-bold text-white capitalize">
+          <div className="bg-slate-100/60 border border-slate-200 rounded-2xl p-8 text-center space-y-3">
+            <h2 className="text-lg font-bold text-black capitalize">
               {currentPath.replace('/', '')} View
             </h2>
-            <p className="text-xs text-slate-400 max-w-md mx-auto">
+            <p className="text-xs text-slate-600 max-w-md mx-auto">
               This operational module is wired to backend contracts. You can navigate back to Overview or Customers.
             </p>
             <button
               onClick={() => navigate('/overview')}
-              className="px-4 py-2 bg-white hover:bg-zinc-200 text-black font-semibold rounded-xl text-xs cursor-pointer"
+              className="px-4 py-2 bg-black hover:bg-zinc-800 text-white font-semibold rounded-xl text-xs cursor-pointer"
             >
               Go to Overview
             </button>

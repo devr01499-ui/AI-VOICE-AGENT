@@ -83,25 +83,25 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ currentPath, onNavigat
   ].filter((item) => !item.perm || hasPermission(item.perm as any));
 
   return (
-    <div className="min-h-screen bg-black text-white flex flex-col md:flex-row antialiased font-sans">
+    <div className="min-h-screen bg-white text-black flex flex-col md:flex-row antialiased font-sans">
       {/* Sidebar for Desktop */}
-      <aside className="hidden md:flex flex-col w-64 bg-black border-r border-zinc-800/90 shrink-0 h-screen sticky top-0 z-30">
+      <aside className="hidden md:flex flex-col w-64 bg-white border-r border-zinc-200/90 shrink-0 h-screen sticky top-0 z-30">
         {/* Brand Header */}
-        <div className="p-5 border-b border-zinc-800/80 flex items-center justify-between">
+        <div className="p-5 border-b border-zinc-200/80 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-white text-black flex items-center justify-center font-extrabold text-base shadow-sm">
+            <div className="h-9 w-9 rounded-xl bg-black text-white flex items-center justify-center font-extrabold text-base shadow-sm">
               C
             </div>
             <div>
-              <div className="font-bold text-white text-sm tracking-tight flex items-center gap-1.5">
+              <div className="font-bold text-black text-sm tracking-tight flex items-center gap-1.5">
                 Claritiy Voice
               </div>
-              <div className="text-[10px] text-zinc-400 font-mono tracking-wider uppercase">
+              <div className="text-[10px] text-zinc-600 font-mono tracking-wider uppercase">
                 ADMIN CONSOLE
               </div>
             </div>
           </div>
-          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-900 text-zinc-300 border border-zinc-700 font-medium">
+          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-100 text-zinc-700 border border-zinc-300 font-medium">
             LIVE
           </span>
         </div>
@@ -110,13 +110,13 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ currentPath, onNavigat
         <div className="px-4 py-3">
           <button
             onClick={() => setPaletteOpen(true)}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-700 text-xs transition-colors cursor-pointer"
+            className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-600 hover:text-black hover:border-zinc-300 text-xs transition-colors cursor-pointer"
           >
             <span className="flex items-center gap-2">
               <Search className="h-3.5 w-3.5 text-zinc-500" />
               <span>Search console...</span>
             </span>
-            <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-800">
+            <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200">
               Ctrl+K
             </kbd>
           </button>
@@ -133,31 +133,31 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ currentPath, onNavigat
                 onClick={() => onNavigate(item.path)}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all cursor-pointer ${
                   isActive
-                    ? 'bg-white text-black font-semibold shadow-sm'
-                    : 'text-zinc-400 hover:text-white hover:bg-zinc-900/80'
+                    ? 'bg-black text-white font-semibold shadow-sm'
+                    : 'text-zinc-600 hover:text-black hover:bg-zinc-100/80'
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <Icon className={`h-4 w-4 ${isActive ? 'text-black' : 'text-zinc-500'}`} />
+                  <Icon className={`h-4 w-4 ${isActive ? 'text-white' : 'text-zinc-500'}`} />
                   <span>{item.label}</span>
                   {item.path === '/crm' && crmDue > 0 && (
                     <span aria-label={`${crmDue} reminders due`} className="ml-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">{crmDue}</span>
                   )}
                 </div>
-                {isActive && <ChevronRight className="h-3.5 w-3.5 text-black" />}
+                {isActive && <ChevronRight className="h-3.5 w-3.5 text-white" />}
               </button>
             );
           })}
         </nav>
 
         {/* Staff Profile Footer */}
-        <div className="p-4 border-t border-zinc-800/80 bg-zinc-950">
+        <div className="p-4 border-t border-zinc-200/80 bg-zinc-50">
           <div className="flex items-center justify-between mb-3">
             <div className="min-w-0 pr-2">
-              <p className="text-xs font-semibold text-white truncate">{staff?.name || 'Staff'}</p>
-              <p className="text-[11px] text-zinc-400 truncate">{staff?.email}</p>
+              <p className="text-xs font-semibold text-black truncate">{staff?.name || 'Staff'}</p>
+              <p className="text-[11px] text-zinc-600 truncate">{staff?.email}</p>
             </div>
-            <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-zinc-900 text-zinc-300 border border-zinc-700 shrink-0">
+            <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-zinc-100 text-zinc-700 border border-zinc-300 shrink-0">
               {staff?.role}
             </span>
           </div>
@@ -165,7 +165,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ currentPath, onNavigat
           {!ACCESS_KEY_MODE && (
           <button
             onClick={() => signOut()}
-            className="w-full flex items-center justify-center gap-2 py-1.5 px-3 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white border border-zinc-800 text-xs transition-colors cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 py-1.5 px-3 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-600 hover:text-black border border-zinc-200 text-xs transition-colors cursor-pointer"
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>Sign Out</span>
@@ -175,23 +175,23 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ currentPath, onNavigat
       </aside>
 
       {/* Mobile Header */}
-      <div className="md:hidden flex items-center justify-between p-4 bg-black border-b border-zinc-800">
+      <div className="md:hidden flex items-center justify-between p-4 bg-white border-b border-zinc-200">
         <div className="flex items-center gap-2.5">
-          <div className="h-8 w-8 rounded-lg bg-white text-black flex items-center justify-center font-bold text-sm">
+          <div className="h-8 w-8 rounded-lg bg-black text-white flex items-center justify-center font-bold text-sm">
             C
           </div>
-          <span className="font-bold text-sm text-white">Claritiy Voice Admin</span>
+          <span className="font-bold text-sm text-black">Claritiy Voice Admin</span>
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={() => setPaletteOpen(true)}
-            className="p-2 rounded-lg bg-zinc-900 text-zinc-300 border border-zinc-800"
+            className="p-2 rounded-lg bg-zinc-100 text-zinc-700 border border-zinc-200"
           >
             <Search className="h-4 w-4" />
           </button>
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2 rounded-lg bg-zinc-900 text-zinc-300 border border-zinc-800"
+            className="p-2 rounded-lg bg-zinc-100 text-zinc-700 border border-zinc-200"
           >
             {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
@@ -200,7 +200,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ currentPath, onNavigat
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-zinc-950 border-b border-zinc-800 p-4 space-y-2 animate-in slide-in-from-top duration-150">
+        <div className="md:hidden bg-zinc-50 border-b border-zinc-200 p-4 space-y-2 animate-in slide-in-from-top duration-150">
           {navItems.map((item) => {
             const isActive = currentPath.startsWith(item.path);
             return (
@@ -211,17 +211,17 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ currentPath, onNavigat
                   setMobileMenuOpen(false);
                 }}
                 className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  isActive ? 'bg-white text-black font-semibold' : 'text-zinc-300 hover:bg-zinc-900'
+                  isActive ? 'bg-black text-white font-semibold' : 'text-zinc-700 hover:bg-zinc-100'
                 }`}
               >
                 {item.label}{item.path === '/crm' && crmDue > 0 ? ` (${crmDue} due)` : ''}
               </button>
             );
           })}
-          <div className={`pt-2 border-t border-zinc-800 ${ACCESS_KEY_MODE ? 'hidden' : ''}`}>
+          <div className={`pt-2 border-t border-zinc-200 ${ACCESS_KEY_MODE ? 'hidden' : ''}`}>
             <button
               onClick={() => signOut()}
-              className="w-full text-left px-3 py-2 rounded-lg text-sm text-zinc-400 hover:text-white"
+              className="w-full text-left px-3 py-2 rounded-lg text-sm text-zinc-600 hover:text-black"
             >
               Sign Out
             </button>
@@ -230,13 +230,13 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ currentPath, onNavigat
       )}
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col min-w-0 overflow-y-auto bg-black">
+      <main className="flex-1 flex flex-col min-w-0 overflow-y-auto bg-white">
         {/* Top Navbar */}
-        <header className="hidden md:flex items-center justify-between h-14 px-8 border-b border-zinc-800/80 bg-black/80 backdrop-blur-md sticky top-0 z-20">
-          <div className="flex items-center gap-2 text-xs font-mono text-zinc-400">
+        <header className="hidden md:flex items-center justify-between h-14 px-8 border-b border-zinc-200/80 bg-white/80 backdrop-blur-md sticky top-0 z-20">
+          <div className="flex items-center gap-2 text-xs font-mono text-zinc-600">
             <span>CONSOLE</span>
-            <span className="text-zinc-600">/</span>
-            <span className="text-white">{navItems.find((i) => currentPath === i.path || currentPath.startsWith(`${i.path}/`))?.label || 'Overview'}{currentPath.startsWith('/customers/') ? ' / Customer' : ''}</span>
+            <span className="text-zinc-400">/</span>
+            <span className="text-black">{navItems.find((i) => currentPath === i.path || currentPath.startsWith(`${i.path}/`))?.label || 'Overview'}{currentPath.startsWith('/customers/') ? ' / Customer' : ''}</span>
           </div>
 
           <div className="flex items-center gap-3">
@@ -244,7 +244,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ currentPath, onNavigat
               href="https://www.claritiy.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs text-zinc-400 hover:text-white flex items-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-zinc-900 border border-transparent hover:border-zinc-800 transition-colors"
+              className="text-xs text-zinc-600 hover:text-black flex items-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-zinc-100 border border-transparent hover:border-zinc-200 transition-colors"
             >
               <span>Customer Portal</span>
               <ExternalLink className="h-3 w-3" />

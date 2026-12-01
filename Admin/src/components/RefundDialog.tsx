@@ -53,11 +53,11 @@ export const RefundDialog: React.FC<{ target: RefundTarget | null; onClose: () =
     <Dialog open={Boolean(target)} onClose={close} title={`Refund ${target ? inr(target.amount) : ''}`} description="Full refund to the customer's original payment method through Razorpay. This cannot be undone.">
       <ErrorNote message={error} />
       <form onSubmit={submit} className="space-y-4">
-        <div className="p-3 rounded-xl bg-black border border-zinc-800 text-xs text-zinc-300 space-y-1">
-          <div className="flex justify-between gap-3"><span className="text-zinc-500">Plan</span><span className="font-mono text-white break-all text-right">{target?.planName}</span></div>
+        <div className="p-3 rounded-xl bg-white border border-zinc-200 text-xs text-zinc-700 space-y-1">
+          <div className="flex justify-between gap-3"><span className="text-zinc-500">Plan</span><span className="font-mono text-black break-all text-right">{target?.planName}</span></div>
           <div className="flex justify-between gap-3"><span className="text-zinc-500">Payment</span><span className="font-mono break-all text-right">{target?.paymentId || '—'}</span></div>
         </div>
-        <label className="flex items-start gap-2 text-xs text-zinc-300">
+        <label className="flex items-start gap-2 text-xs text-zinc-700">
           <input type="checkbox" checked={endPlan} onChange={(e) => setEndPlan(e.target.checked)} className="mt-0.5" />
           <span>Also end the customer's plan now (their number is released after the usual grace period unless they buy again).</span>
         </label>

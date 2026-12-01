@@ -144,11 +144,11 @@ export const PlansList: React.FC = () => {
     <div className="space-y-6 min-w-0">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-xl font-bold text-white flex items-center gap-2">
+          <h1 className="text-xl font-bold text-black flex items-center gap-2">
             <CreditCard className="h-5 w-5" />
             <span>Plans & Payment Links</span>
           </h1>
-          <p className="text-xs text-zinc-400 mt-1">Standard plans are edited in the Control Panel. Here: private deals for single customers and the payment links sent for them.</p>
+          <p className="text-xs text-zinc-600 mt-1">Standard plans are edited in the Control Panel. Here: private deals for single customers and the payment links sent for them.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {hasPermission('exports:csv') && (['customers', 'calls', 'payments'] as const).map((t) => (
@@ -169,24 +169,24 @@ export const PlansList: React.FC = () => {
         <div className="py-16 text-center text-zinc-500 text-sm">Loading plans…</div>
       ) : (
         <>
-          <section className="bg-zinc-950 border border-zinc-800 rounded-2xl overflow-hidden">
-            <div className="p-4 border-b border-zinc-800">
-              <h2 className="text-xs font-bold text-white uppercase font-mono">Standard plans (live prices)</h2>
+          <section className="bg-zinc-50 border border-zinc-200 rounded-2xl overflow-hidden">
+            <div className="p-4 border-b border-zinc-200">
+              <h2 className="text-xs font-bold text-black uppercase font-mono">Standard plans (live prices)</h2>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-zinc-300 min-w-[640px]">
-                <thead className="text-[11px] uppercase tracking-wider text-zinc-400 font-mono border-b border-zinc-800">
+              <table className="w-full text-left text-xs text-zinc-700 min-w-[640px]">
+                <thead className="text-[11px] uppercase tracking-wider text-zinc-600 font-mono border-b border-zinc-200">
                   <tr><th className="px-4 py-3">Plan</th><th className="px-4 py-3">Price</th><th className="px-4 py-3">Minutes</th><th className="px-4 py-3">Calls at once</th><th className="px-4 py-3">Features</th><th className="px-4 py-3">On sale</th></tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-800/60">
+                <tbody className="divide-y divide-zinc-200/60">
                   {builtIn.map((p) => (
                     <tr key={p.key}>
-                      <td className="px-4 py-3 text-white font-semibold">{p.name}</td>
+                      <td className="px-4 py-3 text-black font-semibold">{p.name}</td>
                       <td className="px-4 py-3 font-mono">{inr(p.priceInr)}</td>
                       <td className="px-4 py-3 font-mono">{p.minutes.toLocaleString('en-IN')}</td>
                       <td className="px-4 py-3 font-mono">{p.maxConcurrentCalls}</td>
                       <td className="px-4 py-3">{tierLabel(p.accountType)}</td>
-                      <td className="px-4 py-3">{p.purchasable ? 'Yes' : <span className="text-amber-300">No</span>}</td>
+                      <td className="px-4 py-3">{p.purchasable ? 'Yes' : <span className="text-amber-700">No</span>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -194,29 +194,29 @@ export const PlansList: React.FC = () => {
             </div>
           </section>
 
-          <section className="bg-zinc-950 border border-zinc-800 rounded-2xl overflow-hidden">
-            <div className="p-4 border-b border-zinc-800">
-              <h2 className="text-xs font-bold text-white uppercase font-mono">Custom plans</h2>
-              <p className="text-[11px] text-zinc-400 mt-1">Never shown on the website. Sold only through a payment link, or given with "Assign plan" on the customer's page.</p>
+          <section className="bg-zinc-50 border border-zinc-200 rounded-2xl overflow-hidden">
+            <div className="p-4 border-b border-zinc-200">
+              <h2 className="text-xs font-bold text-black uppercase font-mono">Custom plans</h2>
+              <p className="text-[11px] text-zinc-600 mt-1">Never shown on the website. Sold only through a payment link, or given with "Assign plan" on the customer's page.</p>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-zinc-300 min-w-[760px]">
-                <thead className="text-[11px] uppercase tracking-wider text-zinc-400 font-mono border-b border-zinc-800">
+              <table className="w-full text-left text-xs text-zinc-700 min-w-[760px]">
+                <thead className="text-[11px] uppercase tracking-wider text-zinc-600 font-mono border-b border-zinc-200">
                   <tr><th className="px-4 py-3">Plan</th><th className="px-4 py-3">Price</th><th className="px-4 py-3">Minutes</th><th className="px-4 py-3">Features</th><th className="px-4 py-3">Validity</th><th className="px-4 py-3">For</th><th className="px-4 py-3">Status</th><th className="px-4 py-3"></th></tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-800/60">
+                <tbody className="divide-y divide-zinc-200/60">
                   {custom.length === 0 && (<tr><td colSpan={8} className="px-4 py-8 text-center text-zinc-500">No custom plans yet.</td></tr>)}
                   {custom.map((p) => (
                     <tr key={p.id}>
-                      <td className="px-4 py-3"><div className="text-white font-semibold break-words">{p.name}</div><div className="text-[10px] font-mono text-zinc-500">{p.key} · {fmtDate(p.createdAt)}</div></td>
+                      <td className="px-4 py-3"><div className="text-black font-semibold break-words">{p.name}</div><div className="text-[10px] font-mono text-zinc-500">{p.key} · {fmtDate(p.createdAt)}</div></td>
                       <td className="px-4 py-3 font-mono">{inr(p.priceInr)}</td>
                       <td className="px-4 py-3 font-mono">{p.minutes.toLocaleString('en-IN')}</td>
                       <td className="px-4 py-3">{tierLabel(p.accountType)}</td>
                       <td className="px-4 py-3">{p.validityDays ? `${p.validityDays} days` : '30 days'}</td>
                       <td className="px-4 py-3 font-mono text-[10px] break-all">{p.customerUserId || 'Any customer'}</td>
-                      <td className="px-4 py-3">{p.active ? <span className="text-emerald-400">On</span> : <span className="text-zinc-500">Off</span>}</td>
+                      <td className="px-4 py-3">{p.active ? <span className="text-emerald-600">On</span> : <span className="text-zinc-500">Off</span>}</td>
                       <td className="px-4 py-3 text-right">
-                        <button className="text-[11px] underline text-zinc-300 hover:text-white cursor-pointer" onClick={() => { setToggleTarget(p); setReason(''); setActionError(null); }}>
+                        <button className="text-[11px] underline text-zinc-700 hover:text-black cursor-pointer" onClick={() => { setToggleTarget(p); setReason(''); setActionError(null); }}>
                           {p.active ? 'Turn off' : 'Turn on'}
                         </button>
                       </td>
@@ -228,17 +228,17 @@ export const PlansList: React.FC = () => {
           </section>
 
           {hasPermission('payments:view') && (
-            <section className="bg-zinc-950 border border-zinc-800 rounded-2xl overflow-hidden">
-              <div className="p-4 border-b border-zinc-800">
-                <h2 className="text-xs font-bold text-white uppercase font-mono flex items-center gap-2"><LinkIcon className="h-3.5 w-3.5" /> Payment links (latest 100)</h2>
-                <p className="text-[11px] text-zinc-400 mt-1">Create a link from the customer's page (Payment link button). Paid links activate the plan automatically.</p>
+            <section className="bg-zinc-50 border border-zinc-200 rounded-2xl overflow-hidden">
+              <div className="p-4 border-b border-zinc-200">
+                <h2 className="text-xs font-bold text-black uppercase font-mono flex items-center gap-2"><LinkIcon className="h-3.5 w-3.5" /> Payment links (latest 100)</h2>
+                <p className="text-[11px] text-zinc-600 mt-1">Create a link from the customer's page (Payment link button). Paid links activate the plan automatically.</p>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs text-zinc-300 min-w-[760px]">
-                  <thead className="text-[11px] uppercase tracking-wider text-zinc-400 font-mono border-b border-zinc-800">
+                <table className="w-full text-left text-xs text-zinc-700 min-w-[760px]">
+                  <thead className="text-[11px] uppercase tracking-wider text-zinc-600 font-mono border-b border-zinc-200">
                     <tr><th className="px-4 py-3">Created</th><th className="px-4 py-3">Customer</th><th className="px-4 py-3">Plan</th><th className="px-4 py-3">Amount</th><th className="px-4 py-3">Minutes</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Link</th><th className="px-4 py-3"></th></tr>
                   </thead>
-                  <tbody className="divide-y divide-zinc-800/60">
+                  <tbody className="divide-y divide-zinc-200/60">
                     {links.length === 0 && (<tr><td colSpan={8} className="px-4 py-8 text-center text-zinc-500">No payment links yet.</td></tr>)}
                     {links.map((l) => {
                       const status = linkStatus(l);
@@ -249,17 +249,17 @@ export const PlansList: React.FC = () => {
                           <td className="px-4 py-3">{l.planKey}</td>
                           <td className="px-4 py-3 font-mono">{inr(l.amountInr)}</td>
                           <td className="px-4 py-3 font-mono">{Number(l.minutes).toLocaleString('en-IN')}</td>
-                          <td className="px-4 py-3 capitalize">{status === 'paid' ? <span className="text-emerald-400">Paid</span> : status}</td>
+                          <td className="px-4 py-3 capitalize">{status === 'paid' ? <span className="text-emerald-600">Paid</span> : status}</td>
                           <td className="px-4 py-3">
                             {l.shortUrl ? (
-                              <button className="inline-flex items-center gap-1 text-[11px] text-zinc-300 hover:text-white cursor-pointer" onClick={() => { navigator.clipboard.writeText(l.shortUrl!); setCopiedId(l.id); setTimeout(() => setCopiedId(null), 1500); }}>
+                              <button className="inline-flex items-center gap-1 text-[11px] text-zinc-700 hover:text-black cursor-pointer" onClick={() => { navigator.clipboard.writeText(l.shortUrl!); setCopiedId(l.id); setTimeout(() => setCopiedId(null), 1500); }}>
                                 {copiedId === l.id ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} Copy
                               </button>
                             ) : <span className="text-[10px] text-zinc-500">Test mode</span>}
                           </td>
                           <td className="px-4 py-3 text-right">
                             {status === 'created' && hasPermission('payment_links:create') && (
-                              <button className="text-[11px] underline text-red-300 hover:text-white cursor-pointer" onClick={() => { setCancelTarget(l); setReason(''); setActionError(null); }}>Cancel</button>
+                              <button className="text-[11px] underline text-red-700 hover:text-black cursor-pointer" onClick={() => { setCancelTarget(l); setReason(''); setActionError(null); }}>Cancel</button>
                             )}
                           </td>
                         </tr>
@@ -308,9 +308,9 @@ export const PlansList: React.FC = () => {
               <input value={form.customerUserId} onChange={(e) => setForm({ ...form, customerUserId: e.target.value })} placeholder="Leave empty to allow any customer" className={fieldClass + ' font-mono'} />
             </div>
           </div>
-          <p className="text-xs text-zinc-300 flex items-center gap-1.5">
-            {estimatedDiscount > 30 && <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />}
-            About <span className="font-bold text-white">{estimatedDiscount}%</span> below the {tierLabel(form.accountType)} list price per minute.
+          <p className="text-xs text-zinc-700 flex items-center gap-1.5">
+            {estimatedDiscount > 30 && <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />}
+            About <span className="font-bold text-black">{estimatedDiscount}%</span> below the {tierLabel(form.accountType)} list price per minute.
           </p>
           <ReasonField value={form.reason} onChange={(v) => setForm({ ...form, reason: v })} />
           <div className="flex justify-end gap-2">

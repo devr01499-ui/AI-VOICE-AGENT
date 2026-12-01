@@ -11,9 +11,9 @@ import {
 import { CalendarClock, Plus, RefreshCw, Search, SquareKanban } from 'lucide-react';
 
 const Tile: React.FC<{ label: string; value: string; sub?: string; warn?: boolean }> = ({ label, value, sub, warn }) => (
-  <div className={`bg-zinc-950 border rounded-2xl p-3.5 min-w-0 ${warn ? 'border-red-800/60' : 'border-zinc-800'}`}>
-    <div className="text-[10px] font-mono uppercase text-zinc-400">{label}</div>
-    <div className={`text-lg font-bold font-mono mt-1 ${warn ? 'text-red-300' : 'text-white'}`}>{value}</div>
+  <div className={`bg-zinc-50 border rounded-2xl p-3.5 min-w-0 ${warn ? 'border-red-200/60' : 'border-zinc-200'}`}>
+    <div className="text-[10px] font-mono uppercase text-zinc-600">{label}</div>
+    <div className={`text-lg font-bold font-mono mt-1 ${warn ? 'text-red-700' : 'text-black'}`}>{value}</div>
     {sub && <div className="text-[10px] text-zinc-500 mt-0.5">{sub}</div>}
   </div>
 );
@@ -140,20 +140,20 @@ export const CrmPage: React.FC<{ onSelectCustomer?: (id: string) => void }> = ({
     <div className="space-y-5 min-w-0">
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-bold text-white flex items-center gap-2"><SquareKanban className="h-5 w-5" /> Sales CRM</h1>
-          <p className="text-xs text-zinc-400 mt-1">New sign-ups and website leads arrive by themselves. Drag a card to move it, or open it to add notes, reminders and invoice requests. Times in IST.</p>
+          <h1 className="text-xl font-bold text-black flex items-center gap-2"><SquareKanban className="h-5 w-5" /> Sales CRM</h1>
+          <p className="text-xs text-zinc-600 mt-1">New sign-ups and website leads arrive by themselves. Drag a card to move it, or open it to add notes, reminders and invoice requests. Times in IST.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="relative">
             <span className="sr-only">Search cards</span>
             <Search className="h-3.5 w-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Name, company, email, phone" maxLength={100} className="pl-8 pr-3 py-2 bg-black border border-zinc-800 rounded-xl text-xs text-white placeholder-zinc-500 w-56" />
+            <input value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Name, company, email, phone" maxLength={100} className="pl-8 pr-3 py-2 bg-white border border-zinc-200 rounded-xl text-xs text-black placeholder-zinc-500 w-56" />
           </label>
-          <div className="flex rounded-xl border border-zinc-800 overflow-hidden text-xs" role="group" aria-label="Whose cards">
-            <button type="button" aria-pressed={!mine} onClick={() => setMine(false)} className={`px-3 py-2 cursor-pointer ${!mine ? 'bg-white text-black font-semibold' : 'text-zinc-300'}`}>All cards</button>
-            <button type="button" aria-pressed={mine} onClick={() => setMine(true)} className={`px-3 py-2 cursor-pointer ${mine ? 'bg-white text-black font-semibold' : 'text-zinc-300'}`}>My cards</button>
+          <div className="flex rounded-xl border border-zinc-200 overflow-hidden text-xs" role="group" aria-label="Whose cards">
+            <button type="button" aria-pressed={!mine} onClick={() => setMine(false)} className={`px-3 py-2 cursor-pointer ${!mine ? 'bg-black text-white font-semibold' : 'text-zinc-700'}`}>All cards</button>
+            <button type="button" aria-pressed={mine} onClick={() => setMine(true)} className={`px-3 py-2 cursor-pointer ${mine ? 'bg-black text-white font-semibold' : 'text-zinc-700'}`}>My cards</button>
           </div>
-          <button type="button" onClick={() => load()} aria-label="Refresh" className="p-2 rounded-xl border border-zinc-800 text-zinc-300 hover:text-white cursor-pointer"><RefreshCw className="h-3.5 w-3.5" /></button>
+          <button type="button" onClick={() => load()} aria-label="Refresh" className="p-2 rounded-xl border border-zinc-200 text-zinc-700 hover:text-black cursor-pointer"><RefreshCw className="h-3.5 w-3.5" /></button>
           {canEdit && (
             <button type="button" onClick={() => { setAdding(true); setAddError(null); }} className={`${primaryBtn} flex items-center gap-1`}><Plus className="h-3.5 w-3.5" /> Add card</button>
           )}
@@ -196,17 +196,17 @@ export const CrmPage: React.FC<{ onSelectCustomer?: (id: string) => void }> = ({
                   onDragOver={(e) => { if (canEdit) { e.preventDefault(); setDragOver(stage); } }}
                   onDragLeave={() => setDragOver((s) => (s === stage ? null : s))}
                   onDrop={(e) => canEdit && onDrop(stage, e)}
-                  className={`w-[264px] shrink-0 rounded-2xl border p-2.5 flex flex-col max-h-[70vh] ${dragOver === stage ? 'border-white bg-zinc-900' : 'border-zinc-800 bg-zinc-950'}`}
+                  className={`w-[264px] shrink-0 rounded-2xl border p-2.5 flex flex-col max-h-[70vh] ${dragOver === stage ? 'border-black bg-zinc-100' : 'border-zinc-200 bg-zinc-50'}`}
                 >
                   <header className="px-1 pb-2">
                     <div className="flex items-center justify-between">
-                      <h2 className="text-xs font-semibold text-white">{STAGE_LABEL[stage]}</h2>
-                      <span className="text-[10px] font-mono text-zinc-400 bg-zinc-900 border border-zinc-800 rounded-full px-2 py-0.5">{col.total}</span>
+                      <h2 className="text-xs font-semibold text-black">{STAGE_LABEL[stage]}</h2>
+                      <span className="text-[10px] font-mono text-zinc-600 bg-zinc-100 border border-zinc-200 rounded-full px-2 py-0.5">{col.total}</span>
                     </div>
                     <p className="text-[10px] text-zinc-500 mt-0.5">{STAGE_HINT[stage]}</p>
                   </header>
                   <div className="space-y-2 overflow-y-auto pr-0.5 flex-1">
-                    {col.cards.length === 0 && <p className="text-[11px] text-zinc-600 px-1 py-4 text-center">No cards</p>}
+                    {col.cards.length === 0 && <p className="text-[11px] text-zinc-400 px-1 py-4 text-center">No cards</p>}
                     {col.cards.map((card) => {
                       const due = card.nextAppointment ? new Date(card.nextAppointment.dueAt).getTime() : null;
                       return (
@@ -214,25 +214,25 @@ export const CrmPage: React.FC<{ onSelectCustomer?: (id: string) => void }> = ({
                           key={card.id}
                           draggable={canEdit}
                           onDragStart={(e) => { e.dataTransfer.setData('text/plain', card.id); e.dataTransfer.effectAllowed = 'move'; }}
-                          className="bg-black border border-zinc-800 hover:border-zinc-600 rounded-xl p-2.5 text-xs cursor-pointer"
+                          className="bg-white border border-zinc-200 hover:border-zinc-400 rounded-xl p-2.5 text-xs cursor-pointer"
                         >
                           <button type="button" onClick={() => setOpenDeal(card.id)} className="w-full text-left min-w-0 cursor-pointer">
-                            <div className="font-semibold text-white break-words">{card.title}</div>
-                            {(card.contactName || card.company) && <div className="text-[11px] text-zinc-400 truncate">{[card.contactName, card.company].filter((x) => x && x !== card.title).join(' · ')}</div>}
+                            <div className="font-semibold text-black break-words">{card.title}</div>
+                            {(card.contactName || card.company) && <div className="text-[11px] text-zinc-600 truncate">{[card.contactName, card.company].filter((x) => x && x !== card.title).join(' · ')}</div>}
                             <div className="flex flex-wrap gap-1 mt-1.5">
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400">{SOURCE_LABEL[card.source] || card.source}</span>
-                              {card.account && card.account.plan !== 'free' && <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-950/40 border border-emerald-800/50 text-emerald-300">Paid plan</span>}
-                              {card.invoicePending && <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-950/40 border border-amber-800/50 text-amber-300">Invoice pending</span>}
-                              {card.valueInr ? <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-300">{inr(card.valueInr)}</span> : null}
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-100 border border-zinc-200 text-zinc-600">{SOURCE_LABEL[card.source] || card.source}</span>
+                              {card.account && card.account.plan !== 'free' && <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50/40 border border-emerald-200/50 text-emerald-700">Paid plan</span>}
+                              {card.invoicePending && <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50/40 border border-amber-200/50 text-amber-700">Invoice pending</span>}
+                              {card.valueInr ? <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-100 border border-zinc-200 text-zinc-700">{inr(card.valueInr)}</span> : null}
                             </div>
                             {card.nextAppointment && (
-                              <div className={`flex items-center gap-1 mt-1.5 text-[10px] ${due !== null && due < Date.now() ? 'text-red-300' : 'text-zinc-400'}`}>
+                              <div className={`flex items-center gap-1 mt-1.5 text-[10px] ${due !== null && due < Date.now() ? 'text-red-700' : 'text-zinc-600'}`}>
                                 <CalendarClock className="h-3 w-3" /> {KIND_LABEL[card.nextAppointment.kind] || card.nextAppointment.kind} · {fmtDateTime(card.nextAppointment.dueAt)}
                               </div>
                             )}
-                            {stage === 'renewal' && card.renewalDueAt && <div className="text-[10px] text-amber-300 mt-1">Plan ends {fmtDate(card.renewalDueAt)}</div>}
+                            {stage === 'renewal' && card.renewalDueAt && <div className="text-[10px] text-amber-700 mt-1">Plan ends {fmtDate(card.renewalDueAt)}</div>}
                             {stage === 'lost' && card.lostReason && <div className="text-[10px] text-zinc-500 mt-1 truncate">Lost: {card.lostReason}</div>}
-                            <div className="text-[10px] text-zinc-600 mt-1">{card.ownerName ? `Owner: ${card.ownerName}` : 'No owner'}</div>
+                            <div className="text-[10px] text-zinc-400 mt-1">{card.ownerName ? `Owner: ${card.ownerName}` : 'No owner'}</div>
                           </button>
                         </article>
                       );

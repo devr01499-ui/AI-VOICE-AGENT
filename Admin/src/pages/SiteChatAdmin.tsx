@@ -30,8 +30,8 @@ interface Overview {
   updatedAt: string | null;
 }
 
-const card = 'bg-zinc-950 border border-zinc-800 rounded-2xl p-5 min-w-0';
-const input = 'w-full px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-xl text-xs text-white focus:outline-none focus:border-zinc-500 disabled:opacity-60';
+const card = 'bg-zinc-50 border border-zinc-200 rounded-2xl p-5 min-w-0';
+const input = 'w-full px-3 py-1.5 bg-zinc-100 border border-zinc-200 rounded-xl text-xs text-black focus:outline-none focus:border-zinc-500 disabled:opacity-60';
 
 const NUMBERS: Array<{ key: keyof Settings; label: string; hint: string }> = [
   { key: 'textPerVisitorPerHour', label: 'Text messages per visitor per hour', hint: '1-500' },
@@ -79,14 +79,14 @@ export const SiteChatSettingsPanel: React.FC<{ days: number }> = ({ days }) => {
     }
   };
 
-  if (error) return <div className="p-4 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-xs flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-red-400" />{error}</div>;
+  if (error) return <div className="p-4 rounded-xl bg-zinc-100 border border-zinc-300 text-black text-xs flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-red-600" />{error}</div>;
   if (!data || !draft) return null;
   const totals = data.daily.reduce((a, d) => ({ t: a.t + d.textMessages, v: a.v + d.voiceSessions, m: a.m + d.voiceMinutes, l: a.l + d.leads }), { t: 0, v: 0, m: 0, l: 0 });
 
   return (
     <div className="space-y-4">
       {!data.keyConfigured && (
-        <div className="p-4 rounded-xl bg-amber-950/40 border border-amber-800 text-amber-200 text-xs flex items-start gap-2">
+        <div className="p-4 rounded-xl bg-amber-50/40 border border-amber-200 text-amber-800 text-xs flex items-start gap-2">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>No Gemini key is set on the server, so the website assistant is hidden. Set WEBSITE_CHAT_GEMINI_API_KEY (recommended: a key from the Google account that should pay for it) or GEMINI_API_KEY on Render.</span>
         </div>
@@ -100,8 +100,8 @@ export const SiteChatSettingsPanel: React.FC<{ days: number }> = ({ days }) => {
           ['Voice chats now', String(data.liveVoiceChats)],
         ].map(([k, v]) => (
           <div key={k} className={card}>
-            <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">{k}</div>
-            <div className="text-lg font-bold font-mono text-white mt-1 break-words">{v}</div>
+            <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-600">{k}</div>
+            <div className="text-lg font-bold font-mono text-black mt-1 break-words">{v}</div>
           </div>
         ))}
       </div>
@@ -110,28 +110,28 @@ export const SiteChatSettingsPanel: React.FC<{ days: number }> = ({ days }) => {
       </p>
 
       <div className={card}>
-        <h3 className="text-xs font-bold text-white uppercase font-mono mb-1">Switches and cost caps</h3>
-        <p className="text-[11px] text-zinc-400 mb-4">Every visitor's use costs Gemini tokens on Claritiy's key. Caps stop the assistant politely when reached (it then offers the contact form).
+        <h3 className="text-xs font-bold text-black uppercase font-mono mb-1">Switches and cost caps</h3>
+        <p className="text-[11px] text-zinc-600 mb-4">Every visitor's use costs Gemini tokens on Claritiy's key. Caps stop the assistant politely when reached (it then offers the contact form).
           {data.updatedAt && ` Last changed ${fmtDateTime(data.updatedAt)} by ${data.updatedBy}.`}</p>
         <div className="flex flex-wrap gap-4 mb-4">
           {(['enabled', 'voiceEnabled'] as const).map((k) => (
-            <label key={k} className="inline-flex items-center gap-2 text-xs text-zinc-200">
+            <label key={k} className="inline-flex items-center gap-2 text-xs text-zinc-800">
               <input type="checkbox" disabled={!canEdit} checked={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: e.target.checked })} className="h-4 w-4" />
               {k === 'enabled' ? 'Assistant on the website' : 'Voice chat'}
             </label>
           ))}
-          <label className="inline-flex items-center gap-2 text-xs text-zinc-200">
+          <label className="inline-flex items-center gap-2 text-xs text-zinc-800">
             Voice
             <select disabled={!canEdit} value={draft.voiceName} onChange={(e) => setDraft({ ...draft, voiceName: e.target.value })} aria-label="Assistant voice"
-              className="px-2 py-1 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-white">
+              className="px-2 py-1 bg-zinc-100 border border-zinc-200 rounded-lg text-xs text-black">
               {data.voices.map((v) => <option key={v} value={v}>{v}{v === data.defaults.voiceName ? ' (default)' : ''}</option>)}
             </select>
           </label>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {NUMBERS.map((n) => (
-            <label key={n.key} className="text-[11px] text-zinc-400 space-y-1">
-              <span>{n.label} <span className="text-zinc-600">({n.hint}; default {String(data.defaults[n.key])})</span></span>
+            <label key={n.key} className="text-[11px] text-zinc-600 space-y-1">
+              <span>{n.label} <span className="text-zinc-400">({n.hint}; default {String(data.defaults[n.key])})</span></span>
               <input type="number" disabled={!canEdit} value={String(draft[n.key])} onChange={(e) => setDraft({ ...draft, [n.key]: Number(e.target.value) })} className={input} aria-label={n.label} />
             </label>
           ))}
@@ -139,8 +139,8 @@ export const SiteChatSettingsPanel: React.FC<{ days: number }> = ({ days }) => {
       </div>
 
       <div className={card}>
-        <h3 className="text-xs font-bold text-white uppercase font-mono mb-1">Your own answers</h3>
-        <p className="text-[11px] text-zinc-400 mb-3">The assistant answers from the website's pages. Add a question and answer here to cover something the website does not say (up to 50). They are searched like website pages.</p>
+        <h3 className="text-xs font-bold text-black uppercase font-mono mb-1">Your own answers</h3>
+        <p className="text-[11px] text-zinc-600 mb-3">The assistant answers from the website's pages. Add a question and answer here to cover something the website does not say (up to 50). They are searched like website pages.</p>
         <div className="space-y-3">
           {draft.extraKnowledge.map((e, i) => (
             <div key={i} className="grid grid-cols-1 lg:grid-cols-[1fr_2fr_auto] gap-2 items-start">
@@ -149,7 +149,7 @@ export const SiteChatSettingsPanel: React.FC<{ days: number }> = ({ days }) => {
               <textarea disabled={!canEdit} value={e.a} maxLength={2000} rows={2} placeholder="Answer" aria-label={`Answer ${i + 1}`} className={`${input} resize-y`}
                 onChange={(ev) => setDraft({ ...draft, extraKnowledge: draft.extraKnowledge.map((x, j) => (j === i ? { ...x, a: ev.target.value } : x)) })} />
               {canEdit && (
-                <button onClick={() => setDraft({ ...draft, extraKnowledge: draft.extraKnowledge.filter((_, j) => j !== i) })} className="p-2 rounded-lg border border-zinc-800 text-zinc-400 hover:text-white" aria-label={`Remove answer ${i + 1}`}>
+                <button onClick={() => setDraft({ ...draft, extraKnowledge: draft.extraKnowledge.filter((_, j) => j !== i) })} className="p-2 rounded-lg border border-zinc-200 text-zinc-600 hover:text-black" aria-label={`Remove answer ${i + 1}`}>
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               )}
@@ -157,7 +157,7 @@ export const SiteChatSettingsPanel: React.FC<{ days: number }> = ({ days }) => {
           ))}
           {draft.extraKnowledge.length === 0 && <p className="text-xs text-zinc-500">No extra answers yet.</p>}
           {canEdit && draft.extraKnowledge.length < 50 && (
-            <button onClick={() => setDraft({ ...draft, extraKnowledge: [...draft.extraKnowledge, { q: '', a: '' }] })} className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl border border-zinc-700 text-zinc-200 hover:bg-zinc-900">
+            <button onClick={() => setDraft({ ...draft, extraKnowledge: [...draft.extraKnowledge, { q: '', a: '' }] })} className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl border border-zinc-300 text-zinc-800 hover:bg-zinc-100">
               <Plus className="h-3.5 w-3.5" /> Add an answer
             </button>
           )}
@@ -167,10 +167,10 @@ export const SiteChatSettingsPanel: React.FC<{ days: number }> = ({ days }) => {
       {canEdit ? (
         <div className="flex flex-wrap gap-2 items-center">
           <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for the change (required)" aria-label="Reason for the chatbot change" className={`${input} flex-1 min-w-[12rem] w-auto`} />
-          <button onClick={save} disabled={busy || reason.trim().length < 3} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white text-black text-xs font-semibold disabled:opacity-40">
+          <button onClick={save} disabled={busy || reason.trim().length < 3} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-black text-white text-xs font-semibold disabled:opacity-40">
             <Save className="h-3.5 w-3.5" /> {busy ? 'Saving…' : 'Save chatbot settings'}
           </button>
-          {msg && <span className={`text-xs ${msg.ok ? 'text-emerald-400' : 'text-red-400'}`}>{msg.text}</span>}
+          {msg && <span className={`text-xs ${msg.ok ? 'text-emerald-600' : 'text-red-600'}`}>{msg.text}</span>}
         </div>
       ) : (
         <p className="text-[11px] text-zinc-500">Only staff with the Settings permission can change the chatbot.</p>
@@ -248,14 +248,14 @@ export const LeadsPage: React.FC = () => {
   return (
     <div className="space-y-5 max-w-full">
       <div>
-        <h1 className="text-xl font-bold text-white flex items-center gap-2"><Inbox className="h-5 w-5" /> Website leads</h1>
-        <p className="text-xs text-zinc-400 mt-1">Visitors who asked the website assistant to contact them, with their consent. Deleted automatically 12 months after the last update; delete at once when someone asks (DPDP).</p>
+        <h1 className="text-xl font-bold text-black flex items-center gap-2"><Inbox className="h-5 w-5" /> Website leads</h1>
+        <p className="text-xs text-zinc-600 mt-1">Visitors who asked the website assistant to contact them, with their consent. Deleted automatically 12 months after the last update; delete at once when someone asks (DPDP).</p>
       </div>
       <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
         <div className="flex gap-1 overflow-x-auto" role="tablist">
           {tabs.map(([k, l]) => (
             <button key={k} role="tab" aria-selected={status === k} onClick={() => { setStatus(k); setPage(1); }}
-              className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap border ${status === k ? 'bg-white text-black border-white' : 'border-zinc-800 text-zinc-300 hover:bg-zinc-900'}`}>
+              className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap border ${status === k ? 'bg-black text-white border-black' : 'border-zinc-200 text-zinc-700 hover:bg-zinc-100'}`}>
               {l}{k !== 'all' && data ? ` (${data.counts[k] ?? 0})` : ''}
             </button>
           ))}
@@ -263,46 +263,46 @@ export const LeadsPage: React.FC = () => {
         <div className="w-full sm:w-64 relative">
           <Search className="h-3.5 w-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, phone, email, company" aria-label="Search leads"
-            className="w-full pl-8 pr-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none" />
+            className="w-full pl-8 pr-3 py-1.5 bg-zinc-100 border border-zinc-200 rounded-xl text-xs text-black placeholder-zinc-500 focus:outline-none" />
         </div>
       </div>
-      {error && <div className="p-3 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-xs flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-red-400" />{error}</div>}
-      <div className="bg-zinc-950 border border-zinc-800 rounded-2xl overflow-x-auto">
-        <table className="w-full text-left text-xs text-zinc-300 min-w-[820px]">
-          <thead className="bg-black text-[11px] uppercase tracking-wider text-zinc-400 font-mono border-b border-zinc-800">
+      {error && <div className="p-3 rounded-xl bg-zinc-100 border border-zinc-300 text-black text-xs flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-red-600" />{error}</div>}
+      <div className="bg-zinc-50 border border-zinc-200 rounded-2xl overflow-x-auto">
+        <table className="w-full text-left text-xs text-zinc-700 min-w-[820px]">
+          <thead className="bg-white text-[11px] uppercase tracking-wider text-zinc-600 font-mono border-b border-zinc-200">
             <tr><th className="px-4 py-3">Person</th><th className="px-4 py-3">Contact</th><th className="px-4 py-3">Message</th><th className="px-4 py-3">Received</th><th className="px-4 py-3">Status</th><th className="px-4 py-3" /></tr>
           </thead>
-          <tbody className="divide-y divide-zinc-800/60">
+          <tbody className="divide-y divide-zinc-200/60">
             {!data && !error && <tr><td colSpan={6} className="text-center py-10 text-zinc-500">Loading…</td></tr>}
             {data && data.leads.length === 0 && <tr><td colSpan={6} className="text-center py-10 text-zinc-500">No leads here yet.</td></tr>}
             {data?.leads.map((l) => (
               <tr key={l.id} className="align-top">
                 <td className="px-4 py-3 min-w-0">
-                  <div className="text-zinc-100 font-medium break-words">{l.name}</div>
+                  <div className="text-zinc-900 font-medium break-words">{l.name}</div>
                   {l.company && <div className="text-[11px] text-zinc-500 break-words">{l.company}</div>}
-                  <div className="text-[10px] text-zinc-600 mt-1">via {l.channel === 'voice' ? 'voice chat' : 'text chat'}</div>
+                  <div className="text-[10px] text-zinc-400 mt-1">via {l.channel === 'voice' ? 'voice chat' : 'text chat'}</div>
                 </td>
                 <td className="px-4 py-3 font-mono text-[11px] break-all">
                   {l.phone && <div><a className="underline" href={`tel:${l.phone}`}>{l.phone}</a></div>}
                   {l.email && <div><a className="underline" href={`mailto:${l.email}`}>{l.email}</a></div>}
                 </td>
-                <td className="px-4 py-3 max-w-[22rem] whitespace-pre-wrap break-words text-zinc-300">
-                  {l.message || <span className="text-zinc-600">—</span>}
-                  {l.preferredTime && <div className="mt-1 text-[11px] text-emerald-300">Best time: {l.preferredTime}</div>}
+                <td className="px-4 py-3 max-w-[22rem] whitespace-pre-wrap break-words text-zinc-700">
+                  {l.message || <span className="text-zinc-400">—</span>}
+                  {l.preferredTime && <div className="mt-1 text-[11px] text-emerald-700">Best time: {l.preferredTime}</div>}
                 </td>
                 <td className="px-4 py-3 text-[11px]">
                   <div>{fmtDateTime(l.createdAt)}</div>
-                  <div className="text-zinc-500 inline-flex items-center gap-1 mt-1" title={`Consent ${l.consentVersion} at ${fmtDateTime(l.consentAt)}`}><CheckCircle2 className="h-3 w-3 text-emerald-400" /> consent</div>
-                  {!l.notifiedAt && <div className="text-amber-400 mt-1">email not sent</div>}
+                  <div className="text-zinc-500 inline-flex items-center gap-1 mt-1" title={`Consent ${l.consentVersion} at ${fmtDateTime(l.consentAt)}`}><CheckCircle2 className="h-3 w-3 text-emerald-600" /> consent</div>
+                  {!l.notifiedAt && <div className="text-amber-600 mt-1">email not sent</div>}
                 </td>
                 <td className="px-4 py-3">
                   <select disabled={!canEdit} value={l.status} onChange={(e) => void setLeadStatus(l, e.target.value as Lead['status'])} aria-label={`Status of ${l.name}`}
-                    className="px-2 py-1 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-white">
+                    className="px-2 py-1 bg-zinc-100 border border-zinc-200 rounded-lg text-xs text-black">
                     <option value="new">New</option><option value="contacted">Contacted</option><option value="closed">Closed</option>
                   </select>
                 </td>
                 <td className="px-4 py-3 text-right">
-                  {canEdit && <button onClick={() => setDeleting(l)} className="p-1.5 rounded-lg border border-zinc-800 text-zinc-400 hover:text-red-400" aria-label={`Delete ${l.name}`}><Trash2 className="h-3.5 w-3.5" /></button>}
+                  {canEdit && <button onClick={() => setDeleting(l)} className="p-1.5 rounded-lg border border-zinc-200 text-zinc-600 hover:text-red-600" aria-label={`Delete ${l.name}`}><Trash2 className="h-3.5 w-3.5" /></button>}
                 </td>
               </tr>
             ))}
@@ -310,20 +310,20 @@ export const LeadsPage: React.FC = () => {
         </table>
       </div>
       {data && data.total > data.pageSize && (
-        <div className="flex items-center justify-end gap-2 text-xs text-zinc-400">
-          <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="p-1.5 rounded-lg border border-zinc-800 disabled:opacity-40" aria-label="Previous page"><ChevronLeft className="h-3.5 w-3.5" /></button>
+        <div className="flex items-center justify-end gap-2 text-xs text-zinc-600">
+          <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="p-1.5 rounded-lg border border-zinc-200 disabled:opacity-40" aria-label="Previous page"><ChevronLeft className="h-3.5 w-3.5" /></button>
           <span>Page {page} of {pages}</span>
-          <button disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className="p-1.5 rounded-lg border border-zinc-800 disabled:opacity-40" aria-label="Next page"><ChevronRight className="h-3.5 w-3.5" /></button>
+          <button disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className="p-1.5 rounded-lg border border-zinc-200 disabled:opacity-40" aria-label="Next page"><ChevronRight className="h-3.5 w-3.5" /></button>
         </div>
       )}
       {deleting && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" role="dialog" aria-label="Delete lead">
-          <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-5 w-full max-w-md space-y-3">
-            <h3 className="text-sm font-bold text-white">Delete {deleting.name}'s details?</h3>
-            <p className="text-xs text-zinc-400">This removes the lead for good (use it when the person asks to be deleted). The audit log records that a lead was deleted, not its contents.</p>
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" role="dialog" aria-label="Delete lead">
+          <div className="bg-zinc-50 border border-zinc-200 rounded-2xl p-5 w-full max-w-md space-y-3">
+            <h3 className="text-sm font-bold text-black">Delete {deleting.name}'s details?</h3>
+            <p className="text-xs text-zinc-600">This removes the lead for good (use it when the person asks to be deleted). The audit log records that a lead was deleted, not its contents.</p>
             <input value={delReason} onChange={(e) => setDelReason(e.target.value)} placeholder="Reason (required)" aria-label="Reason for deleting" className={input} />
             <div className="flex justify-end gap-2">
-              <button onClick={() => { setDeleting(null); setDelReason(''); }} className="px-3 py-1.5 rounded-xl border border-zinc-700 text-xs text-zinc-200">Cancel</button>
+              <button onClick={() => { setDeleting(null); setDelReason(''); }} className="px-3 py-1.5 rounded-xl border border-zinc-300 text-xs text-zinc-800">Cancel</button>
               <button onClick={() => void confirmDelete()} disabled={delReason.trim().length < 3} className="px-3 py-1.5 rounded-xl bg-red-600 text-white text-xs font-semibold disabled:opacity-40">Delete</button>
             </div>
           </div>

@@ -19,8 +19,8 @@ export const MyReminders: React.FC<{ items: Appointment[]; onOpen: (dealId: stri
     }
   };
   return (
-    <section className="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 min-w-0" aria-label="My reminders">
-      <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-300 font-mono flex items-center gap-2 mb-3"><BellRing className="h-3.5 w-3.5" /> My reminders</h2>
+    <section className="bg-zinc-50 border border-zinc-200 rounded-2xl p-4 min-w-0" aria-label="My reminders">
+      <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-700 font-mono flex items-center gap-2 mb-3"><BellRing className="h-3.5 w-3.5" /> My reminders</h2>
       <ErrorNote message={error} />
       {items.length === 0 ? (
         <p className="text-xs text-zinc-500">Nothing due in the next 14 days.</p>
@@ -29,13 +29,13 @@ export const MyReminders: React.FC<{ items: Appointment[]; onOpen: (dealId: stri
           {items.map((a) => {
             const overdue = new Date(a.dueAt).getTime() < now;
             return (
-              <li key={a.id} className={`flex items-start justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${overdue ? 'border-red-800/60 bg-red-950/30' : 'border-zinc-800'}`}>
+              <li key={a.id} className={`flex items-start justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${overdue ? 'border-red-200/60 bg-red-50/30' : 'border-zinc-200'}`}>
                 <button type="button" onClick={() => onOpen(a.dealId)} className="text-left min-w-0 cursor-pointer group">
-                  <span className={`font-semibold ${overdue ? 'text-red-300' : 'text-white'} group-hover:underline`}>{KIND_LABEL[a.kind] || a.kind} · {a.deal?.title}</span>
-                  <span className="block text-[11px] text-zinc-400">{overdue ? 'Overdue · ' : ''}{fmtDateTime(a.dueAt)}{a.deal?.phone ? ` · ${a.deal.phone}` : ''}</span>
+                  <span className={`font-semibold ${overdue ? 'text-red-700' : 'text-black'} group-hover:underline`}>{KIND_LABEL[a.kind] || a.kind} · {a.deal?.title}</span>
+                  <span className="block text-[11px] text-zinc-600">{overdue ? 'Overdue · ' : ''}{fmtDateTime(a.dueAt)}{a.deal?.phone ? ` · ${a.deal.phone}` : ''}</span>
                   {a.note && <span className="block text-[11px] text-zinc-500 truncate">{a.note}</span>}
                 </button>
-                <button type="button" onClick={() => done(a.id)} className="text-[11px] underline text-zinc-300 hover:text-white cursor-pointer shrink-0">Done</button>
+                <button type="button" onClick={() => done(a.id)} className="text-[11px] underline text-zinc-700 hover:text-black cursor-pointer shrink-0">Done</button>
               </li>
             );
           })}
@@ -75,8 +75,8 @@ export const InvoiceApprovals: React.FC<{ items: InvoiceRequest[]; myStaffId?: s
   };
 
   return (
-    <section className="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 min-w-0" aria-label="Invoice approvals">
-      <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-300 font-mono flex items-center gap-2 mb-3"><ReceiptText className="h-3.5 w-3.5" /> Invoice requests to approve</h2>
+    <section className="bg-zinc-50 border border-zinc-200 rounded-2xl p-4 min-w-0" aria-label="Invoice approvals">
+      <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-700 font-mono flex items-center gap-2 mb-3"><ReceiptText className="h-3.5 w-3.5" /> Invoice requests to approve</h2>
       {items.length === 0 ? (
         <p className="text-xs text-zinc-500">Nothing waiting.</p>
       ) : (
@@ -84,12 +84,12 @@ export const InvoiceApprovals: React.FC<{ items: InvoiceRequest[]; myStaffId?: s
           {items.map((r) => {
             const own = r.requestedByStaffId === myStaffId && myRole !== 'owner';
             return (
-              <li key={r.id} className="rounded-lg border border-zinc-800 px-3 py-2 text-xs space-y-1">
-                <button type="button" onClick={() => onOpen(r.dealId)} className="text-left font-semibold text-white hover:underline cursor-pointer">{r.deal.title}</button>
-                <div className="text-zinc-300">{r.planName}{r.discountPercent ? ` · ${r.discountPercent}% off` : ''} · <strong className="text-white">{r.amountInr != null ? inr(r.amountInr) : 'price unavailable'}</strong></div>
+              <li key={r.id} className="rounded-lg border border-zinc-200 px-3 py-2 text-xs space-y-1">
+                <button type="button" onClick={() => onOpen(r.dealId)} className="text-left font-semibold text-black hover:underline cursor-pointer">{r.deal.title}</button>
+                <div className="text-zinc-700">{r.planName}{r.discountPercent ? ` · ${r.discountPercent}% off` : ''} · <strong className="text-black">{r.amountInr != null ? inr(r.amountInr) : 'price unavailable'}</strong></div>
                 <div className="text-[11px] text-zinc-500">by {r.requestedByEmail} · {fmtDateTime(r.createdAt)}{r.note ? ` · “${r.note}”` : ''}</div>
                 {r.status === 'processing' ? (
-                  <div className="text-[11px] text-amber-300">Creating the payment link…</div>
+                  <div className="text-[11px] text-amber-700">Creating the payment link…</div>
                 ) : own ? (
                   <div className="text-[11px] text-zinc-500">Your own request: someone else approves it.</div>
                 ) : (

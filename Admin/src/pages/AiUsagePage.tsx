@@ -64,13 +64,13 @@ export function fmtUsd(n: number | null | undefined): string {
   return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-const card = 'bg-zinc-950 border border-zinc-800 rounded-2xl p-5 shadow-sm min-w-0';
+const card = 'bg-zinc-50 border border-zinc-200 rounded-2xl p-5 shadow-sm min-w-0';
 const BAR = 'bg-sky-400';
 
 const Kpi: React.FC<{ title: string; value: string; note?: string; tone?: 'warn' }> = ({ title, value, note, tone }) => (
   <div className={card}>
-    <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-400 mb-2">{title}</div>
-    <div className={`text-2xl font-bold font-mono ${tone === 'warn' ? 'text-amber-300' : 'text-white'}`}>{value}</div>
+    <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-600 mb-2">{title}</div>
+    <div className={`text-2xl font-bold font-mono ${tone === 'warn' ? 'text-amber-700' : 'text-black'}`}>{value}</div>
     {note && <p className="mt-1.5 text-[11px] text-zinc-500 leading-relaxed break-words">{note}</p>}
   </div>
 );
@@ -84,23 +84,23 @@ const DailyBars: React.FC<{ rows: Array<Agg & { day: string }>; title: string }>
   return (
     <div className={card}>
       <div className="flex items-center justify-between gap-3 mb-3">
-        <h3 className="text-xs font-bold text-white uppercase font-mono">{title}</h3>
-        <button onClick={() => setShowTable((v) => !v)} className="text-[11px] text-zinc-400 hover:text-white underline underline-offset-2">
+        <h3 className="text-xs font-bold text-black uppercase font-mono">{title}</h3>
+        <button onClick={() => setShowTable((v) => !v)} className="text-[11px] text-zinc-600 hover:text-black underline underline-offset-2">
           {showTable ? 'Show chart' : 'Show as table'}
         </button>
       </div>
       {showTable ? (
         <div className="max-h-72 overflow-auto">
-          <table className="w-full text-xs text-zinc-300">
-            <thead className="text-[11px] uppercase text-zinc-400 font-mono"><tr><th className="text-left py-1.5">Day (IST)</th><th className="text-right">Tokens</th><th className="text-right">Requests</th><th className="text-right">Est. cost</th></tr></thead>
+          <table className="w-full text-xs text-zinc-700">
+            <thead className="text-[11px] uppercase text-zinc-600 font-mono"><tr><th className="text-left py-1.5">Day (IST)</th><th className="text-right">Tokens</th><th className="text-right">Requests</th><th className="text-right">Est. cost</th></tr></thead>
             <tbody>{rows.slice().reverse().map((r) => (
-              <tr key={r.day} className="border-t border-zinc-800/60"><td className="py-1.5 font-mono">{r.day}</td><td className="text-right font-mono">{fmtTokens(r.totalTokens)}</td><td className="text-right font-mono">{r.requests.toLocaleString()}</td><td className="text-right font-mono">{fmtUsd(r.costUsd)}</td></tr>
+              <tr key={r.day} className="border-t border-zinc-200/60"><td className="py-1.5 font-mono">{r.day}</td><td className="text-right font-mono">{fmtTokens(r.totalTokens)}</td><td className="text-right font-mono">{r.requests.toLocaleString()}</td><td className="text-right font-mono">{fmtUsd(r.costUsd)}</td></tr>
             ))}</tbody>
           </table>
         </div>
       ) : (
         <>
-          <div className="h-5 text-[11px] text-zinc-300 font-mono" aria-live="polite">
+          <div className="h-5 text-[11px] text-zinc-700 font-mono" aria-live="polite">
             {h ? `${h.day}: ${fmtTokens(h.totalTokens)} tokens · ${h.requests.toLocaleString()} requests · ${fmtUsd(h.costUsd)}` : 'Hover a bar for the day'}
           </div>
           <div className="flex items-end gap-[2px] h-36 mt-1" onMouseLeave={() => setHover(null)} role="img" aria-label={`${title}: tokens per day`}>
@@ -127,16 +127,16 @@ const Breakdown: React.FC<{ title: string; rows: Array<{ key: string; name: stri
   const max = Math.max(1, ...rows.map((r) => r.agg.totalTokens));
   return (
     <div className={card}>
-      <h3 className="text-xs font-bold text-white uppercase font-mono mb-3">{title}</h3>
+      <h3 className="text-xs font-bold text-black uppercase font-mono mb-3">{title}</h3>
       {rows.length === 0 ? <p className="text-xs text-zinc-500">No usage in this period.</p> : (
         <ul className="space-y-3">
           {rows.map((r) => (
             <li key={r.key} className="min-w-0">
               <div className="flex items-baseline justify-between gap-3 text-xs">
-                <span className="text-zinc-200 truncate" title={r.name}>{r.name}</span>
-                <span className="font-mono text-zinc-300 shrink-0">{fmtTokens(r.agg.totalTokens)} · {fmtUsd(r.agg.costUsd)}</span>
+                <span className="text-zinc-800 truncate" title={r.name}>{r.name}</span>
+                <span className="font-mono text-zinc-700 shrink-0">{fmtTokens(r.agg.totalTokens)} · {fmtUsd(r.agg.costUsd)}</span>
               </div>
-              <div className="h-1.5 bg-zinc-900 rounded mt-1.5 overflow-hidden">
+              <div className="h-1.5 bg-zinc-100 rounded mt-1.5 overflow-hidden">
                 <div className={`h-full rounded ${BAR}`} style={{ width: `${(r.agg.totalTokens / max) * 100}%` }} />
               </div>
               <div className="text-[10px] text-zinc-500 mt-1 font-mono">
@@ -193,12 +193,12 @@ const AccountDetail: React.FC<{ id: string; days: number; onBack: () => void; on
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <button onClick={onBack} className="inline-flex items-center gap-1.5 text-xs text-zinc-300 hover:text-white"><ArrowLeft className="h-3.5 w-3.5" /> All accounts</button>
+        <button onClick={onBack} className="inline-flex items-center gap-1.5 text-xs text-zinc-700 hover:text-black"><ArrowLeft className="h-3.5 w-3.5" /> All accounts</button>
         {data?.account && (
           <>
-            <span className="text-sm font-semibold text-white break-all">{data.account.fullName || data.account.email}</span>
-            <span className="text-xs text-zinc-400 break-all">{data.account.email}</span>
-            {onOpenCustomer && <button onClick={() => onOpenCustomer(id)} className="ml-auto text-xs px-3 py-1.5 rounded-xl border border-zinc-700 text-zinc-200 hover:bg-zinc-900">Open customer</button>}
+            <span className="text-sm font-semibold text-black break-all">{data.account.fullName || data.account.email}</span>
+            <span className="text-xs text-zinc-600 break-all">{data.account.email}</span>
+            {onOpenCustomer && <button onClick={() => onOpenCustomer(id)} className="ml-auto text-xs px-3 py-1.5 rounded-xl border border-zinc-300 text-zinc-800 hover:bg-zinc-100">Open customer</button>}
           </>
         )}
       </div>
@@ -208,12 +208,12 @@ const AccountDetail: React.FC<{ id: string; days: number; onBack: () => void; on
         <>
           <UsageBody data={data} />
           <div className={card}>
-            <h3 className="text-xs font-bold text-white uppercase font-mono mb-3">Latest records</h3>
+            <h3 className="text-xs font-bold text-black uppercase font-mono mb-3">Latest records</h3>
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-zinc-300 min-w-[640px]">
-                <thead className="text-[11px] uppercase text-zinc-400 font-mono"><tr><th className="text-left py-1.5">When</th><th className="text-left">Feature</th><th className="text-left">Model</th><th className="text-left">Key</th><th className="text-right">Tokens</th><th className="text-right">Requests</th></tr></thead>
+              <table className="w-full text-xs text-zinc-700 min-w-[640px]">
+                <thead className="text-[11px] uppercase text-zinc-600 font-mono"><tr><th className="text-left py-1.5">When</th><th className="text-left">Feature</th><th className="text-left">Model</th><th className="text-left">Key</th><th className="text-right">Tokens</th><th className="text-right">Requests</th></tr></thead>
                 <tbody>{data.recent.map((r: any) => (
-                  <tr key={r.id} className="border-t border-zinc-800/60">
+                  <tr key={r.id} className="border-t border-zinc-200/60">
                     <td className="py-1.5 font-mono">{fmtDateTime(r.createdAt)}</td>
                     <td>{label(r.source)}</td>
                     <td className="font-mono">{r.model}</td>
@@ -251,31 +251,31 @@ const AccountsTab: React.FC<{ days: number; onSelect: (id: string) => void }> = 
   }, [days, page, query]);
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   return (
-    <div className="bg-zinc-950 border border-zinc-800 rounded-2xl overflow-hidden">
-      <div className="p-4 border-b border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="bg-zinc-50 border border-zinc-200 rounded-2xl overflow-hidden">
+      <div className="p-4 border-b border-zinc-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 className="text-xs font-bold text-white uppercase font-mono">Accounts by AI usage</h3>
-          <p className="text-[11px] text-zinc-400">Every customer account that used Gemini in this period. Click one for its breakdown.</p>
+          <h3 className="text-xs font-bold text-black uppercase font-mono">Accounts by AI usage</h3>
+          <p className="text-[11px] text-zinc-600">Every customer account that used Gemini in this period. Click one for its breakdown.</p>
         </div>
         <div className="w-full sm:w-64 relative">
           <Search className="h-3.5 w-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Email, name or account id" aria-label="Search accounts"
-            className="w-full pl-8 pr-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-500" />
+            className="w-full pl-8 pr-3 py-1.5 bg-zinc-100 border border-zinc-200 rounded-xl text-xs text-black placeholder-zinc-500 focus:outline-none focus:border-zinc-500" />
         </div>
       </div>
       {error && <div className="p-4"><ErrorBox message={error} /></div>}
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs text-zinc-300 min-w-[720px]">
-          <thead className="bg-black text-[11px] uppercase tracking-wider text-zinc-400 font-mono border-b border-zinc-800">
+        <table className="w-full text-left text-xs text-zinc-700 min-w-[720px]">
+          <thead className="bg-white text-[11px] uppercase tracking-wider text-zinc-600 font-mono border-b border-zinc-200">
             <tr><th className="px-5 py-3">Account</th><th className="px-4 py-3 text-right">Tokens</th><th className="px-4 py-3 text-right">On their own key</th><th className="px-4 py-3 text-right">Requests</th><th className="px-4 py-3 text-right">Est. cost (our key)</th></tr>
           </thead>
-          <tbody className="divide-y divide-zinc-800/60">
+          <tbody className="divide-y divide-zinc-200/60">
             {!data && !error && <tr><td colSpan={5}><Loading /></td></tr>}
             {data && data.accounts.length === 0 && <tr><td colSpan={5} className="text-center py-10 text-zinc-500">No account used AI in this period{query ? ' matching the search' : ''}.</td></tr>}
             {data?.accounts.map((a) => (
-              <tr key={a.userId} onClick={() => onSelect(a.userId)} className="hover:bg-zinc-900/40 cursor-pointer">
+              <tr key={a.userId} onClick={() => onSelect(a.userId)} className="hover:bg-zinc-100/40 cursor-pointer">
                 <td className="px-5 py-3 min-w-0">
-                  <div className="text-zinc-100 font-medium break-all">{a.deleted ? 'Deleted account' : (a.fullName || a.email)}</div>
+                  <div className="text-zinc-900 font-medium break-all">{a.deleted ? 'Deleted account' : (a.fullName || a.email)}</div>
                   <div className="text-[11px] text-zinc-500 break-all">{a.email || a.userId}</div>
                 </td>
                 <td className="px-4 py-3 text-right font-mono">{fmtTokens(a.totalTokens)}</td>
@@ -288,10 +288,10 @@ const AccountsTab: React.FC<{ days: number; onSelect: (id: string) => void }> = 
         </table>
       </div>
       {data && data.total > data.pageSize && (
-        <div className="flex items-center justify-end gap-2 p-3 border-t border-zinc-800 text-xs text-zinc-400">
-          <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="p-1.5 rounded-lg border border-zinc-800 disabled:opacity-40" aria-label="Previous page"><ChevronLeft className="h-3.5 w-3.5" /></button>
+        <div className="flex items-center justify-end gap-2 p-3 border-t border-zinc-200 text-xs text-zinc-600">
+          <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="p-1.5 rounded-lg border border-zinc-200 disabled:opacity-40" aria-label="Previous page"><ChevronLeft className="h-3.5 w-3.5" /></button>
           <span>Page {page} of {pages}</span>
-          <button disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className="p-1.5 rounded-lg border border-zinc-800 disabled:opacity-40" aria-label="Next page"><ChevronRight className="h-3.5 w-3.5" /></button>
+          <button disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className="p-1.5 rounded-lg border border-zinc-200 disabled:opacity-40" aria-label="Next page"><ChevronRight className="h-3.5 w-3.5" /></button>
         </div>
       )}
     </div>
@@ -337,22 +337,22 @@ const PriceListTab: React.FC<{ pricing: OverviewResponse['pricing']; models: str
     <input
       inputMode="decimal" disabled={!canEdit} value={draft[m]?.[k] ?? ''} aria-label={`${m} ${k}`}
       onChange={(e) => setDraft((d) => ({ ...d, [m]: { ...d[m], [k]: e.target.value } }))}
-      className="w-24 px-2 py-1 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-white font-mono text-right disabled:opacity-60"
+      className="w-24 px-2 py-1 bg-zinc-100 border border-zinc-200 rounded-lg text-xs text-black font-mono text-right disabled:opacity-60"
     />
   );
   return (
     <div className={card}>
-      <h3 className="text-xs font-bold text-white uppercase font-mono">AI price list (USD per 1 million tokens)</h3>
-      <p className="text-[11px] text-zinc-400 mt-1 mb-4 leading-relaxed">
+      <h3 className="text-xs font-bold text-black uppercase font-mono">AI price list (USD per 1 million tokens)</h3>
+      <p className="text-[11px] text-zinc-600 mt-1 mb-4 leading-relaxed">
         Enter the prices from your Google AI billing page for each model. Audio prices are optional (the text price is used when empty).
         A model without a price shows "Set prices" instead of a guessed cost. Only usage on Claritiy's key is priced.
         {pricing.updatedAt && ` Last changed ${fmtDateTime(pricing.updatedAt)} by ${pricing.updatedBy}.`}
       </p>
       <div className="overflow-x-auto">
-        <table className="w-full text-xs text-zinc-300 min-w-[640px]">
-          <thead className="text-[11px] uppercase text-zinc-400 font-mono"><tr><th className="text-left py-1.5">Model</th><th className="text-right">Input</th><th className="text-right">Output</th><th className="text-right">Audio in</th><th className="text-right">Audio out</th></tr></thead>
+        <table className="w-full text-xs text-zinc-700 min-w-[640px]">
+          <thead className="text-[11px] uppercase text-zinc-600 font-mono"><tr><th className="text-left py-1.5">Model</th><th className="text-right">Input</th><th className="text-right">Output</th><th className="text-right">Audio in</th><th className="text-right">Audio out</th></tr></thead>
           <tbody>{Object.keys(draft).sort().map((m) => (
-            <tr key={m} className="border-t border-zinc-800/60">
+            <tr key={m} className="border-t border-zinc-200/60">
               <td className="py-2 font-mono break-all pr-3">{m}</td>
               <td className="text-right">{field(m, 'inputPerM')}</td>
               <td className="text-right">{field(m, 'outputPerM')}</td>
@@ -367,20 +367,20 @@ const PriceListTab: React.FC<{ pricing: OverviewResponse['pricing']; models: str
         <div className="mt-4 space-y-3">
           <div className="flex flex-wrap gap-2">
             <input value={newModel} onChange={(e) => setNewModel(e.target.value)} placeholder="Add a model name" aria-label="New model name"
-              className="flex-1 min-w-[12rem] px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-xl text-xs text-white" />
+              className="flex-1 min-w-[12rem] px-3 py-1.5 bg-zinc-100 border border-zinc-200 rounded-xl text-xs text-black" />
             <button
               onClick={() => { const m = newModel.trim(); if (m && !draft[m]) setDraft((d) => ({ ...d, [m]: { inputPerM: '', outputPerM: '', audioInputPerM: '', audioOutputPerM: '' } })); setNewModel(''); }}
-              className="px-3 py-1.5 rounded-xl border border-zinc-700 text-xs text-zinc-200 hover:bg-zinc-900">Add model</button>
+              className="px-3 py-1.5 rounded-xl border border-zinc-300 text-xs text-zinc-800 hover:bg-zinc-100">Add model</button>
           </div>
           <div className="flex flex-wrap gap-2">
             <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for the change (required)" aria-label="Reason"
-              className="flex-1 min-w-[12rem] px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-xl text-xs text-white" />
+              className="flex-1 min-w-[12rem] px-3 py-1.5 bg-zinc-100 border border-zinc-200 rounded-xl text-xs text-black" />
             <button onClick={save} disabled={busy || reason.trim().length < 3}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white text-black text-xs font-semibold disabled:opacity-40">
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-black text-white text-xs font-semibold disabled:opacity-40">
               <Save className="h-3.5 w-3.5" /> {busy ? 'Saving…' : 'Save price list'}
             </button>
           </div>
-          {msg && <p className={`text-xs ${msg.ok ? 'text-emerald-400' : 'text-red-400'}`}>{msg.text}</p>}
+          {msg && <p className={`text-xs ${msg.ok ? 'text-emerald-600' : 'text-red-600'}`}>{msg.text}</p>}
         </div>
       ) : (
         <p className="mt-4 text-[11px] text-zinc-500">Only staff with the Settings permission can change prices.</p>
@@ -391,12 +391,12 @@ const PriceListTab: React.FC<{ pricing: OverviewResponse['pricing']; models: str
 
 const Loading = () => (
   <div className="text-center py-10 text-zinc-500 text-xs">
-    <div className="h-5 w-5 border-2 border-white/20 border-t-white rounded-full animate-spin mx-auto mb-2" />Loading…
+    <div className="h-5 w-5 border-2 border-black/20 border-t-black rounded-full animate-spin mx-auto mb-2" />Loading…
   </div>
 );
 const ErrorBox: React.FC<{ message: string }> = ({ message }) => (
-  <div className="p-4 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-xs flex items-center gap-2">
-    <AlertTriangle className="h-4 w-4 text-red-400 shrink-0" /><span className="break-words">{message}</span>
+  <div className="p-4 rounded-xl bg-zinc-100 border border-zinc-300 text-black text-xs flex items-center gap-2">
+    <AlertTriangle className="h-4 w-4 text-red-600 shrink-0" /><span className="break-words">{message}</span>
   </div>
 );
 
@@ -436,24 +436,24 @@ export const AiUsagePage: React.FC<{ onSelectCustomer?: (id: string) => void; ch
     <div className="space-y-5 max-w-full">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-bold text-white flex items-center gap-2"><Sparkles className="h-5 w-5" /> AI Usage (Gemini)</h1>
-          <p className="text-xs text-zinc-400 mt-1">Tokens as reported by Google, per account and feature. Days are IST. Costs are estimates from your price list; Google's bill is final.</p>
+          <h1 className="text-xl font-bold text-black flex items-center gap-2"><Sparkles className="h-5 w-5" /> AI Usage (Gemini)</h1>
+          <p className="text-xs text-zinc-600 mt-1">Tokens as reported by Google, per account and feature. Days are IST. Costs are estimates from your price list; Google's bill is final.</p>
         </div>
         <div className="flex items-center gap-2">
           <select value={days} onChange={(e) => { setDays(Number(e.target.value)); setAccount(null); }} aria-label="Period"
-            className="px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-xs text-zinc-200">
+            className="px-3 py-2 bg-zinc-100 border border-zinc-200 rounded-xl text-xs text-zinc-800">
             <option value={1}>Today</option><option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={90}>Last 90 days</option>
           </select>
-          <button onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 px-3.5 py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 rounded-xl text-xs">
+          <button onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 border border-zinc-200 rounded-xl text-xs">
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
           </button>
         </div>
       </div>
 
-      <div className="flex gap-1 overflow-x-auto border-b border-zinc-800" role="tablist">
+      <div className="flex gap-1 overflow-x-auto border-b border-zinc-200" role="tablist">
         {tabs.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => { setTab(t.id); setAccount(null); }}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs whitespace-nowrap border-b-2 -mb-px ${tab === t.id ? 'border-white text-white' : 'border-transparent text-zinc-400 hover:text-zinc-200'}`}>
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs whitespace-nowrap border-b-2 -mb-px ${tab === t.id ? 'border-black text-black' : 'border-transparent text-zinc-600 hover:text-zinc-800'}`}>
             <t.icon className="h-3.5 w-3.5" />{t.label}
           </button>
         ))}
