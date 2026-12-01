@@ -34,7 +34,7 @@ Core: `NODE_ENV`, `PORT`, `PUBLIC_URL`, `PUBLIC_IP`, `FRONTEND_URL`, `ADMIN_ORIG
 Supabase / auth: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXTAUTH_SECRET`
 
 AI models: `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `GOOGLE_GENAI_API_KEY`, `GEMINI_API_VERSION`, `GEMINI_REALTIME_MODEL`, `GEMINI_BUILDER_MODEL`, `GEMINI_HTTP_BASE`, `GEMINI_WS_BASE`, `REPORT_ANALYSIS_MODEL`, `OPENAI_API_KEY`, `OPENAI_REALTIME_MODEL`
-Website chatbot: `WEBSITE_CHAT_GEMINI_API_KEY` (optional; a Gemini key from the Google account that should pay for the website assistant; without it the platform key is used). Usage per account/feature: admin console > AI Usage.
+Website chatbot: `WEBSITE_CHAT_GEMINI_API_KEY` (optional; a Gemini key from the Google account that should pay for the website assistant; without it the platform key is used). Usage per account/feature: admin console > AI Usage. Optional `SITE_CHAT_THINKING` = minimal|low|medium|high (default low: faster answers).
 
 Carriers: `VOBIZ_API_URL`, `VOBIZ_AUTH_ID`, `VOBIZ_AUTH_TOKEN`, `VOBIZ_APPLICATION_ID`, `VOBIZ_FROM_NUMBER`, `VOBIZ_WEBHOOK_SECRET`, `PLIVO_API_BASE`, `PLIVO_AUTH_ID`, `PLIVO_AUTH_TOKEN`, `PLIVO_APP_ID`, `TELEPHONY_AUTH_TOKEN`, `OUTBOUND_ALLOWED_COUNTRY_CODES` (optional; comma-separated calling codes besides 91 that single calls may dial, e.g. `971,65`; default: India only — toll-fraud guard)
 
