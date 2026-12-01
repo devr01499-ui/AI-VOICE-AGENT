@@ -10,6 +10,8 @@ import { MicStream, PcmPlayer } from '../../lib/voiceAudio';
  */
 
 type Msg = { role: 'user' | 'assistant'; text: string; sources?: Array<{ title: string; url: string }> };
+/** What the assistant learned in the conversation, used to fill the contact form. */
+export type LeadPrefill = { name?: string; company?: string; need?: string; preferredTime?: string };
 interface ChatConfig {
   enabled: boolean;
   voiceEnabled: boolean;
@@ -52,6 +54,66 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return body.data as T;
 }
 
+type Answer = { reply: string; sources: Msg['sources']; leadIntent: boolean; form?: LeadPrefill };
+
+/**
+ * Asks a question and reads the answer as it streams (server-sent events: delta… then done).
+ * Limits and errors before the answer starts come back as plain JSON and are handled the same way.
+ */
+async function streamMessage(body: object, onText: (soFar: string) => void): Promise<Answer> {
+  const res = await fetch(`${API_BASE}/api/v2/site-chat/message`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+    body: JSON.stringify(body),
+    credentials: 'omit',
+  });
+  if (!(res.headers.get('content-type') || '').includes('text/event-stream')) {
+    const b = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(b?.message || 'Something went wrong. Please try again.');
+    return b.data as Answer;
+  }
+  let soFar = '';
+  let final: Answer | null = null;
+  let failure: string | null = null;
+  const handle = (block: string) => {
+    const ev = /^event: (.*)$/m.exec(block)?.[1];
+    const data = /^data: (.*)$/m.exec(block)?.[1];
+    if (!ev || !data) return;
+    let j: any;
+    try { j = JSON.parse(data); } catch { return; }
+    if (ev === 'delta' && typeof j.text === 'string') {
+      soFar += j.text;
+      onText(soFar);
+    } else if (ev === 'done') final = j.data;
+    else if (ev === 'error') failure = j.message || 'Something went wrong. Please try again.';
+  };
+  const drain = (buf: string) => {
+    let rest = buf;
+    for (let i = rest.indexOf('\n\n'); i >= 0; i = rest.indexOf('\n\n')) {
+      handle(rest.slice(0, i));
+      rest = rest.slice(i + 2);
+    }
+    return rest;
+  };
+  if (res.body && typeof res.body.getReader === 'function') {
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf = drain(buf + dec.decode(value, { stream: true }));
+    }
+    if (buf.trim()) handle(buf);
+  } else {
+    const rest = drain(await res.text());
+    if (rest.trim()) handle(rest);
+  }
+  if (failure) throw new Error(failure);
+  if (!final) throw new Error('The answer was interrupted. Please try again.');
+  return final;
+}
+
 /** Turns "/pricing" style paths in answers into in-site links. */
 export function linkParts(text: string): Array<{ text: string; path?: string }> {
   const out: Array<{ text: string; path?: string }> = [];
@@ -89,6 +151,11 @@ export default function SiteChatWidget({ onNavigate }: { onNavigate: (path: stri
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showLead, setShowLead] = useState(false);
+  const [prefill, setPrefill] = useState<LeadPrefill>({});
+  const openLead = useCallback((p?: LeadPrefill) => {
+    if (p) setPrefill((old) => ({ ...old, ...Object.fromEntries(Object.entries(p).filter(([, v]) => v)) }));
+    setShowLead(true);
+  }, []);
   const [voice, setVoice] = useState<VoiceState>('off');
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
@@ -123,19 +190,29 @@ export default function SiteChatWidget({ onNavigate }: { onNavigate: (path: stri
   const send = async (text: string) => {
     const q = text.trim();
     if (!q || busy) return;
-    if (/^(i want a demo|book a demo|talk to sales)$/i.test(q)) setShowLead(true);
+    if (/^(i want a demo|book a demo|talk to sales)$/i.test(q)) openLead();
     const history = messages.filter((m) => m !== WELCOME).map((m) => ({ role: m.role, text: m.text })).slice(-12);
     setMessages((m) => [...m, { role: 'user', text: q }]);
     setInput('');
     setBusy(true);
     setError(null);
-    try {
-      const r = await api<{ reply: string; sources: Msg['sources']; leadIntent: boolean }>('/message', {
-        method: 'POST',
-        body: JSON.stringify({ message: q, history, conversationId: conversationId.current }),
+    // The answer streams in: one assistant bubble grows as the words arrive, then the final answer replaces it.
+    let started = false;
+    const show = (text: string, extra?: Partial<Msg>) => {
+      // Decided here, not inside the state update (which runs later): the first piece adds the bubble.
+      const append = !started;
+      started = true;
+      setMessages((m) => {
+        if (append) return [...m, { role: 'assistant', text, ...extra }];
+        const last = m[m.length - 1];
+        return [...m.slice(0, -1), { ...last, text, ...extra }];
       });
-      setMessages((m) => [...m, { role: 'assistant', text: r.reply, sources: r.sources }]);
-      if (r.leadIntent) setShowLead(true);
+    };
+    try {
+      const r = await streamMessage({ message: q, history, conversationId: conversationId.current }, (soFar) => show(soFar));
+      show(r.reply, { sources: r.sources });
+      if (r.leadIntent) openLead(r.form);
+      else if (r.form) setPrefill((old) => ({ ...old, ...Object.fromEntries(Object.entries(r.form!).filter(([, v]) => v)) }));
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -204,16 +281,19 @@ export default function SiteChatWidget({ onNavigate }: { onNavigate: (path: stri
           setAssistantTalking(false);
         } else if (e.event === 'transcript' && e.text) {
           const role: 'user' | 'assistant' = e.role === 'user' ? 'user' : 'assistant';
+          // Decide now (not inside the state update, which runs later): continue this speaker's bubble
+          // only if the previous caption piece was theirs; otherwise start a new bubble.
+          const continues = lastRole === role;
+          lastRole = role;
           setMessages((m) => {
             const last = m[m.length - 1];
-            if (last && lastRole === role && last.role === role) return [...m.slice(0, -1), { ...last, text: `${last.text}${e.text}` }];
+            if (continues && last && last.role === role) return [...m.slice(0, -1), { ...last, text: `${last.text}${e.text}` }];
             return [...m, { role, text: String(e.text).trimStart() }];
           });
-          lastRole = role;
         } else if (e.event === 'turn_complete') {
           lastRole = null;
         } else if (e.event === 'lead_form') {
-          setShowLead(true);
+          openLead(e.form);
         } else if (e.event === 'ended' || e.event === 'error') {
           stopVoice(e.message || 'Voice chat ended.');
         }
@@ -294,7 +374,7 @@ export default function SiteChatWidget({ onNavigate }: { onNavigate: (path: stri
               <div className="flex items-center gap-2 text-xs text-[#5E5D57]"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> Thinking…</div>
             )}
             {error && <div role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</div>}
-            {showLead && <LeadForm config={config} conversationId={conversationId.current} channel={voice === 'off' ? 'chat' : 'voice'} onDone={() => setShowLead(false)} />}
+            {showLead && <LeadForm key={JSON.stringify(prefill)} config={config} prefill={prefill} conversationId={conversationId.current} channel={voice === 'off' ? 'chat' : 'voice'} onDone={() => setShowLead(false)} />}
           </div>
 
           {voice !== 'off' ? (
@@ -350,8 +430,15 @@ export default function SiteChatWidget({ onNavigate }: { onNavigate: (path: stri
   );
 }
 
-function LeadForm({ config, conversationId, channel, onDone }: { config: ChatConfig; conversationId: string; channel: 'chat' | 'voice'; onDone: () => void }) {
-  const [form, setForm] = useState({ name: '', phone: '', email: '', company: '', message: '' });
+function LeadForm({ config, prefill, conversationId, channel, onDone }: { config: ChatConfig; prefill: LeadPrefill; conversationId: string; channel: 'chat' | 'voice'; onDone: () => void }) {
+  const [form, setForm] = useState({
+    name: prefill.name || '',
+    phone: '',
+    email: '',
+    company: prefill.company || '',
+    message: prefill.need || '',
+    preferredTime: prefill.preferredTime || '',
+  });
   const [consent, setConsent] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -392,12 +479,14 @@ function LeadForm({ config, conversationId, channel, onDone }: { config: ChatCon
   const field = 'w-full rounded-lg border border-[#CBC8BE] bg-[#EBE9E2] px-3 py-2 text-sm focus:outline-none focus:border-[#121212]';
   return (
     <form onSubmit={submit} className="rounded-2xl border border-[#CBC8BE] bg-white/70 p-4 space-y-2.5" data-testid="site-chat-lead-form" aria-label="Contact details">
-      <div className="text-sm font-semibold">Leave your details and we'll reach out</div>
+      <div className="text-sm font-semibold">Book your free demo</div>
+      <p className="text-[11.5px] text-[#5E5D57] -mt-1">{prefill.name || prefill.need ? "I've filled in what you told me. Add your phone or email and tick the box." : "Leave your details and we'll reach out."}</p>
       <input aria-label="Name" required maxLength={120} placeholder="Your name *" value={form.name} onChange={set('name')} className={field} autoComplete="name" />
       <input aria-label="Phone" maxLength={32} placeholder="Phone (+91…)" value={form.phone} onChange={set('phone')} className={field} autoComplete="tel" inputMode="tel" />
       <input aria-label="Email" type="email" maxLength={254} placeholder="Email" value={form.email} onChange={set('email')} className={field} autoComplete="email" />
       <input aria-label="Company" maxLength={160} placeholder="Company (optional)" value={form.company} onChange={set('company')} className={field} autoComplete="organization" />
       <textarea aria-label="What do you need?" maxLength={1000} rows={2} placeholder="What do you need? (optional)" value={form.message} onChange={set('message')} className={`${field} resize-none`} />
+      <input aria-label="Best time to call" maxLength={120} placeholder="Best time to call (optional, e.g. 9 am to 12 noon)" value={form.preferredTime} onChange={set('preferredTime')} className={field} />
       <label className="flex items-start gap-2 text-[11.5px] leading-snug text-[#3E3D39]">
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#121212]" required aria-label="I agree to be contacted" />
         <span>{config.consent.text}</span>

@@ -26,7 +26,13 @@ export interface TextGenerationRequest {
   timeoutMs: number;
   /** Earlier turns of a conversation (oldest first); `prompt` is the newest user turn. */
   history?: ChatTurn[];
+  /** How long the model may think before answering (less = faster first word). Omitted = model default. */
+  thinking?: ThinkingLevel;
+  /** Streaming: called with each new piece of text as the model writes it. */
+  onDelta?: (text: string) => void;
 }
+
+export type ThinkingLevel = 'minimal' | 'low' | 'medium' | 'high';
 
 export interface ChatTurn {
   role: 'user' | 'model';
@@ -61,18 +67,36 @@ const geminiTransport: TextModelTransport = {
           temperature: req.temperature,
           maxOutputTokens: req.maxOutputTokens,
           ...(req.json ? { responseMimeType: 'application/json' } : {}),
-        },
+          ...(req.thinking ? { thinkingConfig: { thinkingLevel: req.thinking } } : {}),
+        } as any,
       },
       { timeout: req.timeoutMs },
     );
-    const result = req.history && req.history.length
-      ? await model.generateContent({
+    const request = req.history && req.history.length
+      ? {
           contents: [
             ...req.history.map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
             { role: 'user', parts: [{ text: req.prompt }] },
           ],
-        })
-      : await model.generateContent(req.prompt);
+        }
+      : { contents: [{ role: 'user', parts: [{ text: req.prompt }] }] };
+    if (req.onDelta) {
+      const streamed = await model.generateContentStream(request);
+      let text = '';
+      for await (const chunk of streamed.stream) {
+        let piece = '';
+        try { piece = chunk.text(); } catch { piece = ''; }
+        if (piece) {
+          text += piece;
+          req.onDelta(piece);
+        }
+      }
+      const final = await streamed.response;
+      const blocked = final.promptFeedback?.blockReason;
+      if (blocked && !text) throw new TextModelError('blocked', `Request blocked by the model safety filter (${blocked}).`);
+      return { text, usage: (final as any).usageMetadata ?? null };
+    }
+    const result = await model.generateContent(request);
     const blockReason = result.response.promptFeedback?.blockReason;
     if (blockReason) throw new TextModelError('blocked', `Request blocked by the model safety filter (${blockReason}).`);
     return { text: result.response.text(), usage: (result.response as any).usageMetadata ?? null };
@@ -162,6 +186,10 @@ export interface GenerateTextOptions {
   usageSource?: GeminiUsageSource;
   /** Call id or conversation id stored with the usage record. */
   usageRefId?: string;
+  /** Shorter thinking = faster answers. Dropped automatically if a model refuses the setting. */
+  thinking?: ThinkingLevel;
+  /** Streaming: each new piece of text. A stream that already sent text is never retried (no duplicates). */
+  onDelta?: (text: string) => void;
 }
 
 /** Turns from the browser into a valid conversation: known roles, text only, size-capped, starting with the user. */
@@ -196,6 +224,9 @@ export async function generateText(opts: GenerateTextOptions): Promise<{ text: s
   const apiKey = resolved.key;
 
   let lastKind: TextModelErrorKind = 'unavailable';
+  let thinking = opts.thinking;
+  let streamed = false;
+  const onDelta = opts.onDelta ? (t: string) => { streamed = true; opts.onDelta!(t); } : undefined;
   for (const model of (opts.models && opts.models.length ? opts.models : textModelCandidates())) {
     for (let attempt = 1; attempt <= 2; attempt++) {
       const started = Date.now();
@@ -212,6 +243,8 @@ export async function generateText(opts: GenerateTextOptions): Promise<{ text: s
             json: opts.json ?? false,
             timeoutMs,
             ...(opts.history && opts.history.length ? { history: opts.history } : {}),
+            ...(thinking ? { thinking } : {}),
+            ...(onDelta ? { onDelta } : {}),
           }),
           timeoutMs + 1_000,
         );
@@ -232,6 +265,15 @@ export async function generateText(opts: GenerateTextOptions): Promise<{ text: s
         lastKind = classify(err);
         logger.warn('textModel: attempt failed', { purpose: opts.purpose, model, attempt, kind: lastKind, ms: Date.now() - started });
         if (lastKind === 'blocked') throw new TextModelError('blocked', 'The AI model declined this request.');
+        // Part of the answer already reached the visitor: a retry would repeat it.
+        if (streamed) throw new TextModelError(lastKind, 'The AI model stopped mid-answer.');
+        // A model that does not accept the thinking setting: same model again without it.
+        if (thinking && /thinking/i.test(String((err as any)?.message || err))) {
+          logger.warn('textModel: model refused the thinking setting; retrying without it', { purpose: opts.purpose, model });
+          thinking = undefined;
+          attempt--;
+          continue;
+        }
         if (attempt === 1) await new Promise((r) => setTimeout(r, 400));
       }
     }

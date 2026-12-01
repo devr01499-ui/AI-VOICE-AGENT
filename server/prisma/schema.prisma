@@ -1657,6 +1657,8 @@ model SiteChatLead {
   email          String?
   company        String?
   message        String?
+  /// When the visitor wants to be called, in their words (e.g. "9 am to 12 noon").
+  preferredTime  String?   @map("preferred_time")
   channel        String    @default("chat") // chat | voice
   conversationId String?   @map("conversation_id")
   consentText    String    @map("consent_text")

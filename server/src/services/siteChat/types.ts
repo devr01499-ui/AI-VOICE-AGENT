@@ -23,6 +23,8 @@ export interface SiteChatSettings {
   voiceMinutesPerDay: number;
   /** Voice conversations at the same time (protects the voice server and the Gemini key). */
   maxConcurrentVoice: number;
+  /** Voice of the website assistant (one of SITE_CHAT_VOICES). */
+  voiceName: string;
   /** Extra answers the owner adds (question + answer), used like website passages. */
   extraKnowledge: Array<{ q: string; a: string }>;
 }

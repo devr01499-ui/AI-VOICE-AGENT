@@ -6,7 +6,14 @@ import { prisma } from '../../lib/prisma';
 import { withAudit } from '../../admin/audit';
 import type { StaffContext } from '../../middleware/requireStaff';
 import { logger } from '../../utils/logger';
+import { RECOMMENDED_VOICES_BY_LANGUAGE } from '../../utils/personaPrompt';
 import type { SiteChatSettings } from './types';
+
+/** Voices tested for English and Hindi (the languages most visitors use). */
+export const SITE_CHAT_VOICES: readonly string[] = Array.from(new Set(['en', 'hi'].flatMap((l) => [
+  ...(RECOMMENDED_VOICES_BY_LANGUAGE[l]?.female ?? []),
+  ...(RECOMMENDED_VOICES_BY_LANGUAGE[l]?.male ?? []),
+])));
 
 export const SITE_CHAT_SETTING_KEY = 'platform.siteChat';
 
@@ -19,6 +26,7 @@ export const DEFAULT_SITE_CHAT_SETTINGS: Readonly<SiteChatSettings> = Object.fre
   voicePerVisitorPerDay: 5,
   voiceMinutesPerDay: 120,
   maxConcurrentVoice: 3,
+  voiceName: 'Aoede',
   extraKnowledge: [],
 });
 
@@ -40,6 +48,7 @@ function merge(stored: any): SiteChatSettings {
   if (!stored || typeof stored !== 'object') return out;
   if (typeof stored.enabled === 'boolean') out.enabled = stored.enabled;
   if (typeof stored.voiceEnabled === 'boolean') out.voiceEnabled = stored.voiceEnabled;
+  if (typeof stored.voiceName === 'string' && SITE_CHAT_VOICES.includes(stored.voiceName)) out.voiceName = stored.voiceName;
   for (const [k, [lo, hi]] of Object.entries(LIMITS)) {
     const v = stored[k];
     if (typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi) (out as any)[k] = v;
@@ -79,6 +88,10 @@ export function validateSiteChatSettings(input: any, current: SiteChatSettings):
       if (typeof input[k] !== 'boolean') errors.push(`${k} must be true or false.`);
       else next[k] = input[k];
     }
+  }
+  if ('voiceName' in input) {
+    if (typeof input.voiceName !== 'string' || !SITE_CHAT_VOICES.includes(input.voiceName)) errors.push(`voiceName must be one of: ${SITE_CHAT_VOICES.join(', ')}.`);
+    else next.voiceName = input.voiceName;
   }
   for (const [k, [lo, hi]] of Object.entries(LIMITS)) {
     if (!(k in input)) continue;

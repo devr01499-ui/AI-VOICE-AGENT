@@ -107,7 +107,7 @@ test('voice chat: ticket, microphone audio out, assistant audio and captions in,
       ws.send(JSON.stringify({ event: 'audio', data: 'AAAAAAAAAAAAAAAA' }));
       ws.send(JSON.stringify({ event: 'transcript', role: 'assistant', text: 'Namaste! How can I help?' }));
       ws.send(JSON.stringify({ event: 'turn_complete' }));
-      ws.send(JSON.stringify({ event: 'lead_form' }));
+      ws.send(JSON.stringify({ event: 'lead_form', form: { name: 'Ravi', need: 'COD confirmation calls in Hindi', preferredTime: 'after 6 pm' } }));
     }, 300);
   });
   await openAssistant(page);
@@ -115,6 +115,9 @@ test('voice chat: ticket, microphone audio out, assistant audio and captions in,
   await expect(page.getByTestId('site-chat-voice-bar')).toBeVisible();
   await expect(page.getByText('Namaste! How can I help?')).toBeVisible();
   await expect(page.getByTestId('site-chat-lead-form')).toBeVisible();
+  // Filled from what the visitor said; they only add phone/email and consent.
+  await expect(page.getByTestId('site-chat-lead-form').getByLabel('Name')).toHaveValue('Ravi');
+  await expect(page.getByTestId('site-chat-lead-form').getByLabel('Best time to call')).toHaveValue('after 6 pm');
   expect(wsUrl).toContain('ticket=ticket-e2e');
   expect(seen.some((r) => r.url.includes('/site-chat/voice-session') && r.method === 'POST')).toBe(true);
   await expect.poll(() => fromBrowser.filter((m) => m.type === 'audio').length, { timeout: 10_000 }).toBeGreaterThan(2);
@@ -123,6 +126,55 @@ test('voice chat: ticket, microphone audio out, assistant audio and captions in,
   await expect(page.getByTestId('site-chat-voice-bar')).toHaveCount(0);
   expect(fromBrowser.some((m) => m.type === 'end')).toBe(true);
   await expect(page.getByLabel('Your question')).toBeVisible();
+});
+
+test('streaming: the answer grows as it arrives; a demo request fills the form from the conversation', async ({ page }) => {
+  const sse = (ev: string, data: unknown) => `event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`;
+  await stubBackend(page, {
+    '/site-chat/config': (route) => json(route, 200, { data: CONFIG }),
+    '/site-chat/message': (route) => {
+      expect(route.request().headers()['accept']).toContain('text/event-stream');
+      return route.fulfill({
+        status: 200,
+        headers: { 'content-type': 'text/event-stream; charset=utf-8' },
+        body: sse('delta', { text: 'Great choice, Asha! ' }) + sse('delta', { text: 'For a clinic the AI receptionist books ' }) + sse('delta', { text: 'appointments in Hindi and English. ' })
+          + sse('done', { data: { reply: 'Great choice, Asha! For a clinic the AI receptionist books appointments in Hindi and English. I have filled the demo form below for you.', sources: [], leadIntent: true, conversationId: 'c1', form: { name: 'Asha', company: 'Smile Dental', need: 'AI receptionist for a dental clinic', preferredTime: '9 am to 12 noon' } } }),
+      });
+    },
+  });
+  await openAssistant(page);
+  await page.getByLabel('Your question').fill('I run a dental clinic, Smile Dental. Can your team call me between 9 and 12 for a demo? I am Asha.');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('I have filled the demo form below for you.')).toBeVisible();
+  // One assistant bubble for the whole answer (pieces joined, not one bubble per piece).
+  await expect(page.getByText(/^Great choice, Asha!/)).toHaveCount(1);
+  const form = page.getByTestId('site-chat-lead-form');
+  await expect(form).toBeVisible();
+  await expect(form.getByLabel('Name')).toHaveValue('Asha');
+  await expect(form.getByLabel('Company')).toHaveValue('Smile Dental');
+  await expect(form.getByLabel('What do you need?')).toHaveValue('AI receptionist for a dental clinic');
+  await expect(form.getByLabel('Best time to call')).toHaveValue('9 am to 12 noon');
+  await expect(form.getByText("I've filled in what you told me")).toBeVisible();
+});
+
+test('voice greeting after a text answer starts its own bubble (it used to be glued to the text answer)', async ({ page }) => {
+  await setup(page);
+  await page.routeWebSocket(/site-chat\/voice/, (ws) => {
+    ws.onMessage(() => {});
+    ws.send(JSON.stringify({ event: 'ready', maxSeconds: 180 }));
+    setTimeout(() => {
+      ws.send(JSON.stringify({ event: 'transcript', role: 'assistant', text: 'Hello! Welcome to Claritiy Voice.' }));
+      ws.send(JSON.stringify({ event: 'transcript', role: 'assistant', text: ' How can I help?' }));
+      ws.send(JSON.stringify({ event: 'turn_complete' }));
+    }, 300);
+  });
+  await openAssistant(page);
+  await page.getByRole('button', { name: 'What does it cost?' }).click();
+  const textAnswer = page.getByText('The Startup plan is ₹3,799 for 750 minutes.', { exact: false });
+  await expect(textAnswer).toBeVisible();
+  await page.getByRole('button', { name: 'Talk to the assistant' }).click();
+  await expect(page.getByText('Hello! Welcome to Claritiy Voice. How can I help?', { exact: true })).toBeVisible();
+  await expect(textAnswer).not.toContainText('Hello! Welcome');
 });
 
 test('mobile: the assistant fills the screen without sideways scrolling', async ({ page }) => {
