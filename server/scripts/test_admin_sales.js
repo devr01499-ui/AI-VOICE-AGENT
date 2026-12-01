@@ -5,6 +5,8 @@ require('./lib/testDbGuard.cjs'); // MUST stay first: blocks any non-test databa
  *
  *  S1  Overview shows the metered Gemini tokens of the last 30 days (it used to say "not tracked")
  *  S2  Account details (name, contact number, GSTIN): validated, normalised, audited; email locked
+ *  S3  Payment records: one IST date-range/search filter for list, summary and CSV; exact totals,
+ *      refunds, new vs repeat, months, plans, sources, GST, top customers; bad filters are 400
  *
  * Run: npm run test:admin-sales   (part of npm run test:security)
  */
@@ -104,6 +106,68 @@ async function main() {
     assert.ok(!hasPermission('finance', 'customers:edit'), 'finance cannot edit accounts');
   });
 
+  await test('S3 payment records: IST range, search, exact summary, CSV with the same filter', async () => {
+    // January 2020 in IST, far from any other test data. Boundaries: 00:30 IST on 1 Jan is in,
+    // 01:30 IST on 1 Feb is out (both are the previous UTC day).
+    const a = await newUser({ fullName: `Range Alpha ${RUN}` });
+    const b = await newUser({ fullName: `Range Beta ${RUN}` });
+    const pay = (userId, at, amount, extra = {}) => prisma.paymentTransaction.create({ data: { userId, orderId: `order_s3_${crypto.randomUUID()}`, paymentId: `pay_s3_${crypto.randomUUID()}`, planName: 'starter', amount, status: 'completed', source: 'self_serve', createdAt: new Date(at), ...extra } });
+    const a1 = await pay(a, '2019-12-31T19:00:00Z', 800);
+    await prisma.invoice.create({ data: { invoiceNumber: `CV-S3-${RUN}`, userId: a, paymentTransactionId: a1.id, amountInr: 800, subtotalInr: 677.97, gstAmountInr: 122.03, buyerName: 'Alpha', buyerEmail: 'a@example.test', planKey: 'starter', planName: 'starter', minutesCredited: 500 } });
+    await pay(a, '2020-01-15T06:00:00Z', 10799, { planName: 'growth', status: 'refunded', refundedAmount: 10799, source: 'admin' });
+    await pay(b, '2019-06-10T06:00:00Z', 3799, { planName: 'startup' }); // before the range: makes b a repeat customer
+    await pay(b, '2020-01-20T06:00:00Z', 3799, { planName: 'Startup' }); // checkout stores "Startup": same plan
+    await pay(b, '2020-01-31T20:00:00Z', 499, { planName: 'phone_number' }); // 1 Feb IST: outside
+
+    const range = { from: '2020-01-01', to: '2020-01-31' };
+    const s = await call(h('get', '/payments/summary'), { query: range, staff: OWNER });
+    assert.strictEqual(s.statusCode, 200, JSON.stringify(s.body).slice(0, 400));
+    const d = s.body.data;
+    assert.deepStrictEqual(d.totals, { gross: 15398, refunded: 10799, net: 4599, count: 3, customers: 2, avg: 5132.67 });
+    assert.deepStrictEqual([d.newCustomers.count, d.newCustomers.gross], [1, 800], 'only a1 is a first-ever payment');
+    assert.deepStrictEqual([d.repeatCustomers.count, d.repeatCustomers.gross], [2, 14598]);
+    assert.deepStrictEqual(d.byMonth.map((m) => [m.month, m.net]), [['2020-01', 4599]], 'IST months');
+    assert.deepStrictEqual(d.byPlan.map((p) => [p.plan, p.gross]), [['growth', 10799], ['startup', 3799], ['starter', 800]]);
+    assert.deepStrictEqual(d.bySource.map((p) => [p.source, p.gross]).sort(), [['admin', 10799], ['self_serve', 4599]]);
+    assert.deepStrictEqual(d.gst, { invoices: 1, taxable: 677.97, gst: 122.03, gstOnRefunded: 0, paymentsWithoutInvoice: 2 });
+    assert.deepStrictEqual(d.topCustomers.map((c) => [c.userId, c.net]), [[b, 3799], [a, 800]], 'ranked by net');
+    assert.deepStrictEqual(d.range, range);
+
+    const list = h('get', '/payments');
+    const byEmail = await call(list, { query: { ...range, q: `Range Alpha ${RUN}`.toLowerCase() }, staff: OWNER });
+    assert.strictEqual(byEmail.statusCode, 200);
+    assert.deepStrictEqual(byEmail.body.data.map((p) => p.userId), [a, a], 'customer name search, case-insensitive');
+    const byInvoice = await call(list, { query: { q: `cv-s3-${RUN}` }, staff: OWNER });
+    assert.deepStrictEqual(byInvoice.body.data.map((p) => p.id), [a1.id], 'invoice number search');
+    const byPlan = await call(list, { query: { ...range, plan: 'STARTUP' }, staff: OWNER });
+    assert.strictEqual(byPlan.body.pagination.total, 1, 'plan filter ignores case');
+    const recon = await call(list, { query: { ...range, source: 'reconciliation' }, staff: OWNER });
+    assert.strictEqual(recon.statusCode, 200, 'every stored channel is a valid filter');
+    const refunded = await call(list, { query: { ...range, status: 'refunded' }, staff: OWNER });
+    assert.strictEqual(refunded.body.pagination.total, 1);
+    const searched = await call(h('get', '/payments/summary'), { query: { ...range, q: `Range Beta ${RUN}` }, staff: OWNER });
+    assert.strictEqual(searched.body.data.totals.gross, 3799, 'summary honours the search too');
+
+    for (const bad of [{ from: '2020-02-31' }, { from: '2020-02-01', to: '2020-01-01' }, { status: 'stolen' }, { source: 'cash' }, { from: '01/01/2020' }]) {
+      const r = await call(list, { query: bad, staff: OWNER });
+      assert.strictEqual(r.statusCode, 400, `${JSON.stringify(bad)} -> ${r.statusCode}`);
+      const r2 = await call(h('get', '/payments/summary'), { query: bad, staff: OWNER });
+      assert.strictEqual(r2.statusCode, 400);
+    }
+
+    const csv = await call(h('get', '/exports/:type'), { params: { type: 'payments' }, query: range, staff: OWNER });
+    assert.strictEqual(csv.statusCode, 200, String(csv.body).slice(0, 200));
+    const lines = String(csv.body).replace(/^﻿/, '').split('\n');
+    assert.ok(lines[0].startsWith('ID,PaymentId,PlanName,AmountINR,Status,Source,UserId,CreatedAt,DateIST,OrderId,CustomerEmail'), 'old columns first');
+    const rows = lines.slice(1).filter((l) => l.includes('pay_s3_'));
+    assert.strictEqual(rows.length, 3, 'export uses the same range');
+    assert.ok(rows.some((l) => l.includes(`CV-S3-${RUN}`) && l.includes('122.03')), 'invoice and GST columns');
+
+    const { hasPermission } = require('../dist/admin/permissions');
+    assert.ok(hasPermission('finance', 'payments:analytics') && hasPermission('admin', 'payments:analytics'));
+    assert.ok(!hasPermission('sales', 'payments:analytics') && !hasPermission('support', 'payments:analytics'), 'revenue analysis is not for sales/support');
+  });
+
   console.log(`\nAdmin console sales/CRM: ${passed}/${total} passed`);
 }
 
@@ -111,6 +175,7 @@ main()
   .catch((e) => { console.error(e); total++; })
   .finally(async () => {
     await prisma.geminiUsageEvent.deleteMany({ where: { refId: { startsWith: 's1-' } } }).catch(() => {});
+    await prisma.adminAuditLog.deleteMany({ where: { staffId: OWNER.id } }).catch(() => {});
     for (const id of users) {
       await prisma.invoice.deleteMany({ where: { userId: id } }).catch(() => {});
       await prisma.paymentTransaction.deleteMany({ where: { userId: id } }).catch(() => {});
