@@ -25,6 +25,10 @@ import { LEAD_STATUSES as SITE_CHAT_LEAD_STATUSES, deleteLead as deleteSiteChatL
 import { siteChatApiKey } from '../services/siteChat/SiteChatService';
 import { normalizePhoneNumber } from '../utils/phoneValidator';
 import { parsePaymentFilter, paymentSummary, paymentWhere } from '../admin/paymentAnalytics';
+import { computedDiscountPercent, createPlanPaymentLink, resolveSellablePlan } from '../admin/planLinks';
+
+/** Kept exported from here for existing importers; the implementation lives in admin/planLinks. */
+export { computedDiscountPercent };
 
 /** Built per use, so a test (or a key rotation) that swaps the gateway client is honoured. */
 const billing = () => new BillingService();
@@ -2083,21 +2087,6 @@ export const PLAN_ACCOUNT_TYPES = ['trial', 'starter', 'developer', 'professiona
 const PLAN_KEY_RE = /^[a-z0-9_]{3,40}$/;
 
 /** List price per minute of the built-in plan that grants this tier (best public rate as fallback). */
-function listRatePerMinute(accountType: string): number {
-  const plans = Object.values(PLAN_CONFIG);
-  const tier = plans.find((p) => p.accountType === accountType && p.minutes > 0);
-  if (tier) return tier.price / tier.minutes;
-  return Math.min(...plans.filter((p) => p.accountType !== 'trial' && p.minutes > 0).map((p) => p.price / p.minutes));
-}
-
-/** Discount (0-100, one decimal) of a price for some minutes against the tier's list rate. */
-export function computedDiscountPercent(priceInr: number, minutes: number, accountType: string): number {
-  const list = listRatePerMinute(accountType);
-  if (!(list > 0) || !(minutes > 0)) return 0;
-  const d = (1 - (priceInr / minutes) / list) * 100;
-  return Math.max(0, Math.round(d * 10) / 10);
-}
-
 function builtInPlanList() {
   return Object.entries(PLAN_CONFIG).map(([key, p]) => ({
     key,
@@ -2241,18 +2230,6 @@ adminRouter.patch('/plans/:id', requireStaff('plans:manage'), async (req: StaffA
   }
 });
 
-/** The plan a payment link or assignment may use for this customer, or null. */
-async function resolveSellablePlan(planKey: string, customerUserId: string) {
-  const key = String(planKey || '').trim().toLowerCase();
-  const builtIn = (PLAN_CONFIG as Record<string, typeof PLAN_CONFIG[string]>)[key];
-  if (builtIn) {
-    return { key, name: builtIn.name, priceInr: builtIn.price, minutes: builtIn.minutes, accountType: builtIn.accountType, validityDays: null as number | null, custom: false };
-  }
-  const row = await prisma.planCatalog.findUnique({ where: { key } });
-  if (!row || !row.active || (row.customerUserId && row.customerUserId !== customerUserId)) return null;
-  return { key, name: row.name, priceInr: row.priceInr, minutes: row.minutes, accountType: row.accountType, validityDays: row.validityDays, custom: true };
-}
-
 /**
  * POST /api/v2/admin/payments/create-link
  * Creates a real Razorpay payment link for one customer and one plan. Price and minutes come from
@@ -2276,68 +2253,15 @@ adminRouter.post('/payments/create-link', requireStaff('payment_links:create'), 
   }
 
   try {
-    const customer = await prisma.user.findUnique({ where: { id: customerUserId }, select: { id: true, email: true, fullName: true, contactNumber: true, accountStatus: true } });
-    if (!customer) {
-      res.status(404).json({ error: 'NOT_FOUND', message: 'Customer not found.' });
-      return;
-    }
-    if (customer.accountStatus === 'suspended') {
-      res.status(409).json({ error: 'ACCOUNT_SUSPENDED', message: 'This account is suspended. Restore it before sending a payment link.' });
-      return;
-    }
-    const plan = await resolveSellablePlan(body.planKey, customerUserId);
-    if (!plan) {
-      res.status(400).json({ error: 'PLAN_UNKNOWN', message: 'Unknown or inactive plan, or a custom plan made for another customer.' });
-      return;
-    }
-
-    const amountInr = Math.max(1, Math.round(plan.priceInr * (1 - discountPercent / 100)));
-    // The cap applies to the total discount against list price (a custom plan may already be discounted).
-    const totalDiscount = computedDiscountPercent(amountInr, plan.minutes, plan.accountType);
-    const discountErr = await validateDiscountCap(req.staff!.role, Math.max(discountPercent, totalDiscount));
-    if (discountErr) {
-      res.status(403).json({ error: 'OVER_DISCOUNT_CAP', message: discountErr });
-      return;
-    }
-
-    const expireBy = Math.floor(Date.now() / 1000) + expiresInDays * 86400;
-    const gatewayLink = await billing().createPaymentLink({
-      amountPaise: amountInr * 100,
-      description: `Claritiy Voice ${plan.name} plan (${plan.minutes.toLocaleString('en-IN')} minutes)`.slice(0, 2048),
-      customer: { name: customer.fullName || undefined, email: customer.email, contact: customer.contactNumber || undefined },
-      notes: { userId: customer.id, purpose: 'plan_link', planKey: plan.key, minutes: String(plan.minutes) },
-      expireBy,
+    const { link, testMode } = await createPlanPaymentLink({
+      ...auditBase(req),
+      customerUserId,
+      planKey: body.planKey,
+      discountPercent,
+      expiresInDays,
+      reason,
     });
-
-    const paymentLink = await withAudit(
-      {
-        ...auditBase(req),
-        action: 'payment_links:create',
-        targetType: 'PaymentLink',
-        targetId: gatewayLink.id,
-        customerId: customer.id,
-        reason,
-      },
-      async (tx) => {
-        const link = await tx.paymentLink.create({
-          data: {
-            userId: customer.id,
-            planKey: plan.key,
-            customPlanId: plan.custom ? plan.key : null,
-            amountInr,
-            minutes: plan.minutes,
-            status: 'created',
-            razorpayLinkId: gatewayLink.id,
-            shortUrl: gatewayLink.shortUrl || null,
-            expiresAt: new Date(expireBy * 1000),
-            createdByStaffId: req.staff!.id,
-          },
-        });
-        return { result: link, after: { razorpayLinkId: gatewayLink.id, planKey: plan.key, amountInr, minutes: plan.minutes, discountPercent, testMode: gatewayLink.mock } };
-      }
-    );
-
-    res.status(201).json({ success: true, data: { ...paymentLink, testMode: gatewayLink.mock } });
+    res.status(201).json({ success: true, data: { ...link, testMode } });
   } catch (err: any) {
     if (err?.status && err?.code) {
       res.status(err.status).json({ error: err.code, message: err.message });
