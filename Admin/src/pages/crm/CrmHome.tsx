@@ -1,6 +1,7 @@
 /** CRM Home: my numbers, smart suggestions (what to do next) and today's tasks. */
 import React, { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '../../lib/api';
+import { hasArrays, isRecord, UNEXPECTED_ANSWER } from '../../lib/shape';
 import { useAuth } from '../../context/AuthContext';
 import { fmtDateTime, inr } from '../../lib/format';
 import { ErrorNote } from '../../components/Dialog';
@@ -25,6 +26,11 @@ export const CrmHome: React.FC<CrmViewProps & { stats: Stats | null }> = ({ stat
         adminFetch<{ data: ActivityList }>('/api/v2/admin/crm/activities?when=today&scope=mine&pageSize=50'),
         adminFetch<{ data: ActivityList }>('/api/v2/admin/crm/activities?when=overdue&scope=mine&pageSize=50'),
       ]);
+      // Render only complete answers; anything else is an error note, not a crash (tester audit 2026-12-02).
+      if (!hasArrays(t.data, 'items') || !isRecord(t.data.counts) || !hasArrays(a.data, 'rows') || !hasArrays(o.data, 'rows')) {
+        setError(UNEXPECTED_ANSWER);
+        return;
+      }
       setTips(t.data);
       setToday(a.data);
       setOverdue(o.data);
