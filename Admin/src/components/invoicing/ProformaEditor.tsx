@@ -63,7 +63,7 @@ export const ProformaEditor: React.FC<Props> = ({ open, onClose, onSaved, draft 
     if (!open) return;
     const qs = customer ? `?customerId=${encodeURIComponent(customer.id)}` : '';
     adminFetch<{ data: FormOptions }>(`/api/v2/admin/invoicing/form-options${qs}`)
-      .then((r) => setOptions(r.data))
+      .then((r) => setOptions(r.data && r.data.seller && Array.isArray(r.data.plans) ? r.data : null))
       .catch((err) => setError(err.message || 'Could not load plans.'));
   }, [open, customer]);
 
@@ -94,19 +94,26 @@ export const ProformaEditor: React.FC<Props> = ({ open, onClose, onSaved, draft 
   }), [mode, customer, buyer, gstinState, lines, dueInDays, notes]);
 
   // Live totals from the server (the same maths the PDF uses).
+  // Asked only once the basics are filled in: an empty form would only get 400s (browser console errors).
+  const readyForPreview = /\S+@\S+\.\S+/.test(buyer.email) && buyer.name.trim().length >= 2 && lines.every((l) => (l.kind === 'plan'
+    ? Boolean(l.planKey)
+    : l.description.trim().length >= 2 && Number(l.unitInr) > 0));
   useEffect(() => {
     if (!open) return;
     const seq = ++previewSeq.current;
+    if (!readyForPreview) { setPreview(null); setPreviewError(null); return; }
     const t = setTimeout(() => {
       adminFetch<{ data: any }>('/api/v2/admin/invoicing/proformas/preview', { method: 'POST', body: JSON.stringify(body) })
         .then((r) => { if (seq === previewSeq.current) { setPreview(r.data); setPreviewError(null); } })
         .catch((err) => { if (seq === previewSeq.current) { setPreview(null); setPreviewError(err.message); } });
     }, 450);
     return () => clearTimeout(t);
-  }, [body, open]);
+  }, [body, open, readyForPreview]);
 
   const setLine = (i: number, patch: Partial<LineForm>) => setLines((ls) => ls.map((l, k) => (k === i ? ({ ...l, ...patch } as LineForm) : l)));
   const hasPlan = lines.some((l) => l.kind === 'plan');
+  // "Existing customer" without a chosen account would silently make a lead proforma.
+  const needsCustomer = mode === 'customer' && !customer;
 
   const save = async () => {
     setSaving(true); setError(null);
@@ -252,7 +259,8 @@ export const ProformaEditor: React.FC<Props> = ({ open, onClose, onSaved, draft 
 
         <div className="flex justify-end gap-2">
           <button type="button" className={secondaryBtn} onClick={onClose}>Close</button>
-          <button type="button" className={primaryBtn} disabled={saving || !preview} onClick={save}>{saving ? 'Saving…' : draft ? 'Save draft' : 'Create draft'}</button>
+          {needsCustomer && <span className="self-center text-[11px] text-amber-800">Choose the customer first, or switch to "Lead".</span>}
+          <button type="button" className={primaryBtn} disabled={saving || !preview || needsCustomer} onClick={save}>{saving ? 'Saving…' : draft ? 'Save draft' : 'Create draft'}</button>
         </div>
       </div>
     </Dialog>

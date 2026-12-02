@@ -17,6 +17,8 @@ export default defineConfig([
     "**/test-results/**",
     "**/playwright-report/**",
     "repo/**",
+    // Other sessions' git worktrees (local only): linted in their own checkout, not here.
+    ".claude/**",
     "Frontend/public/**",
     "server/src/generated/**",
     "**/*.min.js",

@@ -48,7 +48,8 @@ export interface Proforma {
   paidAt: string | null;
   paymentMethod: string | null;
   paymentReference: string | null;
-  fulfilment: 'not_needed' | 'pending_account' | 'done';
+  /** needs_review: the plan was switched off before payment; grant the minutes by hand. */
+  fulfilment: 'not_needed' | 'pending_account' | 'done' | 'needs_review';
   cancelledAt: string | null;
   cancelReason: string | null;
   createdByEmail: string;

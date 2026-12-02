@@ -1359,7 +1359,7 @@ model ProformaInvoice {
   /// Razorpay payment id or the offline reference; one payment pays one document.
   paymentReference    String?   @unique @map("payment_reference")
   paidAmountPaise     Int?      @map("paid_amount_paise")
-  /// not_needed | pending_account | done
+  /// not_needed | pending_account | done | needs_review (plan switched off before payment: minutes by hand)
   fulfilment          String    @default("not_needed")
   taxInvoiceEmailedAt DateTime? @map("tax_invoice_emailed_at")
   cancelledAt         DateTime? @map("cancelled_at")

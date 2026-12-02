@@ -21,6 +21,7 @@ require('./lib/testDbGuard.cjs'); // MUST stay first: blocks any non-test databa
  *  I11 CRM approval creates and sends a proforma; a failed send is retried with the same proforma
  *  I12 Not GST-registered (owner 2026-12-02): no GST anywhere, drafts re-saved when it changes; GSTIN turns GST on
  *  I13 Webhook ready: answers before the email (Razorpay 5 s limit); expired/cancelled links; missed plan-link payments reconciled
+ *  I14 Tester audit: reused UTR keeps the live link; no audit for refused attempts; cleared GSTIN beats COMPANY_GSTIN; plan switched off before payment
  *
  * Run: npm run test:invoicing   (part of npm run test:security)
  */
@@ -468,6 +469,45 @@ async function main() {
       gw.payments[`pay_plw_${RUN}`] = { id: `pay_plw_${RUN}`, amount: 100, currency: 'INR', status: 'captured' };
       await reconcilePlanLinks();
       assert.strictEqual((await prisma.paymentLink.findUnique({ where: { id: wrong.link.id } })).status, 'created');
+    });
+    await test('I14 tester audit 2026-12-02: reused UTR never kills the live link; refused attempts are not audited; cleared GSTIN beats COMPANY_GSTIN; a plan switched off before payment still gets its invoice', async () => {
+      // 1+2: a reference already used elsewhere is refused before the customer's online link is touched.
+      const p = await pfm.createProforma({ customerUserId: customer, buyer: { stateCode: '29' }, lines: [{ kind: 'custom', description: 'Live link stays', unitInr: 500 }] }, ctx(ADMIN));
+      const s = await pfm.sendProforma(p.id, {}, ctx(ADMIN));
+      const auditsBefore = await prisma.adminAuditLog.count({ where: { action: 'invoices:offline_payment', targetId: p.id } });
+      await rejects(pfm.recordOfflinePayment(p.id, { method: 'bank_transfer', reference: `UTR${RUN}`, paidOn: new Date().toISOString().slice(0, 10), amountInr: 500 }, ctx(FINANCE)), 409, 'REFERENCE_USED');
+      assert.ok(!gw.cancels.includes(s.proforma.razorpayLinkId), 'the online link was not cancelled');
+      assert.strictEqual((await prisma.proformaInvoice.findUnique({ where: { id: p.id } })).status, 'sent', 'still payable online');
+      assert.strictEqual(await prisma.adminAuditLog.count({ where: { action: 'invoices:offline_payment', targetId: p.id } }), auditsBefore, 'a refused attempt is not logged as a payment');
+
+      // 4: "not registered" saved on purpose wins over a COMPANY_GSTIN left on the server.
+      process.env.COMPANY_GSTIN = '27AAPFU0939F1ZV';
+      try {
+        await seller.updateSellerProfile({ gstin: '', pan: '', reason: 'Not registered' }, ctx(OWNER));
+        assert.strictEqual((await seller.getSellerProfile()).gstin, null, 'cleared GSTIN is not replaced by COMPANY_GSTIN');
+      } finally {
+        delete process.env.COMPANY_GSTIN;
+        await seller.updateSellerProfile({ gstin: SELLER.gstin, pan: SELLER.pan, reason: 'Back to the test seller' }, ctx(OWNER));
+      }
+
+      // 5: a custom plan switched off between sending and payment: invoice issued, minutes flagged for a person.
+      const key = `inv_custom_${RUN}`;
+      await prisma.planCatalog.create({ data: { key, name: 'Custom Clinic', priceInr: 2500, minutes: 700, accountType: 'starter', customerUserId: customer, isPublic: false, active: true, createdBy: 'test' } });
+      try {
+        const cp = await pfm.createProforma({ customerUserId: customer, buyer: { stateCode: '29' }, lines: [{ kind: 'plan', planKey: key }] }, ctx(ADMIN));
+        const cs = await pfm.sendProforma(cp.id, {}, ctx(ADMIN));
+        await prisma.planCatalog.update({ where: { key }, data: { active: false } });
+        const before = await minutesOf(customer);
+        await paidHook(cs.proforma.razorpayLinkId, `pay_gone_${RUN}`, cp.totalPaise);
+        const done = await prisma.proformaInvoice.findUnique({ where: { id: cp.id }, include: { taxInvoice: true } });
+        assert.deepStrictEqual([done.status, done.fulfilment, Boolean(done.taxInvoice)], ['paid', 'needs_review', true], 'invoice issued, flagged for review');
+        assert.strictEqual(await minutesOf(customer), before, 'no minutes from a switched-off plan');
+        assert.ok(await prisma.paymentTransaction.findUnique({ where: { paymentId: `pay_gone_${RUN}` } }), 'payment recorded');
+        await pfm.reconcileProformas();
+        assert.strictEqual(await prisma.invoice.count({ where: { proformaId: cp.id } }), 1, 'no loop, one invoice');
+      } finally {
+        await prisma.planCatalog.deleteMany({ where: { key } });
+      }
     });
   } finally {
     BillingService.setRazorpayClientForTests(null);

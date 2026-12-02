@@ -1207,3 +1207,32 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
   - I5 and I12 now wait for the background email.
   - Results: invoicing 13/13, admin panel 16/16.
 - **Docs:** RUNBOOK "Razorpay webhook" (setup order, events, modes, secret rotation); PROGRESS step 52(b).
+
+## fix/tester-audit (owner 2026-12-02: "check every corner as a tester, find even a single error in the frontend, backend and admin console")
+- **Checks run:**
+  - lint (eslint, as CI runs it);
+  - typecheck and build of all three apps;
+  - all 94 server test scripts one by one, not only the security gate;
+  - npm/pnpm audit of production dependencies;
+  - the full browser suites;
+  - a new console-error sweep over 24 public pages, 17 dashboard sections and 18 admin pages;
+  - a line-by-line review of the newest code (invoicing, webhook, home).
+- **Defects found and fixed:**
+  1. **CI was red on main since the invoicing merge (03bf70f).** The "Typecheck + build" job runs `npm run lint -- --quiet`, and proforma.ts used the banned `{}` type. It now uses `ProformaInvoice`. Lint locally also showed 8 false errors from another session's git worktree under `.claude/`; eslint now ignores `.claude/**`.
+  2. **ws 8.21.0 (high, GHSA-37g9-w4hg-h9qr):** memory exhaustion through unbounded pong responses, on the server that carries call audio over WebSockets. Upgraded to 8.23.0, which has been out 20 days. The audio, playout, stream-isolation, transcript, Plivo, pipeline, demo, latency and call-limit suites all pass on it.
+  3. **Offline payment killed the live pay link on a reused reference.** The Razorpay link was cancelled before the server checked whether the UTR was already recorded on another document. The payment was then refused, leaving the proforma "awaiting payment" with a dead link. The reference is now checked first.
+  4. **Offline payments were audited before they were applied,** so a refused attempt read like a recorded payment. The audit entry is now written after success.
+  5. **A cleared GSTIN fell back to COMPANY_GSTIN,** so the owner could not switch to "not registered" from Seller details while that setting existed on Render. A saved GSTIN field, even an empty one, now decides; the setting is only used before the details were ever saved.
+  6. **A custom plan switched off between sending and payment blocked the invoice.** The money was captured, but fulfilment threw INVALID_PLAN, so no invoice was issued and an alert repeated every 15 minutes. Now the invoice and payment record are issued, the proforma is marked `needs_review`, an [ADMIN_ALERT] fires, and the admin detail tells staff to grant the minutes by hand.
+  7. **New proforma in "Existing customer" mode without a chosen customer** silently created a lead proforma. Create is now disabled, with a hint.
+  8. **The proforma form asked the server for a preview with an empty form,** producing 400 responses that show as browser console errors. It now waits until the basics are filled in.
+  9. **Dashboard Analytics and Knowledge Base crashed on a partial API answer.** They read `summary.totalCalls` and `kbLimits.usage` without checking the shape, so the whole section showed the error screen. Only complete answers are used now; anything else is the empty state. Found by the new console sweep with a stubbed backend.
+  10. **The admin Invoices page crashed on a partial answer** (`options.seller`). Its form options and lists are now shape-checked.
+- **Not fixed:**
+  - cross-spawn 7.0.6 (critical, Windows-only command injection; production runs on Linux), pulled in by the prisma CLI. The only fix, 7.1.x, is 4 days old: apply it on or after 2026-12-12, two weeks after release, with `npm audit fix`.
+  - Admin AI Usage, Sales CRM home and Website leads crash on an empty-list API answer that the real API never sends (they read `t.unpricedModels`, `Object.keys(tips.counts)` and counts). These are hardening candidates in the other session's area, so the admin console sweep spec is not committed until those three are guarded.
+  - The test:street-smart (assembly latency < 1 ms) and test:validation-limits ("answers quickly") timing checks failed once while browser tests loaded the machine. Both pass alone: 0.44 ms, and 8/8.
+- **Tests:**
+  - test_invoicing.js I14 failed on the old build ("the online link was not cancelled") and passes on the fix. Invoicing passes 14/14.
+  - New e2e/console-clean.spec.ts covers public pages and every dashboard section. The dashboard part failed before the fix (Analytics, Knowledge Base) and passes after.
+  - e2e-admin/invoices.spec.ts adds the disabled Create and no-preview-request checks.
