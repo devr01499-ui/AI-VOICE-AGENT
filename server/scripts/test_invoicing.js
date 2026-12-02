@@ -20,6 +20,7 @@ require('./lib/testDbGuard.cjs'); // MUST stay first: blocks any non-test databa
  *  I10 Routes: PDFs (application/pdf, never cached), bad ids 404, plain 400s; roles
  *  I11 CRM approval creates and sends a proforma; a failed send is retried with the same proforma
  *  I12 Not GST-registered (owner 2026-12-02): no GST anywhere, drafts re-saved when it changes; GSTIN turns GST on
+ *  I13 Webhook ready: answers before the email (Razorpay 5 s limit); expired/cancelled links; missed plan-link payments reconciled
  *
  * Run: npm run test:invoicing   (part of npm run test:security)
  */
@@ -120,6 +121,8 @@ async function main() {
     payment_link: { entity: { id: linkId, notes } },
     payment: { entity: { id: payId, amount, currency: 'INR', status: 'captured', order_id: `order_${payId}`, created_at: Math.floor(Date.now() / 1000) } },
   });
+  /** Polls until the condition holds (5 s), else fails. */
+  const waitFor = async (fn, ms = 5000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return; await new Promise((r) => setTimeout(r, 100)); } throw new Error('condition not met in time'); };
   const minutesOf = async (id) => (await prisma.user.findUnique({ where: { id }, select: { minutesRemainingSeconds: true } })).minutesRemainingSeconds;
 
   try {
@@ -232,7 +235,8 @@ async function main() {
       const mins = await minutesOf(customer);
       assert.strictEqual(mins - minsBefore, plan.minutes * 60, 'exactly the plan minutes credited');
       assert.strictEqual((await prisma.paymentLink.findUnique({ where: { id: paid.paymentLinkId } })).status, 'paid', 'link row paid (CRM → Won)');
-      assert.ok(paid.taxInvoiceEmailedAt, 'tax invoice emailed');
+      // The webhook answers first; the email follows a moment later (Razorpay's 5 s limit).
+      await waitFor(async () => Boolean((await prisma.proformaInvoice.findUnique({ where: { id: pf1.id } })).taxInvoiceEmailedAt));
       assert.strictEqual(mails.length, mailsBefore + 1);
       assert.strictEqual(mails[mails.length - 1].attachments[0].filename, `${inv.invoiceNumber}.pdf`);
       // Replay: nothing doubles.
@@ -399,6 +403,7 @@ async function main() {
       const iText = await pdfText((await pfm.taxInvoicePdf(inv.id)).pdf);
       assert.ok(/\bINVOICE\b/.test(iText) && !/TAX INVOICE|PAYMENT RECEIPT/.test(iText), 'titled Invoice');
       assert.ok(/not registered under GST/i.test(iText) && !/CGST|SGST|IGST|incl\. GST/.test(iText), 'no GST on the invoice');
+      await waitFor(async () => mails.length >= mailsBefore + 2);
       assert.strictEqual(mails.length, mailsBefore + 2, 'proforma email + invoice email');
       assert.match(mails[mails.length - 1].subject, /^Invoice CLR-/);
 
@@ -415,6 +420,54 @@ async function main() {
       assert.deepStrictEqual([after.gstMode, after.gstRate, after.taxablePaise, after.cgstPaise + after.sgstPaise], ['intra', 18, 100000, 18000]);
       const opts = await pfm.formOptions(null);
       assert.strictEqual(opts.seller.gstRegistered, true);
+    });
+    await test('I13 webhook ready: answers before the email (5 s limit); expired/cancelled links close at once; a missed plan-link payment is found', async () => {
+      const { handlePaymentLinkClosedForTests } = require('../dist/routes/razorpayWebhook');
+      const { createPlanPaymentLink, reconcilePlanLinks } = require('../dist/admin/planLinks');
+      // A slow email provider must not hold the webhook answer.
+      email.setInvoiceEmailTransportForTests(async (m) => { await new Promise((r) => setTimeout(r, 2500)); mails.push(m); });
+      const p = await pfm.createProforma({ customerUserId: customer, buyer: { stateCode: '29' }, lines: [{ kind: 'custom', description: 'Webhook speed', unitInr: 900 }] }, ctx(ADMIN));
+      email.setInvoiceEmailTransportForTests(async (m) => { mails.push(m); });
+      const s = await pfm.sendProforma(p.id, {}, ctx(ADMIN));
+      email.setInvoiceEmailTransportForTests(async (m) => { await new Promise((r) => setTimeout(r, 2500)); mails.push(m); });
+      const t0 = Date.now();
+      await paidHook(s.proforma.razorpayLinkId, `pay_fast_${RUN}`, p.totalPaise);
+      const tookMs = Date.now() - t0;
+      const right = await prisma.proformaInvoice.findUnique({ where: { id: p.id }, include: { taxInvoice: true } });
+      assert.ok(right.status === 'paid' && right.taxInvoice, 'paid and invoiced before answering');
+      assert.ok(tookMs < 2500, `answered in ${tookMs} ms, without waiting for the 2.5 s email`);
+      assert.strictEqual(right.taxInvoiceEmailedAt, null, 'email still on its way');
+      await new Promise((r) => setTimeout(r, 3500));
+      assert.ok((await prisma.proformaInvoice.findUnique({ where: { id: p.id } })).taxInvoiceEmailedAt, 'email sent afterwards');
+      email.setInvoiceEmailTransportForTests(async (m) => { mails.push(m); });
+
+      // payment_link.expired for a proforma; payment_link.cancelled for a Plans & Links link.
+      const e = await pfm.createProforma({ customerUserId: customer, buyer: { stateCode: '29' }, lines: [{ kind: 'custom', description: 'Expires', unitInr: 300 }] }, ctx(ADMIN));
+      const se = await pfm.sendProforma(e.id, {}, ctx(ADMIN));
+      await handlePaymentLinkClosedForTests('payment_link.expired', { payment_link: { entity: { id: se.proforma.razorpayLinkId, status: 'expired' } } });
+      assert.strictEqual((await prisma.proformaInvoice.findUnique({ where: { id: e.id } })).status, 'expired');
+      assert.strictEqual((await prisma.paymentLink.findUnique({ where: { id: se.proforma.paymentLinkId } })).status, 'expired');
+      const pl = await createPlanPaymentLink({ ...ctx(ADMIN), customerUserId: customer, planKey: 'starter', discountPercent: 0, expiresInDays: 7, reason: 'test link' });
+      await handlePaymentLinkClosedForTests('payment_link.cancelled', { payment_link: { entity: { id: pl.link.razorpayLinkId } } });
+      assert.strictEqual((await prisma.paymentLink.findUnique({ where: { id: pl.link.id } })).status, 'cancelled');
+
+      // A Plans & Links link paid while no webhook arrived: the reconcile finds and fulfils it, once.
+      const missed = await createPlanPaymentLink({ ...ctx(ADMIN), customerUserId: customer, planKey: 'starter', discountPercent: 0, expiresInDays: 7, reason: 'missed webhook' });
+      gw.fetch[missed.link.razorpayLinkId] = { status: 'paid', payments: [{ payment_id: `pay_pl_${RUN}` }] };
+      gw.payments[`pay_pl_${RUN}`] = { id: `pay_pl_${RUN}`, amount: Math.round(missed.link.amountInr * 100), currency: 'INR', status: 'captured' };
+      const before = await minutesOf(customer);
+      const r1 = await reconcilePlanLinks();
+      assert.ok(r1.fulfilled >= 1, JSON.stringify(r1));
+      assert.strictEqual((await prisma.paymentLink.findUnique({ where: { id: missed.link.id } })).status, 'paid');
+      assert.strictEqual(await minutesOf(customer) - before, missed.link.minutes * 60, 'plan minutes credited');
+      await reconcilePlanLinks();
+      assert.strictEqual(await minutesOf(customer) - before, missed.link.minutes * 60, 'once');
+      // A wrong amount at Razorpay is never fulfilled.
+      const wrong = await createPlanPaymentLink({ ...ctx(ADMIN), customerUserId: customer, planKey: 'starter', discountPercent: 0, expiresInDays: 7, reason: 'wrong amount' });
+      gw.fetch[wrong.link.razorpayLinkId] = { status: 'paid', payments: [{ payment_id: `pay_plw_${RUN}` }] };
+      gw.payments[`pay_plw_${RUN}`] = { id: `pay_plw_${RUN}`, amount: 100, currency: 'INR', status: 'captured' };
+      await reconcilePlanLinks();
+      assert.strictEqual((await prisma.paymentLink.findUnique({ where: { id: wrong.link.id } })).status, 'created');
     });
   } finally {
     BillingService.setRazorpayClientForTests(null);

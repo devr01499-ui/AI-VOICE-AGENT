@@ -387,7 +387,8 @@ function paymentIds(pf: Proforma) {
 export async function markProformaPaid(
   proformaId: string,
   pay: { method: string; reference: string; amountPaise: number; currency?: string; paidAt: Date },
-  via: 'webhook' | 'reconcile' | 'offline'
+  via: 'webhook' | 'reconcile' | 'offline',
+  opts: FinishOptions = {}
 ): Promise<PaidOutcome> {
   const pf = await prisma.proformaInvoice.findUnique({ where: { id: proformaId } });
   if (!pf) return 'rejected';
@@ -418,7 +419,7 @@ export async function markProformaPaid(
   if (!claimed) {
     const now = await prisma.proformaInvoice.findUniqueOrThrow({ where: { id: pf.id } });
     if (now.status === 'paid' && now.paymentReference === pay.reference) {
-      await finishPaidProforma(pf.id);
+      await finishPaidProforma(pf.id, opts);
       return 'already_paid';
     }
     // Paid twice (e.g. bank transfer and the link), or paid after it was cancelled: money came in
@@ -427,7 +428,7 @@ export async function markProformaPaid(
     return 'duplicate';
   }
   logger.info('[INVOICING] proforma paid', { proforma: pf.number, method: pay.method, via });
-  await finishPaidProforma(pf.id);
+  await finishPaidProforma(pf.id, opts);
   return 'paid';
 }
 
@@ -461,7 +462,16 @@ async function issueTaxInvoice(tx: Prisma.TransactionClient, pf: Proforma, payme
  * job and a retry can all call it: tax invoice (+ payment record and plan minutes for a customer),
  * payment-link row marked paid, tax invoice emailed.
  */
-export async function finishPaidProforma(proformaId: string): Promise<void> {
+export interface FinishOptions {
+  /**
+   * Send the buyer's email after returning (the Razorpay webhook must answer within 5 seconds; the
+   * payment, tax invoice and minutes are saved before it answers). The reconcile job resends an
+   * email that did not go out.
+   */
+  emailInBackground?: boolean;
+}
+
+export async function finishPaidProforma(proformaId: string, opts: FinishOptions = {}): Promise<void> {
   let pf = await prisma.proformaInvoice.findUnique({ where: { id: proformaId }, include: { taxInvoice: true } });
   if (!pf || pf.status !== 'paid') return;
   if (!pf.taxInvoice) {
@@ -498,6 +508,23 @@ export async function finishPaidProforma(proformaId: string): Promise<void> {
     pf = await prisma.proformaInvoice.findUniqueOrThrow({ where: { id: proformaId }, include: { taxInvoice: true } });
   }
   if (pf.taxInvoice && !pf.taxInvoiceEmailedAt) {
+    if (opts.emailInBackground) {
+      void emailPaidInvoice(pf.id).catch((err) => logger.error('[INVOICING] invoice email failed; the reconcile job retries it', { proforma: pf!.number, error: err?.message }));
+    } else {
+      await emailPaidInvoice(pf.id);
+    }
+  }
+}
+
+const emailing = new Set<string>();
+
+/** Emails the paid invoice once (this server never sends the same one twice at the same time). */
+async function emailPaidInvoice(proformaId: string): Promise<void> {
+  if (emailing.has(proformaId)) return;
+  emailing.add(proformaId);
+  try {
+    const pf = await prisma.proformaInvoice.findUnique({ where: { id: proformaId }, include: { taxInvoice: true } });
+    if (!pf?.taxInvoice || pf.taxInvoiceEmailedAt) return;
     const built = await taxInvoicePdf(pf.taxInvoice.id);
     if (!built) return;
     const isTax = Boolean(pf.taxInvoice.sellerGstin);
@@ -513,6 +540,8 @@ export async function finishPaidProforma(proformaId: string): Promise<void> {
       attachment: { filename: `${built.number}.pdf`, content: built.pdf },
     });
     if (r.sent) await prisma.proformaInvoice.update({ where: { id: pf.id }, data: { taxInvoiceEmailedAt: new Date() } });
+  } finally {
+    emailing.delete(proformaId);
   }
 }
 
@@ -630,7 +659,22 @@ export async function handleProformaLinkPaid(linkEntity: any, paymentEntity: any
   await markProformaPaid(pf.id, {
     method: 'razorpay', reference: String(paymentEntity.id), amountPaise: Number(paymentEntity.amount), currency: String(paymentEntity.currency || 'INR'),
     paidAt: paymentEntity.created_at ? new Date(Number(paymentEntity.created_at) * 1000) : new Date(),
-  }, 'webhook');
+  }, 'webhook', { emailInBackground: true });
+  return true;
+}
+
+/**
+ * payment_link.expired / payment_link.cancelled for a proforma's link: the proforma shows "link
+ * expired" at once (it can be sent again with a new link). Returns false for other links.
+ */
+export async function handleProformaLinkClosed(linkEntity: any, event: 'payment_link.expired' | 'payment_link.cancelled'): Promise<boolean> {
+  const razorpayLinkId = String(linkEntity?.id || '');
+  if (!razorpayLinkId) return false;
+  const pf = await prisma.proformaInvoice.findUnique({ where: { razorpayLinkId } });
+  if (!pf) return false;
+  // Only a proforma still waiting on this link: a paid or cancelled one is left as it is.
+  await prisma.proformaInvoice.updateMany({ where: { id: pf.id, status: 'sent', razorpayLinkId }, data: { status: 'expired' } });
+  if (pf.paymentLinkId) await prisma.paymentLink.updateMany({ where: { id: pf.paymentLinkId, status: 'created' }, data: { status: event === 'payment_link.expired' ? 'expired' : 'cancelled' } });
   return true;
 }
 

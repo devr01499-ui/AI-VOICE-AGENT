@@ -1,4 +1,5 @@
-import { handleProformaLinkPaid } from '../admin/invoicing/proforma';
+import { handleProformaLinkClosed, handleProformaLinkPaid } from '../admin/invoicing/proforma';
+import { fulfilPaidPlanLink } from '../admin/planLinks';
 import { Router, Request, Response } from 'express';
 import crypto from 'crypto';
 import { logger } from '../utils/logger';
@@ -84,6 +85,22 @@ async function handlePaymentCaptured(event: string, payload: any, eventId: strin
   });
 }
 
+/**
+ * payment_link.expired / payment_link.cancelled: a proforma's link (docs/INVOICING.md), or a plan
+ * link from Plans & Links, is marked expired/cancelled at once instead of at the next check.
+ */
+async function handlePaymentLinkClosed(event: 'payment_link.expired' | 'payment_link.cancelled', payload: any): Promise<void> {
+  const linkEntity = payload?.payment_link?.entity || {};
+  if (!linkEntity.id) return;
+  if (await handleProformaLinkClosed(linkEntity, event)) return;
+  await prisma.paymentLink.updateMany({ where: { razorpayLinkId: String(linkEntity.id), status: 'created' }, data: { status: event === 'payment_link.expired' ? 'expired' : 'cancelled' } });
+}
+
+/** Tests only: the production payment_link.expired / cancelled handler. */
+export function handlePaymentLinkClosedForTests(event: 'payment_link.expired' | 'payment_link.cancelled', payload: any): Promise<void> {
+  return handlePaymentLinkClosed(event, payload);
+}
+
 /** Tests only: the production payment_link.paid handler (signature checks are covered elsewhere). */
 export function handlePaymentLinkPaidForTests(payload: any): Promise<void> {
   return handlePaymentLinkPaid(payload);
@@ -96,36 +113,11 @@ async function handlePaymentLinkPaid(payload: any): Promise<void> {
   if (!razorpayLinkId || !paymentEntity.id) return;
   // A proforma invoice's link (docs/INVOICING.md): its own checks, tax invoice and fulfilment.
   if (await handleProformaLinkPaid(linkEntity, paymentEntity)) return;
-  // The staff-created link row is the source of truth for who pays what.
-  const link = await prisma.paymentLink.findFirst({ where: { razorpayLinkId } });
-  if (!link || !link.planKey) {
-    logger.error('[RAZORPAY_WEBHOOK] payment_link.paid for an unknown link or link without plan; NOT fulfilled', { razorpayLinkId });
-    return;
-  }
-  if ((paymentEntity.currency || 'INR') !== 'INR' || !sameAmount(paymentEntity.amount, Number(link.amountInr))) {
-    logger.error('[RAZORPAY_WEBHOOK] Security alert: payment link amount mismatch; NOT fulfilled', { razorpayLinkId, paidPaise: paymentEntity.amount, linkInr: link.amountInr });
-    return;
-  }
-  await fulfillPlanPurchase({
-    userId: link.userId,
-    orderId: paymentEntity.order_id || `plink_ord_${razorpayLinkId}`,
-    paymentId: paymentEntity.id,
-    planKey: link.planKey,
-    source: 'admin',
-    staffId: link.createdByStaffId || undefined,
-    razorpayLinkId,
-    amountOverrideInr: Number(link.amountInr),
-    // The link promised these minutes when it was sent; a later plan edit must not change them.
-    minutesOverride: Number(link.minutes),
-  });
-  await prisma.paymentLink.updateMany({ where: { razorpayLinkId }, data: { status: 'paid' } });
-  await logAuditEvent({
-    workspaceOwnerId: link.userId,
-    actorUserId: link.createdByStaffId || link.userId,
-    action: 'billing.payment_link.paid',
-    targetId: paymentEntity.id,
-    metadata: { razorpayLinkId, planKey: link.planKey },
-  });
+  // A Plans & Links payment link: same rules as the reconcile job (admin/planLinks.ts).
+  await fulfilPaidPlanLink(razorpayLinkId, {
+    id: String(paymentEntity.id), amountPaise: Number(paymentEntity.amount), currency: String(paymentEntity.currency || 'INR'),
+    status: paymentEntity.status ? String(paymentEntity.status) : undefined, orderId: paymentEntity.order_id ? String(paymentEntity.order_id) : undefined,
+  }, 'webhook');
 }
 
 async function handleSubscriptionCharged(payload: any): Promise<void> {
@@ -299,6 +291,7 @@ razorpayWebhookRouter.post('/razorpay', webhookRateLimiter, async (req: Request,
 
     if (event === 'payment.captured' || event === 'order.paid') await handlePaymentCaptured(event, payload, eventId);
     else if (event === 'payment_link.paid') await handlePaymentLinkPaid(payload);
+    else if (event === 'payment_link.expired' || event === 'payment_link.cancelled') await handlePaymentLinkClosed(event, payload);
     else if (event === 'subscription.charged') await handleSubscriptionCharged(payload);
     else if (event === 'subscription.cancelled' || event === 'subscription.paused' || event === 'subscription.halted') await handleSubscriptionEnded(event, payload);
     else if (event === 'payment.failed') await handlePaymentFailed(payload);

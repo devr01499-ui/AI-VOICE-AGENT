@@ -7,6 +7,9 @@
  * of the staff member who creates the link.
  */
 import { prisma } from '../lib/prisma';
+import { logger } from '../utils/logger';
+import { logAuditEvent } from '../utils/auditLogger';
+import { fulfillPlanPurchase } from '../services/PlanFulfillmentService';
 import { PLAN_CONFIG } from '../config/plans';
 import { BillingService } from '../services/BillingService';
 import { withAudit } from './audit';
@@ -126,4 +129,82 @@ export async function createPlanPaymentLink(input: PlanLinkInput) {
     }
   );
   return { link: paymentLink, testMode: gatewayLink.mock, plan };
+}
+
+/**
+ * A Plans & Links payment link was paid (Razorpay webhook payment_link.paid, or found by the
+ * reconcile job when a webhook was missed). The staff-created link row decides who gets what; the
+ * paid amount must equal it, in INR, captured. Idempotent per payment id. Proforma links are
+ * handled by admin/invoicing and never reach here.
+ */
+export async function fulfilPaidPlanLink(
+  razorpayLinkId: string,
+  payment: { id: string; amountPaise: number; currency: string; status?: string; orderId?: string },
+  via: 'webhook' | 'reconcile'
+): Promise<'fulfilled' | 'already' | 'rejected'> {
+  const link = await prisma.paymentLink.findFirst({ where: { razorpayLinkId } });
+  if (!link || !link.planKey) {
+    logger.error('[RAZORPAY_WEBHOOK] payment_link.paid for an unknown link or link without plan; NOT fulfilled', { razorpayLinkId, via });
+    return 'rejected';
+  }
+  if (payment.status && payment.status !== 'captured') return 'rejected';
+  if ((payment.currency || 'INR') !== 'INR' || !Number.isInteger(payment.amountPaise) || payment.amountPaise !== Math.round(Number(link.amountInr) * 100)) {
+    logger.error('[RAZORPAY_WEBHOOK] Security alert: payment link amount mismatch; NOT fulfilled', { razorpayLinkId, paidPaise: payment.amountPaise, linkInr: link.amountInr, via });
+    return 'rejected';
+  }
+  const result = await fulfillPlanPurchase({
+    userId: link.userId,
+    orderId: payment.orderId || `plink_ord_${razorpayLinkId}`,
+    paymentId: payment.id,
+    planKey: link.planKey,
+    source: 'admin',
+    staffId: link.createdByStaffId || undefined,
+    razorpayLinkId,
+    amountOverrideInr: Number(link.amountInr),
+    // The link promised these minutes when it was sent; a later plan edit must not change them.
+    minutesOverride: Number(link.minutes),
+  });
+  await prisma.paymentLink.updateMany({ where: { razorpayLinkId }, data: { status: 'paid' } });
+  if (result.isIdempotent) return 'already';
+  await logAuditEvent({
+    workspaceOwnerId: link.userId,
+    actorUserId: link.createdByStaffId || link.userId,
+    action: 'billing.payment_link.paid',
+    targetId: payment.id,
+    metadata: { razorpayLinkId, planKey: link.planKey, via },
+  });
+  if (via === 'reconcile') logger.warn('[PAYMENTS] reconcile fulfilled a paid plan link the webhook had missed', { razorpayLinkId, userId: link.userId });
+  return 'fulfilled';
+}
+
+/**
+ * Plans & Links payment links still open: asks Razorpay about each, so a paid link is fulfilled even
+ * when its webhook never arrived (or no webhook was set up), and dead links are closed. Runs with the
+ * payment reconciliation (every 15 minutes); links made by proformas are reconciled by admin/invoicing.
+ */
+export async function reconcilePlanLinks(): Promise<{ checked: number; fulfilled: number; errors: number }> {
+  const out = { checked: 0, fulfilled: 0, errors: 0 };
+  const billing = new BillingService();
+  if (!billing.hasGateway()) return out;
+  const open = await prisma.paymentLink.findMany({ where: { status: 'created', createdAt: { gt: new Date(Date.now() - 90 * 86400000) } }, orderBy: { createdAt: 'asc' }, take: 100 });
+  if (!open.length) return out;
+  const proformaLinks = new Set((await prisma.proformaInvoice.findMany({ where: { razorpayLinkId: { in: open.map((l) => l.razorpayLinkId) } }, select: { razorpayLinkId: true } })).map((p) => p.razorpayLinkId));
+  for (const row of open) {
+    if (proformaLinks.has(row.razorpayLinkId)) continue;
+    out.checked++;
+    try {
+      const link = await billing.fetchPaymentLink(row.razorpayLinkId);
+      if (!link) continue;
+      const captured = link.payments.find((x) => x.status === 'captured');
+      if (captured) {
+        if ((await fulfilPaidPlanLink(row.razorpayLinkId, { id: captured.id, amountPaise: captured.amountPaise, currency: captured.currency, status: captured.status, orderId: captured.orderId }, 'reconcile')) === 'fulfilled') out.fulfilled++;
+      } else if (link.status === 'expired' || link.status === 'cancelled') {
+        await prisma.paymentLink.updateMany({ where: { id: row.id, status: 'created' }, data: { status: link.status } });
+      }
+    } catch (err: any) {
+      out.errors++;
+      logger.error('[PAYMENTS] plan link reconcile could not check a link', { razorpayLinkId: row.razorpayLinkId, error: err?.message });
+    }
+  }
+  return out;
 }
