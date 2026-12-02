@@ -32,7 +32,10 @@ What the system does:
 - **GST maths.** Amounts include 18 % GST. The taxable value is worked back from the total.
 - **CGST/SGST or IGST.** Decided from the seller's state against the place of supply. The place of supply is the buyer's GSTIN state, otherwise the state chosen on the form. A CRM approval with no address on record uses the supplier's state (IGST Act s.12(2)(b)).
 - **Printed fields.** The supplier's legal name, address and GSTIN; the buyer's name, address, GSTIN (or "Unregistered") and place of supply; "Reverse charge: No"; SAC per line; taxable value, tax and total; the amount in words.
-- **Receipt fallback.** Without a seller GSTIN the document is titled "Payment receipt", as the website invoices already are.
+- **Not GST-registered (current state, owner 2026-12-02).** With no seller GSTIN, no GST is charged or shown on proformas, invoices or website-purchase invoices (CGST Act s.32: only a registered person may collect tax). The document is titled "Invoice" and says "The supplier is not registered under GST, so no GST is charged".
+  - **CA check:** invoices issued before this change printed an 18 % GST split without a GSTIN. Ask the CA whether they need correcting.
+  - **Watch the threshold:** registration is mandatory above the aggregate-turnover threshold for services (₹20 lakh in most states), and for some supplies regardless of turnover (e.g. inter-state supplies of some services). The CA should confirm whether inter-state online sales oblige registration now.
+  - **On registration:** enter the GSTIN in Seller details. Everything switches to GST automatically.
 
 Please confirm with the CA:
 1. **SAC code.** The default is 998413, inherited from the old website invoices. AI voice SaaS may belong under another SAC (e.g. 998314 / 998431). It can be changed in Seller details and per custom line.

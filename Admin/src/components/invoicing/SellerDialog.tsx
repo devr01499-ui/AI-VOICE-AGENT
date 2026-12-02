@@ -9,7 +9,7 @@ interface Props { open: boolean; onClose: () => void; onSaved: (s: SellerProfile
 const FIELDS: { key: keyof SellerProfile; label: string; max: number; wide?: boolean; mono?: boolean; hint?: string }[] = [
   { key: 'legalName', label: 'Legal name (as on the GST certificate)', max: 200, wide: true },
   { key: 'tradeName', label: 'Brand name on the invoice', max: 120 },
-  { key: 'gstin', label: 'GSTIN', max: 15, mono: true, hint: 'The state is taken from the GSTIN.' },
+  { key: 'gstin', label: 'GSTIN (leave empty until registered)', max: 15, mono: true, hint: 'The state is taken from the GSTIN.' },
   { key: 'pan', label: 'PAN', max: 10, mono: true },
   { key: 'addressLine1', label: 'Address line 1', max: 200, wide: true },
   { key: 'addressLine2', label: 'Address line 2', max: 200, wide: true },
@@ -54,7 +54,7 @@ export const SellerDialog: React.FC<Props> = ({ open, onClose, onSaved, states }
       if (!form.gstin) body.stateCode = String(form.stateCode ?? '');
       const r = await adminFetch<{ data: SellerProfile }>('/api/v2/admin/invoicing/seller', { method: 'PUT', body: JSON.stringify(body) });
       setLoaded(r.data); setForm(r.data); setReason('');
-      setNotice(r.data.complete ? 'Saved. Tax invoices now carry these details.' : 'Saved. Legal name, address and GSTIN are still needed for tax invoices.');
+      setNotice(!r.data.complete ? 'Saved. The legal name and address are still needed on invoices.' : r.data.gstin ? 'Saved. New invoices carry these details and GST.' : 'Saved. New invoices carry these details, without GST.');
       onSaved(r.data);
     } catch (err: any) {
       setError(err.message || 'Could not save.');
@@ -67,7 +67,8 @@ export const SellerDialog: React.FC<Props> = ({ open, onClose, onSaved, states }
     <Dialog open={open} onClose={onClose} wide title="Seller details on invoices" description={canEdit ? 'Printed on every proforma and tax invoice. Changes apply to documents issued from now on.' : 'Only the owner can change these details.'}>
       <SuccessNote message={notice} />
       <ErrorNote message={error} />
-      {loaded && !loaded.complete && <p className="mb-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">A tax invoice needs the legal name, address and GSTIN. Until they are filled in, payments get a payment receipt instead of a tax invoice.</p>}
+      {loaded && !loaded.complete && <p className="mb-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">Every invoice needs your legal name and address.</p>}
+      {loaded && !loaded.gstin && <p className="mb-3 p-3 rounded-xl bg-zinc-100 border border-zinc-200 text-zinc-700 text-xs">Not GST-registered: leave the GSTIN empty and invoices carry no GST. When you register, enter the GSTIN here; new proformas then add 18% GST and paid ones get a GST tax invoice.</p>}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {FIELDS.map((f) => (
           <div key={f.key} className={f.wide ? 'sm:col-span-2' : ''}>

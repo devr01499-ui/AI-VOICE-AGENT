@@ -1159,3 +1159,31 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
   - These are in PROGRESS owner step 52.
 - **Found on the way.** PGlite drops its connection after a unique-index violation (real PostgreSQL does not). The paid-claim now checks the payment reference first; the unique index stays as the race guard.
 - **Deploy step (deploy-affecting).** Render applies schema changes with server/scripts/deploy_schema_sync.js, which kept only ADD COLUMN, CREATE TABLE and CREATE INDEX. It would have silently skipped `invoices.user_id DROP NOT NULL`, so in production a lead's payment could not get its tax invoice. It now also applies exactly `ALTER COLUMN "x" DROP NOT NULL`: that only relaxes a rule, with no row changed and no data lost. Type, default and SET NOT NULL changes and all drops stay skipped. New test in test_deploy_schema_sync.js (part of test:security).
+
+## fix/invoicing-unregistered-gst (owner 2026-12-02: "currently we don't have GST but keep this option available")
+- **What was wrong.** With no seller GSTIN, the system still printed an 18 % GST split:
+  - on proformas: CGST/SGST/IGST lines, "incl. GST", place of supply;
+  - on the final document, titled "Payment receipt";
+  - on website-purchase invoices: stored with a GST split and shown as "GST (18%)".
+  A business that is not GST-registered may not charge or show GST (CGST Act s.32).
+- **Changed (server):**
+  - gst.computeTotals has a "none" mode: no tax, taxable value = total.
+  - Proformas made without a GSTIN have gstRate 0 and gstMode none, and the buyer's state is optional.
+  - The PDF titles the final document "Invoice". It has no tax lines, place-of-supply or reverse-charge rows, a "Rate" column header, and the footer "The supplier is not registered under GST, so no GST is charged".
+  - Emails no longer say "(GST included)" or "tax invoice" in that mode.
+  - Website purchases without a GSTIN store gstRate 0 with the whole amount as the price, and their HTML invoice reads "INVOICE / Not registered under GST / GST: Not charged".
+- **Option kept:**
+  - Entering the GSTIN in Seller details switches GST on for new documents, with no code change.
+  - A draft made under the other status is refused on send (GST_STATUS_CHANGED) until it is re-saved.
+  - A payment that arrives after the switch is invoiced as its proforma said, with an [ADMIN_ALERT].
+- **Changed (admin console):**
+  - a neutral "GST: not registered" note on the Invoices page, and "GST: Not charged" in the form and detail;
+  - a seller-details hint "leave GSTIN empty until registered";
+  - the "Issued invoices" tab shows "Invoice (no GST)".
+  - The yellow warning now asks only for the legal name and address, which every invoice needs.
+- **Tests:**
+  - test_invoicing.js I12 (new): no GST on the proforma PDF text, invoice PDF text, email, stored invoice or website invoice; a stale draft is refused and fixed by re-saving; entering the GSTIN switches GST back on. I1 covers the none-mode maths.
+  - test_billing_verification.js now expects "INVOICE" and no GST amounts for an unregistered seller (it used to accept "PAYMENT RECEIPT" with GST lines).
+  - e2e-admin/invoices.spec.ts checks the notes and labels.
+  - Results: invoicing 12/12, billing 21/21, admin browser suite 16/16.
+- **CA follow-up** (COMPLIANCE_NOTES): invoices issued earlier showed GST without a GSTIN; registration threshold and inter-state rules.

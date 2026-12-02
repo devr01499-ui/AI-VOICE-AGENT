@@ -373,7 +373,9 @@ async function main() {
     const { InvoiceService } = require('../dist/services/InvoiceService');
     const base = { invoiceNumber: 'CLR-FY26-27-0001', createdAt: new Date(), buyerName: '<script>alert(1)</script>', buyerEmail: 'a@example.org', planName: 'Starter', minutesCredited: 500, subtotalInr: 677.97, gstAmountInr: 122.03, amountInr: 800, gstRate: 18 };
     const receipt = InvoiceService.generateInvoiceHtml({ ...base, sellerGstin: null, buyerGstin: null });
-    assert.ok(receipt.includes('PAYMENT RECEIPT') && !receipt.includes('TAX INVOICE'));
+    // No seller GSTIN = not GST-registered (owner 2026-12-02): an "INVOICE" with no GST charged or shown.
+    assert.ok(receipt.includes('<title>INVOICE') && !receipt.includes('TAX INVOICE') && receipt.includes('Not registered under GST'));
+    assert.ok(!/CGST|SGST|IGST|GST \(18%\)|₹122\.03/.test(receipt), 'no GST amounts on an invoice from an unregistered seller');
     assert.ok(!receipt.includes('<script>alert(1)</script>') && receipt.includes('&lt;script&gt;'));
     const intra = InvoiceService.generateInvoiceHtml({ ...base, sellerGstin: '29ABCDE1234F1Z5', buyerGstin: '29PQRSX5678K1Z2' });
     assert.ok(intra.includes('TAX INVOICE') && intra.includes('CGST (9%)') && intra.includes('SGST (9%)'));

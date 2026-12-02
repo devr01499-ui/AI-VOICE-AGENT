@@ -90,7 +90,7 @@ export const ProformaDetail: React.FC<Props> = ({ proformaId, onClose, onChanged
     await adminFetch(`/api/v2/admin/invoicing/proformas/${pf!.id}/record-payment`, {
       method: 'POST', body: JSON.stringify({ ...payForm, amountInr: Number(payForm.amountInr), reference: payForm.reference.trim() }),
     });
-    return 'Payment recorded. The tax invoice was issued and emailed to the buyer.';
+    return `Payment recorded. The ${pf!.gstMode === 'none' ? 'invoice' : 'tax invoice'} was issued and emailed to the buyer.`;
   });
 
   const cancel = () => run(async () => {
@@ -138,7 +138,7 @@ export const ProformaDetail: React.FC<Props> = ({ proformaId, onClose, onChanged
           {pf.status === 'paid' && (
             <div className="p-3 rounded-xl bg-emerald-50/50 border border-emerald-200 space-y-1">
               <p className="text-emerald-900 font-semibold">Paid {pf.paidAt ? fmtDate(pf.paidAt) : ''} · {METHOD_LABEL[pf.paymentMethod || ''] || pf.paymentMethod}{pf.paymentReference ? ` · ${pf.paymentReference.replace(/^[a-z_]+:/, '')}` : ''}</p>
-              {pf.taxInvoice && <p className="text-emerald-900">Tax invoice {pf.taxInvoice.invoiceNumber} issued{pf.taxInvoice.sellerGstin === null ? ' as a payment receipt (no seller GSTIN)' : ''}.</p>}
+              {pf.taxInvoice && <p className="text-emerald-900">{pf.taxInvoice.sellerGstin ? 'Tax invoice' : 'Invoice'} {pf.taxInvoice.invoiceNumber} issued{pf.taxInvoice.sellerGstin ? '' : ' without GST (not registered)'}.</p>}
               {pf.fulfilment === 'pending_account' && <p className="text-amber-800">The plan minutes wait for an account: link this proforma to the customer once they sign up.</p>}
             </div>
           )}
@@ -160,8 +160,10 @@ export const ProformaDetail: React.FC<Props> = ({ proformaId, onClose, onChanged
             </table>
           </div>
           <dl className="grid grid-cols-2 gap-y-1 max-w-xs ml-auto">
-            <dt className="text-zinc-600">Taxable value</dt><dd className="text-right font-mono">{rupees(pf.taxablePaise)}</dd>
-            {pf.gstMode === 'intra'
+            {pf.gstMode === 'none'
+              ? (<><dt className="text-zinc-600">GST</dt><dd className="text-right">Not charged</dd></>)
+              : (<><dt className="text-zinc-600">Taxable value</dt><dd className="text-right font-mono">{rupees(pf.taxablePaise)}</dd></>)}
+            {pf.gstMode === 'none' ? null : pf.gstMode === 'intra'
               ? (<><dt className="text-zinc-600">CGST + SGST</dt><dd className="text-right font-mono">{rupees(pf.cgstPaise + pf.sgstPaise)}</dd></>)
               : (<><dt className="text-zinc-600">IGST</dt><dd className="text-right font-mono">{rupees(pf.igstPaise)}</dd></>)}
             <dt className="font-bold text-black">Total</dt><dd className="text-right font-mono font-bold text-black">{rupees(pf.totalPaise)}</dd>
@@ -179,7 +181,7 @@ export const ProformaDetail: React.FC<Props> = ({ proformaId, onClose, onChanged
           <div className="flex flex-wrap gap-2">
             <button type="button" className={secondaryBtn} onClick={() => pdf('view')}><Eye className="h-3.5 w-3.5 inline mr-1" />View PDF</button>
             <button type="button" className={secondaryBtn} onClick={() => pdf('download')}><Download className="h-3.5 w-3.5 inline mr-1" />Download PDF</button>
-            {pf.taxInvoice && <button type="button" className={secondaryBtn} onClick={() => pdf('download', true)}><Receipt className="h-3.5 w-3.5 inline mr-1" />Tax invoice PDF</button>}
+            {pf.taxInvoice && <button type="button" className={secondaryBtn} onClick={() => pdf('download', true)}><Receipt className="h-3.5 w-3.5 inline mr-1" />{pf.taxInvoice.sellerGstin ? 'Tax invoice PDF' : 'Invoice PDF'}</button>}
             {canCreate && pf.status === 'draft' && !pf.crmInvoiceRequestId && <button type="button" className={secondaryBtn} onClick={() => onEdit(pf)}><Pencil className="h-3.5 w-3.5 inline mr-1" />Edit</button>}
             {canCreate && OPEN.includes(pf.status) && <button type="button" className={primaryBtn} onClick={() => open('send')}><Mail className="h-3.5 w-3.5 inline mr-1" />{pf.status === 'sent' ? 'Send again' : pf.status === 'expired' ? 'Send with a new link' : 'Send'}</button>}
             {canRecord && OPEN.includes(pf.status) && <button type="button" className={secondaryBtn} onClick={() => open('pay')}>Record offline payment</button>}
@@ -210,7 +212,7 @@ export const ProformaDetail: React.FC<Props> = ({ proformaId, onClose, onChanged
                 <div><label className={labelClass} htmlFor="pay-amount">Amount received (₹)</label><input id="pay-amount" inputMode="decimal" value={payForm.amountInr} onChange={(e) => setPayForm({ ...payForm, amountInr: e.target.value })} className={`${fieldClass} font-mono`} /></div>
               </div>
               <div><label className={labelClass} htmlFor="pay-note">Note (saved in the audit log)</label><input id="pay-note" value={payForm.note} onChange={(e) => setPayForm({ ...payForm, note: e.target.value })} maxLength={500} className={fieldClass} /></div>
-              <p className="text-zinc-600">Check the money is in the bank account first. The amount must equal the total. The online link is cancelled and the tax invoice is issued and emailed.</p>
+              <p className="text-zinc-600">Check the money is in the bank account first. The amount must equal the total. The online link is cancelled and the {pf.gstMode === 'none' ? 'invoice' : 'tax invoice'} is issued and emailed.</p>
               <div className="flex justify-end gap-2"><button type="button" className={secondaryBtn} onClick={() => setPanel(null)}>Back</button><button type="button" className={primaryBtn} disabled={busy || payForm.reference.trim().length < 3 || !payForm.amountInr} onClick={recordPayment}>{busy ? 'Saving…' : 'Record payment'}</button></div>
             </div>
           )}

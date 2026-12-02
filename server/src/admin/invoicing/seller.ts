@@ -52,6 +52,11 @@ export async function getSellerProfile(db: Db = prisma): Promise<SellerProfile> 
   return merged;
 }
 
+/** Every invoice (with or without GST) names the seller: legal name and address. */
+export function hasInvoiceDetails(s: SellerProfile): boolean {
+  return Boolean(s.legalName.trim() && s.addressLine1.trim());
+}
+
 /**
  * A tax invoice needs the supplier's GSTIN, legal name, address and state (GST rule 46). Without
  * them the document is issued as a payment receipt, never as a tax invoice with missing details.

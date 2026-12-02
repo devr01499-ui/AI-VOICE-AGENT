@@ -78,13 +78,14 @@ export class InvoiceService {
       // (A hard-coded fallback used to print a GSTIN that is not ours on every invoice.) Without it
       // the document is a receipt, not a tax invoice.
       const sellerGstin = (await getSellerProfile(prismaTx)).gstin;
-      if (!sellerGstin) logger.error('[INVOICE] seller GSTIN is not configured: issuing a payment receipt, not a tax invoice');
+      if (!sellerGstin) logger.info('[INVOICE] seller is not GST-registered (no GSTIN): invoice issued without GST');
 
       const invoiceNumber = await nextTaxInvoiceNumber(prismaTx);
 
-      // GST Calculation (18% inclusive SaaS standard in India)
-      const gstRate = 18.0;
-      const subtotalInr = parseFloat((amountInr / (1 + gstRate / 100)).toFixed(2));
+      // GST (18%, included in the price) only when the seller is GST-registered. Without a GSTIN no
+      // GST may be charged (CGST Act s.32): the whole amount is the price (owner 2026-12-02).
+      const gstRate = sellerGstin ? 18.0 : 0;
+      const subtotalInr = sellerGstin ? parseFloat((amountInr / (1 + gstRate / 100)).toFixed(2)) : amountInr;
       const gstAmountInr = parseFloat((amountInr - subtotalInr).toFixed(2));
 
       const invoice = await prismaTx.invoice.create({
@@ -142,11 +143,15 @@ export class InvoiceService {
   static generateInvoiceHtml(invoice: any) {
     const e = escapeHtml;
     const isTaxInvoice = Boolean(invoice.sellerGstin);
-    const title = isTaxInvoice ? 'TAX INVOICE' : 'PAYMENT RECEIPT';
+    // No seller GSTIN: not GST-registered, so no GST is shown or charged (the amount is the price).
+    const title = isTaxInvoice ? 'TAX INVOICE' : 'INVOICE';
     const split = gstSplit(invoice.sellerGstin, invoice.buyerGstin);
-    const gst = Number(invoice.gstAmountInr || 0);
+    const gst = isTaxInvoice ? Number(invoice.gstAmountInr || 0) : 0;
+    const net = isTaxInvoice ? Number(invoice.subtotalInr) : Number(invoice.amountInr);
     const half = (gst / 2).toFixed(2);
-    const taxRows = split === 'intra'
+    const taxRows = !isTaxInvoice
+      ? '<div class="total-row"><span>GST:</span><span>Not charged (supplier not registered under GST)</span></div>'
+      : split === 'intra'
       ? `<div class="total-row"><span>CGST (${Number(invoice.gstRate) / 2}%):</span><span>₹${half}</span></div><div class="total-row"><span>SGST (${Number(invoice.gstRate) / 2}%):</span><span>₹${(gst - Number(half)).toFixed(2)}</span></div>`
       : split === 'inter'
         ? `<div class="total-row"><span>IGST (${Number(invoice.gstRate)}%):</span><span>₹${gst.toFixed(2)}</span></div>`
@@ -183,7 +188,7 @@ export class InvoiceService {
     </div>
     <div class="meta">
       <div class="invoice-title">${title}</div>
-      <div><strong>${isTaxInvoice ? 'Invoice' : 'Receipt'} #:</strong> ${e(invoice.invoiceNumber)}</div>
+      <div><strong>Invoice #:</strong> ${e(invoice.invoiceNumber)}</div>
       <div><strong>Date:</strong> ${new Date(invoice.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</div>
       <div><strong>Status:</strong> <span style="color: #16a34a; font-weight: 600;">PAID</span></div>
     </div>
@@ -193,7 +198,7 @@ export class InvoiceService {
     <div class="section">
       <h3>Supplier Details</h3>
       <div><strong>Claritiy Voice Telephony Services</strong></div>
-      <div>GSTIN: ${isTaxInvoice ? e(invoice.sellerGstin) : 'Not registered (receipt only)'}</div>
+      <div>${isTaxInvoice ? `GSTIN: ${e(invoice.sellerGstin)}` : 'Not registered under GST'}</div>
       <div>India</div>
     </div>
     <div class="section">
@@ -209,8 +214,8 @@ export class InvoiceService {
       <tr>
         <th>Description</th>
         <th class="text-right">Calling Minutes</th>
-        <th class="text-right">Taxable Value (INR)</th>
-        <th class="text-right">GST (${invoice.gstRate}%)</th>
+        <th class="text-right">${isTaxInvoice ? 'Taxable Value (INR)' : 'Amount (INR)'}</th>
+        <th class="text-right">${isTaxInvoice ? `GST (${invoice.gstRate}%)` : 'GST'}</th>
         <th class="text-right">Total (INR)</th>
       </tr>
     </thead>
@@ -221,8 +226,8 @@ export class InvoiceService {
           <span style="font-size: 12px; color: #64748b;">SAC Code: 998413 (Telecommunications Services)</span>
         </td>
         <td class="text-right">${invoice.minutesCredited} mins</td>
-        <td class="text-right">₹${invoice.subtotalInr.toFixed(2)}</td>
-        <td class="text-right">₹${invoice.gstAmountInr.toFixed(2)}</td>
+        <td class="text-right">₹${net.toFixed(2)}</td>
+        <td class="text-right">${isTaxInvoice ? `₹${gst.toFixed(2)}` : 'Not charged'}</td>
         <td class="text-right">₹${invoice.amountInr.toFixed(2)}</td>
       </tr>
     </tbody>
@@ -230,8 +235,8 @@ export class InvoiceService {
 
   <div class="total-section">
     <div class="total-row">
-      <span>Subtotal (Net):</span>
-      <span>₹${invoice.subtotalInr.toFixed(2)}</span>
+      <span>${isTaxInvoice ? 'Subtotal (Net):' : 'Amount:'}</span>
+      <span>₹${net.toFixed(2)}</span>
     </div>
     ${taxRows}
     <div class="total-row grand">
@@ -241,7 +246,7 @@ export class InvoiceService {
   </div>
 
   <div class="footer">
-    This is a computer-generated ${isTaxInvoice ? 'tax invoice' : 'payment receipt'} and requires no physical signature. Claritiy Voice Platform.
+    ${isTaxInvoice ? 'This is a computer-generated tax invoice.' : 'The supplier is not registered under GST, so no GST is charged on this invoice.'} Claritiy Voice Platform.
   </div>
 </body>
 </html>`;

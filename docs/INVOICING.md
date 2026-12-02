@@ -13,7 +13,7 @@ Owner decisions (2026-12-02):
 | Document | Number series | Table | Legal status |
 |---|---|---|---|
 | Proforma invoice | `PI-FY26-27-0001` (its own series, per Indian financial year) | `proforma_invoices` | A quotation or payment request. It is **not** a tax invoice, and the PDF says so. |
-| Tax invoice | `CLR-FY26-27-0001`. This is the **same** series as the website plan purchases, so one consecutive sequence (GST rule 46) covers every sale. | `invoices` | GST tax invoice. Without a seller GSTIN it is titled "Payment receipt" (see COMPLIANCE_NOTES). |
+| Tax invoice | `CLR-FY26-27-0001`. This is the **same** series as the website plan purchases, so one consecutive sequence (GST rule 46) covers every sale. | `invoices` | GST tax invoice when the seller has a GSTIN. Without one it is titled "Invoice" and carries no GST (see "Not GST-registered" below). |
 
 A tax invoice is never edited after issue. A refund needs a credit note: that is not built yet, and is listed under Open items.
 
@@ -32,6 +32,17 @@ paid ──► tax invoice issued in the same database transaction as the paymen
           the proforma to the customer's account; minutes are then credited once)
      ──► tax invoice PDF emailed to the buyer (best effort, retried by the reconcile job)
 ```
+
+## Money rules
+## Not GST-registered (owner 2026-12-02: "currently we don't have GST but keep this option available")
+- **Without a GSTIN the business must not charge GST** (CGST Act s.32). It then gets:
+  - a plain proforma and invoice, with no CGST/SGST/IGST lines, no place of supply and no reverse-charge rows;
+  - the price is the total, with the footer "The supplier is not registered under GST, so no GST is charged";
+  - the buyer's state is optional.
+- **Website purchases** in that period are also stored with gstRate 0 and the whole amount as the price.
+- **Switching GST on:** the owner enters the GSTIN in Seller details. From then on new proformas add 18 % GST (CGST+SGST or IGST) and paid ones get a GST tax invoice. No code change is needed.
+- **A draft made before the change** cannot be sent until it is edited and saved again, which recalculates the taxes. An expired one is cancelled and made again.
+- **Payment arrives after the change:** the document is invoiced as the proforma said, and an [ADMIN_ALERT] asks the owner to check it with the CA.
 
 ## Money rules
 - **Amounts include GST**, the same as the website plan prices. Each line is "amount incl. 18 % GST". The document shows the taxable value and the tax worked back from the total.

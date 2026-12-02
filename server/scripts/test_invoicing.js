@@ -19,6 +19,7 @@ require('./lib/testDbGuard.cjs'); // MUST stay first: blocks any non-test databa
  *  I9  Reconcile: missed webhook found via Razorpay, expired links, stuck "sending" released
  *  I10 Routes: PDFs (application/pdf, never cached), bad ids 404, plain 400s; roles
  *  I11 CRM approval creates and sends a proforma; a failed send is retried with the same proforma
+ *  I12 Not GST-registered (owner 2026-12-02): no GST anywhere, drafts re-saved when it changes; GSTIN turns GST on
  *
  * Run: npm run test:invoicing   (part of npm run test:security)
  */
@@ -138,6 +139,8 @@ async function main() {
       assert.strictEqual(gst.isValidGstin('29AABCU9603R1ZJ'), true);
       assert.strictEqual(gst.isValidGstin('27AAPFU0939F1ZX'), false, 'wrong check digit');
       assert.strictEqual(gst.isValidGstin('99AAPFU0939F1ZV'), false, 'unknown state');
+      const none = gst.computeTotals([line(379900)], '29', '29', false);
+      assert.deepStrictEqual([none.gstMode, none.taxablePaise, none.cgstPaise + none.sgstPaise + none.igstPaise], ['none', 379900, 0], 'not registered: no GST');
     });
 
     await test('I2 seller details: owner only, validated, reason required, audited', async () => {
@@ -366,6 +369,52 @@ async function main() {
       await prisma.crmDeal.update({ where: { id: d.id }, data: { stage: 'invoice' } });
       await crm.syncBoard({ force: true });
       assert.strictEqual((await prisma.crmDeal.findUnique({ where: { id: d.id } })).stage, 'won');
+    });
+    await test('I12 not GST-registered: no GST on proformas, invoices or website purchases; adding the GSTIN switches GST back on', async () => {
+      const { PDFParse } = require('pdf-parse');
+      const pdfText = async (buf) => (await new PDFParse({ data: buf }).getText()).text;
+      // A draft made while registered, then the GSTIN is removed (not registered yet).
+      const gstDraft = await pfm.createProforma({ customerUserId: customer, buyer: { stateCode: '29' }, lines: [{ kind: 'custom', description: 'Made while registered', unitInr: 1180 }] }, ctx(ADMIN));
+      assert.strictEqual(gstDraft.gstMode, 'intra');
+      await seller.updateSellerProfile({ gstin: '', pan: '', reason: 'Not GST-registered yet' }, ctx(OWNER));
+      assert.strictEqual((await seller.getSellerProfile()).gstin, null);
+      await rejects(pfm.sendProforma(gstDraft.id, {}, ctx(ADMIN)), 409, 'GST_STATUS_CHANGED');
+      const fixed = await pfm.updateDraftProforma(gstDraft.id, { customerUserId: customer, buyer: { stateCode: '29' }, lines: [{ kind: 'custom', description: 'Made while registered', unitInr: 1180 }] }, ctx(ADMIN));
+      assert.deepStrictEqual([fixed.gstMode, fixed.gstRate, fixed.taxablePaise, fixed.cgstPaise + fixed.sgstPaise + fixed.igstPaise], ['none', 0, 118000, 0], 're-saved: no GST');
+
+      // A new one: no state needed, no tax at all, the total is the price.
+      const p = await pfm.createProforma({ customerUserId: customer, buyer: {}, lines: [{ kind: 'plan', planKey: 'starter' }, { kind: 'custom', description: 'Setup', unitInr: 2000 }] }, ctx(ADMIN));
+      assert.deepStrictEqual([p.gstMode, p.gstRate, p.buyerStateCode], ['none', 0, '']);
+      assert.strictEqual(p.taxablePaise, p.totalPaise);
+      assert.strictEqual(p.cgstPaise + p.sgstPaise + p.igstPaise, 0);
+      const pText = await pdfText(await pfm.proformaPdf(p));
+      assert.ok(/not registered under GST/i.test(pText), 'proforma says not registered');
+      assert.ok(!/CGST|SGST|IGST|incl\. GST|Taxable value|Place of supply/.test(pText), 'no GST lines on the proforma');
+      const mailsBefore = mails.length;
+      const s = await pfm.sendProforma(p.id, {}, ctx(ADMIN));
+      assert.ok(!mails[mails.length - 1].text.includes('GST included'), 'email does not claim GST');
+      await paidHook(s.proforma.razorpayLinkId, `pay_nogst_${RUN}`, p.totalPaise);
+      const inv = await prisma.invoice.findUnique({ where: { proformaId: p.id } });
+      assert.deepStrictEqual([inv.sellerGstin, inv.gstRate, inv.gstAmountInr, inv.subtotalInr], [null, 0, 0, p.totalPaise / 100]);
+      const iText = await pdfText((await pfm.taxInvoicePdf(inv.id)).pdf);
+      assert.ok(/\bINVOICE\b/.test(iText) && !/TAX INVOICE|PAYMENT RECEIPT/.test(iText), 'titled Invoice');
+      assert.ok(/not registered under GST/i.test(iText) && !/CGST|SGST|IGST|incl\. GST/.test(iText), 'no GST on the invoice');
+      assert.strictEqual(mails.length, mailsBefore + 2, 'proforma email + invoice email');
+      assert.match(mails[mails.length - 1].subject, /^Invoice CLR-/);
+
+      // Website purchase while not registered: no GST split stored, none shown.
+      const web = await fulfillPlanPurchase({ userId: customer, orderId: `order_web2_${RUN}`, paymentId: `pay_web2_${RUN}`, planKey: 'starter', source: 'self_serve' });
+      assert.deepStrictEqual([web.invoice.sellerGstin, web.invoice.gstRate, web.invoice.gstAmountInr, web.invoice.subtotalInr], [null, 0, 0, web.invoice.amountInr]);
+      const { InvoiceService } = require('../dist/services/InvoiceService');
+      const html = InvoiceService.generateInvoiceHtml(web.invoice);
+      assert.ok(html.includes('Not registered under GST') && !/CGST|SGST|IGST|GST \(18%\)/.test(html));
+
+      // Registered again: GST is added to new documents automatically.
+      await seller.updateSellerProfile({ gstin: SELLER.gstin, pan: SELLER.pan, reason: 'GST registration received' }, ctx(OWNER));
+      const after = await pfm.createProforma({ customerUserId: customer, buyer: { stateCode: '29' }, lines: [{ kind: 'custom', description: 'After registering', unitInr: 1180 }] }, ctx(ADMIN));
+      assert.deepStrictEqual([after.gstMode, after.gstRate, after.taxablePaise, after.cgstPaise + after.sgstPaise], ['intra', 18, 100000, 18000]);
+      const opts = await pfm.formOptions(null);
+      assert.strictEqual(opts.seller.gstRegistered, true);
     });
   } finally {
     BillingService.setRazorpayClientForTests(null);

@@ -28,7 +28,7 @@ const proforma = (extra: object = {}) => ({
 const OPTIONS = {
   plans: [{ key: 'starter', name: 'Starter', priceInr: 3799, minutes: 1000, custom: false }, { key: 'growth', name: 'Growth', priceInr: 10799, minutes: 3000, custom: false }],
   states: [{ code: '27', name: 'Maharashtra' }, { code: '29', name: 'Karnataka' }],
-  seller: { tradeName: 'Claritiy Voice', legalName: '', gstin: null, stateCode: null, defaultSac: '998413', complete: false },
+  seller: { tradeName: 'Claritiy Voice', legalName: '', gstin: null, stateCode: null, defaultSac: '998413', gstRegistered: false, complete: false },
   gstRate: 18,
 };
 
@@ -77,7 +77,10 @@ test('owner: seller warning, new proforma with live totals, send, then record a 
   await page.setViewportSize({ width: 1440, height: 900 });
   const calls = await openInvoices(page, OWNER_PERMS);
   await expect(page.getByRole('heading', { name: 'Invoices' })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText(/Tax invoices need your company's legal name, address and GSTIN/)).toBeVisible();
+  await expect(page.getByText(/Add your company's legal name and address in Seller details/)).toBeVisible();
+  // Not GST-registered (owner 2026-12-02): said plainly, with how to switch GST on later.
+  await expect(page.getByRole('note')).toContainText('GST: not registered, so invoices carry no GST');
+  await expect(page.getByText('Not GST-registered: no GST is charged.', { exact: false })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'PI-FY26-27-0007' })).toBeVisible();
   await page.screenshot({ path: path.join(PROOF, 'invoices-list-1440.png') });
 
@@ -86,13 +89,13 @@ test('owner: seller warning, new proforma with live totals, send, then record a 
   await dlg.getByPlaceholder('Search a customer by name or email').fill('asha');
   await dlg.getByRole('button', { name: /Asha Rao/ }).click();
   await expect(dlg.getByLabel('Email')).toHaveValue(CUSTOMER.email);
-  await dlg.getByLabel('State (place of supply)').selectOption('29');
+  await dlg.getByLabel('State (optional)').selectOption('29'); // not GST-registered: the state is optional
   await dlg.getByLabel('Plan for item 1').selectOption('growth');
   await dlg.getByLabel('Discount % for item 1').fill('10');
   await dlg.getByRole('button', { name: 'Add a custom item' }).click();
   await dlg.getByLabel('Description for item 2').fill('Onboarding and agent setup');
   await dlg.getByLabel('Quantity for item 2').fill('2');
-  await dlg.getByLabel('Price incl. GST for item 2').fill('5900');
+  await dlg.getByLabel('Price for item 2').fill('5900');
   await expect(dlg.getByTestId('preview-total')).toHaveText('₹ 21,519.00');
   await expect(dlg.getByText('CGST 9%')).toBeVisible();
   await page.screenshot({ path: path.join(PROOF, 'invoices-new-1440.png') });
@@ -121,7 +124,7 @@ test('owner: seller warning, new proforma with live totals, send, then record a 
   await detail.getByLabel('Amount received (₹)').fill('21519');
   await detail.getByRole('button', { name: 'Record payment' }).click();
   await expect(detail.getByText(/Payment recorded. The tax invoice was issued/)).toBeVisible();
-  await expect(detail.getByText(/Tax invoice CLR-FY26-27-0042 issued as a payment receipt/)).toBeVisible();
+  await expect(detail.getByText('Invoice CLR-FY26-27-0042 issued without GST (not registered).')).toBeVisible();
 });
 
 test('tax invoice list, roles: sales views but cannot create; phone width has no sideways scroll', async ({ page }) => {
@@ -131,9 +134,10 @@ test('tax invoice list, roles: sales views but cannot create; phone width has no
   await expect(page.getByRole('button', { name: 'New proforma' })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await page.screenshot({ path: path.join(PROOF, 'invoices-list-390.png') });
-  await page.getByRole('tab', { name: 'Tax invoices' }).click();
+  await page.getByRole('tab', { name: 'Issued invoices' }).click();
   await expect(page.getByText('CLR-FY26-27-0042')).toBeVisible();
   await expect(page.getByText('From PI-FY26-27-0007')).toBeVisible();
+  await expect(page.getByText('Invoice (no GST)')).toBeVisible();
   // Detail: sales sees PDFs but no send / payment buttons.
   await page.getByRole('tab', { name: 'Proforma invoices' }).click();
   await page.getByRole('button', { name: 'PI-FY26-27-0007' }).click();

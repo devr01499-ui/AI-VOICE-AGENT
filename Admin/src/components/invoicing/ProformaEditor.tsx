@@ -128,7 +128,9 @@ export const ProformaEditor: React.FC<Props> = ({ open, onClose, onSaved, draft 
   };
 
   return (
-    <Dialog open={open} onClose={onClose} wide title={draft ? `Edit draft ${draft.number}` : 'New proforma invoice'} description="Amounts include 18% GST, as on the website. Plan prices come from the server; you can only discount within your role's cap.">
+    <Dialog open={open} onClose={onClose} wide title={draft ? `Edit draft ${draft.number}` : 'New proforma invoice'} description={options && !options.seller.gstRegistered
+      ? "You are not GST-registered: no GST is added. Plan prices come from the server; you can only discount within your role's cap."
+      : "Amounts include 18% GST, as on the website. Plan prices come from the server; you can only discount within your role's cap."}>
       <ErrorNote message={error} />
       <div className="space-y-5">
         {/* Recipient */}
@@ -176,7 +178,7 @@ export const ProformaEditor: React.FC<Props> = ({ open, onClose, onSaved, draft 
           <div><label className={labelClass} htmlFor="b-phone">Phone (optional)</label><input id="b-phone" value={buyer.phone} onChange={(e) => setBuyer({ ...buyer, phone: e.target.value })} maxLength={20} className={fieldClass} /></div>
           <div><label className={labelClass} htmlFor="b-gstin">Buyer GSTIN (if registered)</label><input id="b-gstin" value={buyer.gstin} onChange={(e) => setBuyer({ ...buyer, gstin: e.target.value.toUpperCase() })} maxLength={15} placeholder="27AAPFU0939F1ZV" className={`${fieldClass} font-mono`} /></div>
           <div>
-            <label className={labelClass} htmlFor="b-state">State (place of supply)</label>
+            <label className={labelClass} htmlFor="b-state">{options && !options.seller.gstRegistered ? 'State (optional)' : 'State (place of supply)'}</label>
             <select id="b-state" value={gstinState || buyer.stateCode} disabled={Boolean(gstinState)} onChange={(e) => setBuyer({ ...buyer, stateCode: e.target.value })} className={fieldClass}>
               <option value="">Choose…</option>
               {(options?.states || []).map((s) => <option key={s.code} value={s.code}>{s.name} ({s.code})</option>)}
@@ -210,7 +212,7 @@ export const ProformaEditor: React.FC<Props> = ({ open, onClose, onSaved, draft 
                   <input aria-label={`Description for item ${i + 1}`} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} maxLength={300} placeholder="Description (e.g. Onboarding and agent setup)" className={`${fieldClass} col-span-2 sm:col-span-1`} />
                   <input aria-label={`SAC for item ${i + 1}`} value={l.sac} onChange={(e) => setLine(i, { sac: e.target.value.replace(/\D/g, '') })} maxLength={8} placeholder={`SAC ${options?.seller.defaultSac || ''}`} className={`${fieldClass} font-mono`} />
                   <input aria-label={`Quantity for item ${i + 1}`} inputMode="numeric" value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value.replace(/\D/g, '') })} placeholder="Qty" className={fieldClass} />
-                  <input aria-label={`Price incl. GST for item ${i + 1}`} inputMode="decimal" value={l.unitInr} onChange={(e) => setLine(i, { unitInr: e.target.value })} placeholder="₹ incl. GST" className={`${fieldClass} col-span-2 sm:col-span-1`} />
+                  <input aria-label={`Price for item ${i + 1}`} inputMode="decimal" value={l.unitInr} onChange={(e) => setLine(i, { unitInr: e.target.value })} placeholder={options && !options.seller.gstRegistered ? '₹ price' : '₹ incl. GST'} className={`${fieldClass} col-span-2 sm:col-span-1`} />
                 </div>
               )}
             </div>
@@ -231,8 +233,10 @@ export const ProformaEditor: React.FC<Props> = ({ open, onClose, onSaved, draft 
         <section aria-live="polite" className="p-3 bg-white border border-zinc-200 rounded-xl text-xs">
           {preview ? (
             <dl className="grid grid-cols-2 gap-y-1">
-              <dt className="text-zinc-600">Taxable value</dt><dd className="text-right font-mono">{rupees(preview.taxablePaise)}</dd>
-              {preview.gstMode === 'intra' ? (<>
+              {preview.gstMode === 'none' ? (<>
+                <dt className="text-zinc-600">GST</dt><dd className="text-right">Not charged (not registered)</dd>
+              </>) : (<><dt className="text-zinc-600">Taxable value</dt><dd className="text-right font-mono">{rupees(preview.taxablePaise)}</dd></>)}
+              {preview.gstMode === 'none' ? null : preview.gstMode === 'intra' ? (<>
                 <dt className="text-zinc-600">CGST 9%</dt><dd className="text-right font-mono">{rupees(preview.cgstPaise)}</dd>
                 <dt className="text-zinc-600">SGST 9%</dt><dd className="text-right font-mono">{rupees(preview.sgstPaise)}</dd>
               </>) : (<>
