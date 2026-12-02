@@ -5,6 +5,7 @@ import { fulfillPlanPurchase } from './PlanFulfillmentService';
 import { BillingService, planTermsFromOrderNotes } from './BillingService';
 import { logAuditEvent } from '../utils/auditLogger';
 import { reportPaymentIssue } from './PaymentIssueService';
+import { reconcileProformas } from '../admin/invoicing/proforma';
 
 /**
  * A paid number with no number after the grace period becomes a case on the admin Payments page
@@ -41,6 +42,8 @@ export async function fulfilCapturedPlanPayment(p: {
 }): Promise<CapturedOutcome> {
   const purpose = p.notes.purpose || (p.notes.planKey ? 'plan' : '');
   if (purpose === 'number') return 'number_payment';
+  // Proforma invoices are paid through payment_link.paid and their own reconcile (docs/INVOICING.md).
+  if (purpose === 'proforma') return 'already_fulfilled';
   const userId = p.notes.userId;
   const planConfig = getPlanConfig(p.notes.planKey || '');
   if (purpose !== 'plan' || !userId || !planConfig) {
@@ -110,6 +113,11 @@ export async function runPaymentReconciliation(opts: { lookbackHours?: number; n
         where: { OR: [{ paymentId: pay.id }, { orderId: pay.order_id || '__none__' }] },
         select: { id: true, planName: true, status: true, userId: true, orderId: true },
       });
+      // A proforma paid by a lead has no payment record yet; it is tracked on the proforma itself.
+      if (!recorded && await prisma.proformaInvoice.findUnique({ where: { paymentReference: pay.id }, select: { id: true } })) {
+        report.alreadyRecorded++;
+        continue;
+      }
       if (recorded) {
         // A recorded NUMBER payment is only done when its order provisioned a number (or it was
         // refunded). Number orders use the payment's order id as their idempotency key (audit #4).
@@ -164,7 +172,10 @@ let timer: NodeJS.Timeout | null = null;
 /** Every 15 minutes (first run 2 minutes after boot). No-op without gateway keys. */
 export function startPaymentReconciliation(intervalMs = 15 * 60 * 1000): void {
   if (timer) return;
-  const tick = () => runPaymentReconciliation().catch((err) => logger.error('[PAYMENTS] reconciliation run failed', { error: err?.message }));
+  const tick = () => {
+    runPaymentReconciliation().catch((err) => logger.error('[PAYMENTS] reconciliation run failed', { error: err?.message }));
+    reconcileProformas().catch((err) => logger.error('[INVOICING] proforma reconcile run failed', { error: err?.message }));
+  };
   setTimeout(tick, 2 * 60 * 1000).unref?.();
   timer = setInterval(tick, intervalMs);
   timer.unref?.();

@@ -7,6 +7,7 @@ import { CustomerDetail } from './pages/CustomerDetail';
 import { CallsList } from './pages/CallsList';
 import { NumbersList } from './pages/NumbersList';
 import { PaymentsList } from './pages/PaymentsList';
+import { InvoicesPage } from './pages/InvoicesPage';
 import { Health } from './pages/Health';
 import { AuditLogsList } from './pages/AuditLogsList';
 import { StaffList } from './pages/StaffList';
@@ -149,6 +150,8 @@ const AdminRouter: React.FC = () => {
         return <LeadsPage />;
       case '/numbers':
         return <NumbersList onSelectCustomer={(id) => navigate(`/customers/${id}`)} />;
+      case '/invoices':
+        return <InvoicesPage />;
       case '/payments':
         return <PaymentsList onSelectCustomer={(id) => navigate(`/customers/${id}`)} />;
       case '/plans':

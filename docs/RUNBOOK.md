@@ -38,7 +38,7 @@ Website chatbot: `WEBSITE_CHAT_GEMINI_API_KEY` (optional; a Gemini key from the 
 
 Carriers: `VOBIZ_API_URL`, `VOBIZ_AUTH_ID`, `VOBIZ_AUTH_TOKEN`, `VOBIZ_APPLICATION_ID`, `VOBIZ_FROM_NUMBER`, `VOBIZ_WEBHOOK_SECRET`, `PLIVO_API_BASE`, `PLIVO_AUTH_ID`, `PLIVO_AUTH_TOKEN`, `PLIVO_APP_ID`, `TELEPHONY_AUTH_TOKEN`, `OUTBOUND_ALLOWED_COUNTRY_CODES` (optional; comma-separated calling codes besides 91 that single calls may dial, e.g. `971,65`; default: India only — toll-fraud guard)
 
-Payments / invoices: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` (required: without it every webhook is refused), `COMPANY_GSTIN` (required for tax invoices; without it receipts are issued)
+Payments / invoices: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` (required: without it every webhook is refused), `COMPANY_GSTIN` (fallback only: the GSTIN, legal name, address and bank details now live in the admin console, Invoices → Seller details, owner only; without a GSTIN receipts are issued). Invoice emails need `RESEND_API_KEY`. The Razorpay webhook must include the `payment_link.paid` event (proforma payments); a reconcile job also asks Razorpay every 15 minutes
 
 Razorpay dashboard > Webhooks: URL `https://<backend>/api/v2/webhooks/razorpay`, secret = `RAZORPAY_WEBHOOK_SECRET`, events `payment.captured`, `order.paid`, `refund.processed` (and `payment.failed` for logging). The server answers 500 on temporary failures so Razorpay retries. A 15-minute reconciliation job also activates any captured plan payment that was missed and logs `[ADMIN_ALERT][PAYMENTS]` for paid numbers that were never provisioned.
 

@@ -27,6 +27,7 @@ import { normalizePhoneNumber } from '../utils/phoneValidator';
 import { parsePaymentFilter, paymentSummary, paymentWhere } from '../admin/paymentAnalytics';
 import { computedDiscountPercent, createPlanPaymentLink, resolveSellablePlan } from '../admin/planLinks';
 import { adminCrmRouter } from './adminCrm';
+import { adminInvoicingRouter } from './adminInvoicing';
 
 /** Kept exported from here for existing importers; the implementation lives in admin/planLinks. */
 export { computedDiscountPercent };
@@ -52,6 +53,7 @@ adminRouter.use(adminIpLimiter);
 
 // Sales CRM (2026-12-01): every route declares its own requireStaff('crm:*') permission.
 adminRouter.use('/crm', adminCrmRouter);
+adminRouter.use('/invoicing', adminInvoicingRouter);
 
 // ─── Shared input rules ─────────────────────────
 /** Largest number of minutes one admin action may add or remove. */

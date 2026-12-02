@@ -77,6 +77,29 @@ export async function adminDownload(endpoint: string, fallbackName: string): Pro
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/**
+ * Opens a file from an admin endpoint (e.g. an invoice PDF) in a new tab, WITH the sign-in token.
+ * The tab is opened before the request so pop-up blockers allow it.
+ */
+export async function adminOpenFile(endpoint: string): Promise<void> {
+  const tab = window.open('', '_blank');
+  try {
+    const res = await fetch(`${API_BASE}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`, { headers: await authHeaders() });
+    if (!res.ok) {
+      let msg = `Could not open the file (HTTP ${res.status})`;
+      try { const body = await res.json(); msg = body.message || body.error || msg; } catch { /* not JSON */ }
+      throw new AdminApiError(msg, res.status);
+    }
+    const url = URL.createObjectURL(await res.blob());
+    if (tab) tab.location.href = url;
+    else window.location.assign(url);
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (err) {
+    tab?.close();
+    throw err;
+  }
+}
+
 export async function adminFetch<T = any>(
   endpoint: string,
   options: RequestInit = {}

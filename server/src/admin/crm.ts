@@ -22,7 +22,8 @@ import { adminOriginsFrom } from '../config/cors';
 import { withAudit } from './audit';
 import { hasPermission } from './permissions';
 import type { StaffContext } from '../middleware/requireStaff';
-import { createPlanPaymentLink, discountedPrice, resolveSellablePlan } from './planLinks';
+import { discountedPrice, resolveSellablePlan } from './planLinks';
+import { createProforma, sendProforma } from './invoicing/proforma';
 
 export const CRM_STAGES = ['signup', 'lead', 'demo', 'follow_up', 'invoice', 'won', 'lost', 'renewal'] as const;
 export type CrmStage = (typeof CRM_STAGES)[number];
@@ -800,9 +801,10 @@ export async function requestInvoice(dealId: string, input: any, ctx: CrmCtx) {
 }
 
 /**
- * Owner/admin/finance decide. Approve → a real payment link (server price, the approver's discount
- * cap), sent to the customer by Razorpay. One request can never create two links: the request is
- * claimed (pending → processing) before the gateway is called and released if that fails.
+ * Owner/admin/finance decide. Approve → a proforma invoice with a Razorpay payment link (server
+ * price, the approver's discount cap; docs/INVOICING.md), emailed with its PDF. One request can
+ * never create two: the request is claimed (pending → processing) before the gateway is called and
+ * released if that fails; a retry reuses the proforma already made for it.
  */
 export async function decideInvoiceRequest(id: string, input: any, ctx: CrmCtx) {
   const decision = input?.decision;
@@ -831,24 +833,26 @@ export async function decideInvoiceRequest(id: string, input: any, ctx: CrmCtx) 
   if (!r.deal.userId) throw new CrmError(409, 'NO_ACCOUNT', 'The card is no longer linked to a customer account.');
   const claim = await prisma.crmInvoiceRequest.updateMany({ where: { id, status: 'pending' }, data: { status: 'processing' } });
   if (claim.count !== 1) throw new CrmError(409, 'ALREADY_DECIDED', 'This request was decided a moment ago.');
-  let created;
+  let sent;
   try {
-    created = await createPlanPaymentLink({
-      ...ctx,
-      customerUserId: r.deal.userId,
-      planKey: r.planKey,
-      discountPercent: r.discountPercent,
-      expiresInDays,
-      reason: `CRM invoice request ${id} approved${decisionNote ? `: ${decisionNote}` : ''}`.slice(0, 500),
-    });
+    const existing = await prisma.proformaInvoice.findUnique({ where: { crmInvoiceRequestId: id } });
+    const pf = existing || await createProforma(
+      // Place of supply: the customer's GSTIN state, else the supplier's state (address not on record).
+      { customerUserId: r.deal.userId, crmDealId: r.dealId, lines: [{ kind: 'plan', planKey: r.planKey, discountPercent: r.discountPercent }], dueInDays: expiresInDays, notes: decisionNote, supplierStateFallback: true },
+      ctx,
+      { crmInvoiceRequestId: id }
+    );
+    sent = await sendProforma(pf.id, { expiresInDays }, ctx);
   } catch (err) {
     await prisma.crmInvoiceRequest.updateMany({ where: { id, status: 'processing' }, data: { status: 'pending' } });
     throw err;
   }
+  const pf = sent.proforma;
+  const link = pf.paymentLinkId ? await prisma.paymentLink.findUnique({ where: { id: pf.paymentLinkId } }) : null;
   return prisma.$transaction(async (tx) => {
-    const done = await tx.crmInvoiceRequest.update({ where: { id }, data: { status: 'approved', decidedByStaffId: ctx.staff.id, decidedByEmail: ctx.staff.email, decidedAt: new Date(), decisionNote, paymentLinkId: created.link.id } });
-    await activity(tx, r.dealId, ctx, 'invoice_request', `Invoice approved: payment link for ${created.link.amountInr.toLocaleString('en-IN')} INR sent${created.testMode ? ' (test mode)' : ''}. The GST invoice is issued when it is paid.`);
-    return { ...done, paymentLink: created.link, testMode: created.testMode };
+    const done = await tx.crmInvoiceRequest.update({ where: { id }, data: { status: 'approved', decidedByStaffId: ctx.staff.id, decidedByEmail: ctx.staff.email, decidedAt: new Date(), decisionNote, paymentLinkId: pf.paymentLinkId } });
+    await activity(tx, r.dealId, ctx, 'invoice_request', `Invoice approved: proforma ${pf.number} for ${(pf.totalPaise / 100).toLocaleString('en-IN')} INR ${sent.emailed ? `emailed to ${pf.sentTo}` : 'created (email not sent: download the PDF from Invoices)'} with a payment link${sent.testMode ? ' (test mode)' : ''}. The GST invoice is issued when it is paid.`);
+    return { ...done, paymentLink: link, proforma: { id: pf.id, number: pf.number }, emailed: sent.emailed, testMode: sent.testMode };
   });
 }
 
