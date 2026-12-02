@@ -1187,3 +1187,23 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
   - e2e-admin/invoices.spec.ts checks the notes and labels.
   - Results: invoicing 12/12, billing 21/21, admin browser suite 16/16.
 - **CA follow-up** (COMPLIANCE_NOTES): invoices issued earlier showed GST without a GSTIN; registration threshold and inter-state rules.
+
+## fix/razorpay-webhook-ready (owner 2026-12-02: "in Razorpay there is no webhook currently; help me create it and update the code if needed")
+- **Checked against Razorpay docs** (webhooks, setup, validate/test, best practices, whitelists):
+  - The signature check is already right: HMAC-SHA256 of the raw body, the X-Razorpay-Signature header, timing-safe, fail-closed.
+  - Dedupe by x-razorpay-event-id plus a processed-event record.
+  - trust proxy is 1, so the per-IP webhook limiter sees the Razorpay address.
+  - Live check: the production endpoint answers 500 "Webhook secret not configured", so RAZORPAY_WEBHOOK_SECRET is not set on Render (owner step).
+- **Defects found and fixed:**
+  - **5-second limit.** A paid proforma built the tax-invoice PDF and sent the email before the webhook answered. Razorpay counts anything over 5 seconds as a failure and disables a webhook after 24 hours of failures. The payment, tax invoice and minutes are still saved before answering; the email now follows in the background (one send at a time per document), and the 15-minute check resends an email that did not go out.
+  - **Plans & Links payment links had no backup check.** They were fulfilled only by payment_link.paid, and no webhook existed, so a customer who paid such a link may never have been credited. New `reconcilePlanLinks` (admin/planLinks.ts) runs every 15 minutes. It asks Razorpay about every open plan link from the last 90 days and fulfils a captured payment once, with the same amount, INR and captured checks as the webhook. The webhook and the reconcile share one function, `fulfilPaidPlanLink`. On its first run in production it also catches links that were already paid.
+  - **New events handled:** payment_link.expired and payment_link.cancelled now close the proforma ("link expired") or the plan link at once.
+  - **Noise removed:** payment.captured / order.paid for payment-link payments (purpose plan_link) is no longer logged as "not a known plan order"; payment_link.paid fulfils those.
+- **Tests:**
+  - test_invoicing.js I13 (new):
+    - with a 2.5 s email provider, the webhook answers first while the proforma is already paid and invoiced, and the email arrives afterwards;
+    - expired and cancelled links close;
+    - a missed plan-link payment is fulfilled once by the reconcile, and a wrong amount is never fulfilled.
+  - I5 and I12 now wait for the background email.
+  - Results: invoicing 13/13, admin panel 16/16.
+- **Docs:** RUNBOOK "Razorpay webhook" (setup order, events, modes, secret rotation); PROGRESS step 52(b).

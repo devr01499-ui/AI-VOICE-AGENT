@@ -120,6 +120,28 @@ SIP / dev tooling: `SIP_ENCRYPTION_KEY` (still a fallback encryption key — do 
 - **Reports:** weighted pipeline = expected value × stage chance (sign-up/lead 10 %, demo 40 %, follow-up 60 %, invoice 90 %, renewal 80 %); forecast = open deals by expected closing date (this and next IST month). Values are staff estimates; platform revenue stays in Payments → analysis.
 - **Database:** additive migration `20261202090000_crm_workspace` (six nullable `crm_deals` columns, two indexes, table `crm_digests`). On Render, `deploy_schema_sync.js` adds them and runs the two one-time backfills (last activity from the timeline; website leads → lead source "website").
 
+## Razorpay webhook (set up 2026-12-02; docs: https://razorpay.com/docs/webhooks)
+- **Endpoint:** `https://ai-voice-agent-backend-mv32.onrender.com/api/v2/webhooks/razorpay` (POST).
+- **What the server checks:**
+  - the X-Razorpay-Signature header, HMAC-SHA256 of the raw body with `RAZORPAY_WEBHOOK_SECRET`, timing-safe and fail-closed;
+  - duplicate deliveries by x-razorpay-event-id, so each event is applied once.
+- **Answer time.** It answers 2xx when the event is done. Razorpay counts only a 2xx within 5 seconds as success and retries for 24 hours, then disables the webhook. Invoice emails therefore go out after the answer.
+- **Order of setup (important).** Without the secret on Render, every delivery gets 500 and Razorpay disables the webhook after a day.
+  1. Make a secret on your own computer: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Keep it in your password manager. Do not paste it into chat, git or email.
+  2. Render → the backend service → Environment: add `RAZORPAY_WEBHOOK_SECRET` = that value, then save (Render redeploys). Check that the admin console System Health shows Razorpay webhook "configured".
+  3. Razorpay Dashboard, in the SAME mode as the keys on Render (`RAZORPAY_KEY_ID` starting `rzp_live_` = Live mode, `rzp_test_` = Test mode): Accounts & Settings → Webhooks → + Add New Webhook. Fill in:
+     - Webhook URL: the endpoint above;
+     - Secret: the same value;
+     - Alert Email: the owner's email;
+     - Active Events: payment.captured, payment.failed, order.paid, payment_link.paid, payment_link.expired, payment_link.cancelled, refund.processed. Do not tick subscription or payout events: the platform uses neither.
+     - Then Create Webhook.
+- **One webhook per mode.** Never point a Test-mode webhook at the production server (with live keys it cannot look up test orders, the retries fail for 24 hours and the webhook is disabled). Test mode needs a staging backend with test keys.
+- **Without a webhook (or while it is down)** nothing is lost, only slower. Every 15 minutes the server checks with Razorpay:
+  - captured payments of the last 48 hours (website plans);
+  - every open proforma link and every open Plans & Links link;
+  - it fulfils what was paid, exactly once.
+- **Secret rotation.** Change it in Render and Razorpay together. Razorpay signs retries of older events with the old secret, so expect a few refused retries; the 15-minute check covers them.
+
 ## Deploy / rollback / incident steps
 
 ### Deploy
