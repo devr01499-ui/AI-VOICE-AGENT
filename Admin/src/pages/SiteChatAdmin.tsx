@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '../lib/api';
+import { hasArrays, hasNumbers, isRecord, UNEXPECTED_ANSWER } from '../lib/shape';
 import { fmtDateTime } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Inbox, Plus, Save, Search, Trash2 } from 'lucide-react';
@@ -30,6 +31,8 @@ interface Overview {
   updatedAt: string | null;
 }
 
+type LeadPage = { total: number; pageSize: number; leads: Lead[]; counts: Record<string, number> };
+
 const card = 'bg-zinc-50 border border-zinc-200 rounded-2xl p-5 min-w-0';
 const input = 'w-full px-3 py-1.5 bg-zinc-100 border border-zinc-200 rounded-xl text-xs text-black focus:outline-none focus:border-zinc-500 disabled:opacity-60';
 
@@ -55,6 +58,8 @@ export const SiteChatSettingsPanel: React.FC<{ days: number }> = ({ days }) => {
   const load = useCallback(async () => {
     try {
       const r = await adminFetch<{ data: Overview }>(`/api/v2/admin/site-chat?days=${days}`);
+      // Shape check (tester audit 2026-12-02): a partial answer is an error box, not a crash.
+      if (!hasArrays(r.data, 'daily', 'voices') || !isRecord(r.data.settings) || !isRecord(r.data.defaults)) { setError(UNEXPECTED_ANSWER); return; }
       setData(r.data);
       setDraft(r.data.settings);
     } catch (e: any) {
@@ -202,7 +207,7 @@ export const LeadsPage: React.FC = () => {
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
-  const [data, setData] = useState<{ total: number; pageSize: number; leads: Lead[]; counts: Record<string, number> } | null>(null);
+  const [data, setData] = useState<LeadPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Lead | null>(null);
   const [delReason, setDelReason] = useState('');
@@ -214,8 +219,9 @@ export const LeadsPage: React.FC = () => {
     if (status !== 'all') p.set('status', status);
     if (query) p.set('q', query);
     try {
-      const r = await adminFetch<{ data: any }>(`/api/v2/admin/site-chat/leads?${p}`);
-      setData(r.data);
+      const r = await adminFetch<{ data: LeadPage }>(`/api/v2/admin/site-chat/leads?${p}`);
+      if (hasArrays(r.data, 'leads') && isRecord(r.data.counts) && hasNumbers(r.data, 'total', 'pageSize')) setData(r.data);
+      else { setData(null); setError(UNEXPECTED_ANSWER); }
     } catch (e: any) {
       setError(e.message || 'Could not load leads');
     }

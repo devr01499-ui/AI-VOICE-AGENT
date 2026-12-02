@@ -1236,3 +1236,23 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
   - test_invoicing.js I14 failed on the old build ("the online link was not cancelled") and passes on the fix. Invoicing passes 14/14.
   - New e2e/console-clean.spec.ts covers public pages and every dashboard section. The dashboard part failed before the fix (Analytics, Knowledge Base) and passes after.
   - e2e-admin/invoices.spec.ts adds the disabled Create and no-preview-request checks.
+
+## fix/admin-page-guards (owner 2026-12-02: "do the remaining fix now", the two items left open by fix/tester-audit)
+- **Admin pages crashed on an answer they could not read.**
+  - Root cause: AI Usage, Sales CRM home and Website leads rendered the API answer without checking it.
+    - AI Usage reads `total.unpricedModels`.
+    - CRM home reads `tips.counts` and the CRM `stats` numbers.
+    - Website leads reads `counts.new`.
+  - With a partial answer the whole page went to the React error screen.
+  - Fix: new `Admin/src/lib/shape.ts` (`isRecord`, `hasArrays`, `hasNumbers`, `UNEXPECTED_ANSWER`). The overview, per-account list, account detail, CRM stats, CRM home lists, chatbot settings and leads loads render only complete answers. Anything else shows an error box saying the server sent an answer the page cannot read.
+  - Test: `Frontend/e2e-admin/console-clean.spec.ts` (two tests).
+    - The first opens all 18 admin pages as owner with an empty-data stub and fails on any console or page error. It failed before the fix (AI Usage, /crm, /leads) and passes after.
+    - The second checks that /leads, /ai-usage and /crm show the error box.
+- **cross-spawn 7.0.6 to 7.1.2 (critical GHSA-ghv9-86vm-4v8m, Windows-only command injection; production runs on Linux).**
+  - Pulled in by prisma, through @prisma/dev and foreground-child.
+  - The owner asked to do it now instead of waiting until 2026-12-12. Before applying it, the package was checked:
+    - It was published by the same maintainer who has always published it.
+    - It has the same three dependencies and no install scripts.
+    - The only URLs in its code are links inside comments.
+  - Only `server/package-lock.json` changed, and only for this one package.
+  - Afterwards `npm audit` reports 0 vulnerabilities, and `prisma validate` and `prisma generate` work.

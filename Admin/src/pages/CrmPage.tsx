@@ -6,6 +6,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminFetch } from '../lib/api';
+import { hasNumbers, isRecord, UNEXPECTED_ANSWER } from '../lib/shape';
 import { useAuth } from '../context/AuthContext';
 import { ErrorNote, SuccessNote, primaryBtn } from '../components/Dialog';
 import { NewDealDialog, ScheduleDialog } from '../components/crm/dialogs';
@@ -54,7 +55,7 @@ export const CrmPage: React.FC<{ path: string; onNavigate: (path: string) => voi
     adminFetch<{ data: CrmStaff[] }>('/api/v2/admin/crm/staff').then((r) => setStaffList(r.data)).catch(() => {});
   }, []);
   useEffect(() => {
-    adminFetch<{ data: Stats }>('/api/v2/admin/crm/stats').then((r) => setStats(r.data)).catch((err) => setError(err?.message || 'Could not load the CRM'));
+    adminFetch<{ data: Stats }>('/api/v2/admin/crm/stats').then((r) => (hasNumbers(r.data, 'openDeals', 'signupsLast7Days', 'wonThisMonth', 'renewalsDue', 'myAppointmentsToday', 'myAppointmentsOverdue') && isRecord(r.data.byStage) ? setStats(r.data) : setError(UNEXPECTED_ANSWER))).catch((err) => setError(err?.message || 'Could not load the CRM'));
   }, [version]);
   // Notices fade after a while so they never pile up.
   useEffect(() => {

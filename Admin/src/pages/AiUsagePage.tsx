@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminFetch } from '../lib/api';
+import { hasArrays, hasNumbers, isRecord, UNEXPECTED_ANSWER } from '../lib/shape';
 import { fmtDateTime } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
 import { SiteChatSettingsPanel } from './SiteChatAdmin';
@@ -34,6 +35,16 @@ interface OverviewResponse extends Overview {
   pricing: { rates: Record<string, Rate>; updatedBy: string | null; updatedAt: string | null };
 }
 interface AccountRow extends Agg { userId: string; email: string | null; fullName: string | null; accountType: string | null; deleted: boolean }
+
+// Shape checks: the page renders an answer only when it has every field read below (tester audit 2026-12-02).
+const isAgg = (a: unknown): a is Agg => isRecord(a) && Array.isArray(a.unpricedModels);
+const isOverview = (d: unknown): d is Overview => hasArrays(d, 'bySource', 'byModel', 'byDay') && isAgg(d.total);
+const isOverviewResponse = (d: unknown): d is OverviewResponse =>
+  isOverview(d) && hasArrays((d as any).chatbot, 'byDay', 'bySource') && isAgg((d as any).chatbot.total)
+  && isRecord((d as any).pricing) && isRecord((d as any).pricing.rates);
+const isAccountDetail = (d: unknown): boolean => isOverview(d) && Array.isArray((d as any).recent);
+const isAccountPage = (d: unknown): d is { total: number; pageSize: number; accounts: AccountRow[] } =>
+  hasArrays(d, 'accounts') && hasNumbers(d, 'total', 'pageSize') && d.accounts.every(isAgg);
 
 const SOURCE_LABELS: Record<string, string> = {
   voice_call: 'Phone calls (voice)',
@@ -186,7 +197,7 @@ const AccountDetail: React.FC<{ id: string; days: number; onBack: () => void; on
     setData(null);
     setError(null);
     adminFetch<{ data: any }>(`/api/v2/admin/ai-usage/accounts/${encodeURIComponent(id)}?days=${days}`)
-      .then((r) => { if (live) setData(r.data); })
+      .then((r) => { if (!live) return; if (isAccountDetail(r.data)) setData(r.data); else setError(UNEXPECTED_ANSWER); })
       .catch((e) => { if (live) setError(e.message || 'Could not load this account'); });
     return () => { live = false; };
   }, [id, days]);
@@ -245,7 +256,7 @@ const AccountsTab: React.FC<{ days: number; onSelect: (id: string) => void }> = 
     const params = new URLSearchParams({ days: String(days), page: String(page), pageSize: '25' });
     if (query) params.set('q', query);
     adminFetch<{ data: any }>(`/api/v2/admin/ai-usage/accounts?${params}`)
-      .then((r) => { if (live) setData(r.data); })
+      .then((r) => { if (!live) return; if (isAccountPage(r.data)) setData(r.data); else { setData(null); setError(UNEXPECTED_ANSWER); } })
       .catch((e) => { if (live) setError(e.message || 'Could not load accounts'); });
     return () => { live = false; };
   }, [days, page, query]);
@@ -416,7 +427,8 @@ export const AiUsagePage: React.FC<{ onSelectCustomer?: (id: string) => void; ch
     setError(null);
     try {
       const r = await adminFetch<{ data: OverviewResponse }>(`/api/v2/admin/ai-usage?days=${days}`);
-      setData(r.data);
+      if (isOverviewResponse(r.data)) setData(r.data);
+      else { setData(null); setError(UNEXPECTED_ANSWER); }
     } catch (e: any) {
       setError(e.message || 'Could not load AI usage');
     } finally {
