@@ -25,7 +25,12 @@ import {
   BadgeCheck,
   Receipt,
   SquareKanban,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
+import { ReminderPopups } from '../crm/ReminderPopups';
+
+const SIDEBAR_KEY = 'claritiy_admin_sidebar';
 
 interface AdminLayoutProps {
   currentPath: string;
@@ -40,6 +45,17 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ currentPath, onNavigat
   // Sales CRM: my reminders that are due today or overdue, shown on the menu item everywhere.
   const [crmDue, setCrmDue] = useState(0);
   const canCrm = hasPermission('crm:view');
+  // Sidebar: icons only on the CRM by default (the board needs the width); the person's own
+  // choice, once made, is remembered on this browser.
+  const [sidebarPref, setSidebarPref] = useState<string | null>(() => {
+    try { return localStorage.getItem(SIDEBAR_KEY); } catch { return null; }
+  });
+  const collapsed = sidebarPref ? sidebarPref === 'collapsed' : currentPath.startsWith('/crm');
+  const toggleSidebar = () => {
+    const next = collapsed ? 'expanded' : 'collapsed';
+    setSidebarPref(next);
+    try { localStorage.setItem(SIDEBAR_KEY, next); } catch { /* private mode: not remembered */ }
+  };
   useEffect(() => {
     if (!canCrm) return;
     let stop = false;
@@ -84,46 +100,46 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ currentPath, onNavigat
 
   return (
     <div className="min-h-screen bg-white text-black flex flex-col md:flex-row antialiased font-sans">
-      {/* Sidebar for Desktop */}
-      <aside className="hidden md:flex flex-col w-64 bg-white border-r border-zinc-200/90 shrink-0 h-screen sticky top-0 z-30">
+      {/* Sidebar for Desktop (collapsible to icons) */}
+      <aside aria-label="Console menu" className={`hidden md:flex flex-col ${collapsed ? 'w-16' : 'w-60'} bg-white border-r border-zinc-200/90 shrink-0 h-screen sticky top-0 z-30 transition-[width] duration-150`}>
         {/* Brand Header */}
-        <div className="p-5 border-b border-zinc-200/80 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-black text-white flex items-center justify-center font-extrabold text-base shadow-sm">
+        <div className={`${collapsed ? 'p-3 justify-center' : 'px-4 py-3.5 justify-between'} border-b border-zinc-200/80 flex items-center`}>
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-9 w-9 rounded-xl bg-black text-white flex items-center justify-center font-extrabold text-base shadow-sm shrink-0">
               C
             </div>
-            <div>
-              <div className="font-bold text-black text-sm tracking-tight flex items-center gap-1.5">
-                Claritiy Voice
+            {!collapsed && (
+              <div className="min-w-0">
+                <div className="font-bold text-black text-sm tracking-tight truncate">Claritiy Voice</div>
+                <div className="text-[10px] text-zinc-600 font-mono tracking-wider uppercase">ADMIN CONSOLE</div>
               </div>
-              <div className="text-[10px] text-zinc-600 font-mono tracking-wider uppercase">
-                ADMIN CONSOLE
-              </div>
-            </div>
+            )}
           </div>
-          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-100 text-zinc-700 border border-zinc-300 font-medium">
-            LIVE
-          </span>
+          {!collapsed && (
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-100 text-zinc-700 border border-zinc-300 font-medium">LIVE</span>
+          )}
         </div>
 
         {/* Quick Search Button */}
-        <div className="px-4 py-3">
+        <div className={collapsed ? 'px-2 py-2' : 'px-3 py-2.5'}>
           <button
             onClick={() => setPaletteOpen(true)}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-600 hover:text-black hover:border-zinc-300 text-xs transition-colors cursor-pointer"
+            title="Search console (Ctrl+K)"
+            aria-label={collapsed ? 'Search console (Ctrl+K)' : undefined}
+            className={`w-full flex items-center ${collapsed ? 'justify-center p-2' : 'justify-between px-3 py-2'} rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-600 hover:text-black hover:border-zinc-300 text-xs transition-colors cursor-pointer`}
           >
             <span className="flex items-center gap-2">
               <Search className="h-3.5 w-3.5 text-zinc-500" />
-              <span>Search console...</span>
+              {!collapsed && <span>Search console...</span>}
             </span>
-            <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200">
-              Ctrl+K
-            </kbd>
+            {!collapsed && (
+              <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200">Ctrl+K</kbd>
+            )}
           </button>
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex-1 px-3 py-2 space-y-1 overflow-y-auto">
+        <nav className={`flex-1 ${collapsed ? 'px-2' : 'px-3'} py-1 space-y-0.5 overflow-y-auto`}>
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = currentPath.startsWith(item.path);
@@ -131,7 +147,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ currentPath, onNavigat
               <button
                 key={item.path}
                 onClick={() => onNavigate(item.path)}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all cursor-pointer ${
+                title={collapsed ? item.label : undefined}
+                aria-label={collapsed ? `${item.label}${item.path === '/crm' && crmDue > 0 ? ` (${crmDue} reminders due)` : ''}` : undefined}
+                className={`relative w-full flex items-center ${collapsed ? 'justify-center p-2.5' : 'justify-between px-3 py-2'} rounded-xl text-xs font-medium transition-all cursor-pointer ${
                   isActive
                     ? 'bg-black text-white font-semibold shadow-sm'
                     : 'text-zinc-600 hover:text-black hover:bg-zinc-100/80'
@@ -139,39 +157,67 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ currentPath, onNavigat
               >
                 <div className="flex items-center gap-3">
                   <Icon className={`h-4 w-4 ${isActive ? 'text-white' : 'text-zinc-500'}`} />
-                  <span>{item.label}</span>
-                  {item.path === '/crm' && crmDue > 0 && (
+                  {!collapsed && <span>{item.label}</span>}
+                  {!collapsed && item.path === '/crm' && crmDue > 0 && (
                     <span aria-label={`${crmDue} reminders due`} className="ml-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">{crmDue}</span>
                   )}
                 </div>
-                {isActive && <ChevronRight className="h-3.5 w-3.5 text-white" />}
+                {collapsed && item.path === '/crm' && crmDue > 0 && (
+                  <span aria-hidden className="absolute top-1 right-1 min-w-[16px] h-[16px] px-0.5 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center">{crmDue}</span>
+                )}
+                {!collapsed && isActive && <ChevronRight className="h-3.5 w-3.5 text-white" />}
               </button>
             );
           })}
         </nav>
 
-        {/* Staff Profile Footer */}
-        <div className="p-4 border-t border-zinc-200/80 bg-zinc-50">
-          <div className="flex items-center justify-between mb-3">
-            <div className="min-w-0 pr-2">
-              <p className="text-xs font-semibold text-black truncate">{staff?.name || 'Staff'}</p>
-              <p className="text-[11px] text-zinc-600 truncate">{staff?.email}</p>
-            </div>
-            <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-zinc-100 text-zinc-700 border border-zinc-300 shrink-0">
-              {staff?.role}
-            </span>
-          </div>
-
-          {!ACCESS_KEY_MODE && (
+        <div className={`${collapsed ? 'px-2' : 'px-3'} py-2 border-t border-zinc-200/80`}>
           <button
-            onClick={() => signOut()}
-            className="w-full flex items-center justify-center gap-2 py-1.5 px-3 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-600 hover:text-black border border-zinc-200 text-xs transition-colors cursor-pointer"
+            type="button"
+            onClick={toggleSidebar}
+            aria-label={collapsed ? 'Expand the menu' : 'Collapse the menu'}
+            title={collapsed ? 'Expand the menu' : 'Collapse the menu'}
+            className={`w-full flex items-center ${collapsed ? 'justify-center' : 'gap-2 px-3'} py-2 rounded-xl text-xs text-zinc-600 hover:text-black hover:bg-zinc-100 cursor-pointer`}
           >
-            <LogOut className="h-3.5 w-3.5" />
-            <span>Sign Out</span>
+            {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <><PanelLeftClose className="h-4 w-4" /><span>Collapse menu</span></>}
           </button>
-          )}
         </div>
+
+        {/* Staff Profile Footer */}
+        {collapsed ? (
+          <div className="p-2 border-t border-zinc-200/80 bg-zinc-50 flex flex-col items-center gap-2">
+            <span title={`${staff?.name || 'Staff'} · ${staff?.role || ''}`} className="h-8 w-8 rounded-full bg-zinc-800 text-white text-[11px] font-bold flex items-center justify-center">
+              {(staff?.name || staff?.email || '?').slice(0, 1).toUpperCase()}
+            </span>
+            {!ACCESS_KEY_MODE && (
+              <button onClick={() => signOut()} aria-label="Sign out" title="Sign out" className="p-2 rounded-lg text-zinc-600 hover:text-black hover:bg-zinc-100 cursor-pointer">
+                <LogOut className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="p-3 border-t border-zinc-200/80 bg-zinc-50">
+            <div className="flex items-center justify-between mb-2">
+              <div className="min-w-0 pr-2">
+                <p className="text-xs font-semibold text-black truncate">{staff?.name || 'Staff'}</p>
+                <p className="text-[11px] text-zinc-600 truncate">{staff?.email}</p>
+              </div>
+              <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-zinc-100 text-zinc-700 border border-zinc-300 shrink-0">
+                {staff?.role}
+              </span>
+            </div>
+
+            {!ACCESS_KEY_MODE && (
+            <button
+              onClick={() => signOut()}
+              className="w-full flex items-center justify-center gap-2 py-1.5 px-3 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-600 hover:text-black border border-zinc-200 text-xs transition-colors cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Sign Out</span>
+            </button>
+            )}
+          </div>
+        )}
       </aside>
 
       {/* Mobile Header */}
@@ -232,7 +278,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ currentPath, onNavigat
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col min-w-0 overflow-y-auto bg-white">
         {/* Top Navbar */}
-        <header className="hidden md:flex items-center justify-between h-14 px-8 border-b border-zinc-200/80 bg-white/80 backdrop-blur-md sticky top-0 z-20">
+        <header className="hidden md:flex items-center justify-between h-14 px-4 border-b border-zinc-200/80 bg-white/80 backdrop-blur-md sticky top-0 z-20">
           <div className="flex items-center gap-2 text-xs font-mono text-zinc-600">
             <span>CONSOLE</span>
             <span className="text-zinc-400">/</span>
@@ -253,10 +299,14 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ currentPath, onNavigat
         </header>
 
         {/* Page Content Body */}
-        <div className="flex-1 p-6 md:p-8 max-w-7xl w-full mx-auto">
+        {/* Full width: no max-width cap, so wide screens are used (owner request 2026-12-02). */}
+        <div className="flex-1 p-4 w-full min-w-0">
           {children}
         </div>
       </main>
+
+      {/* Due-now reminders, on every page */}
+      <ReminderPopups enabled={canCrm} canEdit={hasPermission('crm:edit')} onOpenDeal={(id) => onNavigate(`/crm/deals/${id}`)} />
 
       {/* Global Command Palette */}
       <CommandPalette

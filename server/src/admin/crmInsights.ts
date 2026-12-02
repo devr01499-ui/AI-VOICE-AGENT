@@ -166,10 +166,15 @@ export interface Insight {
 }
 
 function ago(from: Date, now: Date): string {
-  const h = Math.floor((now.getTime() - from.getTime()) / 3_600_000);
-  if (h < 48) return `${Math.max(1, h)} hour${h === 1 ? '' : 's'}`;
+  const mins = Math.floor((now.getTime() - from.getTime()) / 60_000);
+  if (mins < 60) { const m = Math.max(1, mins); return `${m} minute${m === 1 ? '' : 's'}`; }
+  const h = Math.floor(mins / 60);
+  if (h < 48) return `${h} hour${h === 1 ? '' : 's'}`;
   return `${Math.floor(h / 24)} days`;
 }
+
+/** 27 Nov 2026 (IST), for sentences people read. */
+const readableDay = (d: Date) => d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
 
 /**
  * What to do next, worst first: one suggestion per card (its most urgent problem). `mine` limits
@@ -209,12 +214,12 @@ export async function insights(opts: { staffId: string; mine: boolean; limit?: n
     const next = d.appointments[0];
     const base = { type: top, dealId: d.id, title: d.title, stage: d.stage, ownerStaffId: d.ownerStaffId, ownerName: d.ownerStaffId ? names.get(d.ownerStaffId) || null : null, phone: d.phone };
     const map: Record<string, Pick<Insight, 'severity' | 'message' | 'suggestion' | 'action'>> = {
-      overdue: { severity: 'high', message: `${next ? next.kind.replace('_', '-') : 'Reminder'} was due ${next ? ago(next.dueAt, now) : ''} ago.`, suggestion: 'Do it now, or reschedule it so the customer is not forgotten.', action: 'open' },
-      renewal_due: { severity: 'high', message: `Plan ends ${d.renewalDueAt ? (d.renewalDueAt > now ? `on ${istDayKey(d.renewalDueAt)}` : `ended ${istDayKey(d.renewalDueAt)}`) : 'soon'}; no renewal call planned.`, suggestion: 'Schedule a renewal call before the plan ends.', action: 'schedule' },
+      overdue: { severity: 'high', message: `${next ? next.kind.replace('_', '-').replace(/^./, (c) => c.toUpperCase()) : 'A reminder'} was due ${next ? ago(next.dueAt, now) : ''} ago.`, suggestion: 'Do it now, or reschedule it so the customer is not forgotten.', action: 'open' },
+      renewal_due: { severity: 'high', message: `Plan ends ${d.renewalDueAt ? (d.renewalDueAt > now ? `on ${readableDay(d.renewalDueAt)}` : `ended ${readableDay(d.renewalDueAt)}`) : 'soon'}; no renewal call planned.`, suggestion: 'Schedule a renewal call before the plan ends.', action: 'schedule' },
       uncontacted: { severity: 'high', message: `${d.source === 'signup' ? 'New sign-up' : 'New lead'} waiting ${ago(d.createdAt, now)} with no contact.`, suggestion: 'Call within the first day: replies drop fast after that.', action: d.phone ? 'call' : 'open' },
       hot_idle: { severity: 'high', message: `Hot deal untouched for ${ago(last, now)}.`, suggestion: 'Follow up today while interest is high.', action: d.phone ? 'call' : 'open' },
       invoice_unpaid: { severity: 'medium', message: `Payment link sent ${inv?.decidedAt ? ago(inv.decidedAt, now) : ''} ago and still unpaid.`, suggestion: 'Call to help them pay, or resend the link.', action: d.phone ? 'call' : 'open' },
-      close_passed: { severity: 'medium', message: `Expected closing date ${d.expectedCloseAt ? istDayKey(d.expectedCloseAt) : ''} has passed.`, suggestion: 'Update the closing date or the stage so the forecast stays accurate.', action: 'open' },
+      close_passed: { severity: 'medium', message: `Expected closing date ${d.expectedCloseAt ? readableDay(d.expectedCloseAt) : ''} has passed.`, suggestion: 'Update the closing date or the stage so the forecast stays accurate.', action: 'open' },
       no_next_step: { severity: 'medium', message: 'No next step planned.', suggestion: 'Schedule the next call, demo or follow-up.', action: 'schedule' },
       stale: { severity: 'medium', message: `No activity for ${ago(last, now)}.`, suggestion: 'Check in, or mark it lost if it is no longer real.', action: 'open' },
     };
