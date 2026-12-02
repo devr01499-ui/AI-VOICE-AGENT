@@ -58,7 +58,7 @@ export const CrmHome: React.FC<CrmViewProps & { stats: Stats | null }> = ({ stat
       <div className="flex flex-wrap items-end justify-between gap-2 shrink-0">
         <div>
           <h1 className="text-lg font-bold text-black">{greeting}{staff?.name ? `, ${staff.name.split(' ')[0]}` : ''}</h1>
-          <p className="text-xs text-zinc-600">{new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long' })} · {highCount ? `${highCount} things need you first` : 'nothing urgent'} · times in IST</p>
+          <p className="text-xs text-zinc-600">{new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long' })} · {highCount ? `${highCount} ${highCount === 1 ? 'thing needs' : 'things need'} you first` : 'nothing urgent'} · times in IST</p>
         </div>
       </div>
 
