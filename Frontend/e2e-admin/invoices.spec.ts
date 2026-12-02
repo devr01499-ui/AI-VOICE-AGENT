@@ -86,6 +86,11 @@ test('owner: seller warning, new proforma with live totals, send, then record a 
 
   await page.getByRole('button', { name: 'New proforma' }).click();
   const dlg = page.getByRole('dialog', { name: 'New proforma invoice' });
+  // Tester audit: no customer chosen → no silent lead proforma; an empty form asks the server nothing.
+  await expect(dlg.getByRole('button', { name: 'Create draft' })).toBeDisabled();
+  await expect(dlg.getByText('Choose the customer first, or switch to "Lead".')).toBeVisible();
+  await page.waitForTimeout(800);
+  expect(calls.filter((c) => c.path.includes('/proformas/preview')).length).toBe(0);
   await dlg.getByPlaceholder('Search a customer by name or email').fill('asha');
   await dlg.getByRole('button', { name: /Asha Rao/ }).click();
   await expect(dlg.getByLabel('Email')).toHaveValue(CUSTOMER.email);

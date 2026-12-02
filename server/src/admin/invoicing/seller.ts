@@ -46,8 +46,11 @@ export async function getSellerProfile(db: Db = prisma): Promise<SellerProfile> 
   const row = await db.adminSetting.findUnique({ where: { key: SELLER_SETTING_KEY } });
   const saved = (row?.value && typeof row.value === 'object' ? row.value : {}) as Partial<SellerProfile>;
   const merged: SellerProfile = { ...DEFAULTS, ...saved };
+  // Saved details decide, including a GSTIN cleared on purpose ("not registered", owner 2026-12-02);
+  // COMPANY_GSTIN is only the fallback while the seller details were never saved with a GSTIN field.
   const envGstin = (process.env.COMPANY_GSTIN || '').trim().toUpperCase();
-  merged.gstin = (merged.gstin || envGstin || '').trim().toUpperCase() || null;
+  const savedHasGstin = Object.prototype.hasOwnProperty.call(saved, 'gstin');
+  merged.gstin = ((savedHasGstin ? saved.gstin : envGstin) || '').trim().toUpperCase() || null;
   if (merged.gstin && GST_STATES[merged.gstin.slice(0, 2)]) merged.stateCode = merged.gstin.slice(0, 2);
   return merged;
 }

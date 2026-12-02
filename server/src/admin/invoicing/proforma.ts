@@ -8,7 +8,7 @@
  * the payment record (and, for a plan, the minutes credit).
  */
 import crypto from 'crypto';
-import { Prisma } from '@prisma/client';
+import { Prisma, type ProformaInvoice } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { logger } from '../../utils/logger';
 import { withAudit } from '../audit';
@@ -37,7 +37,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const OFFLINE_METHODS = ['bank_transfer', 'upi', 'cheque', 'cash'] as const;
 const OPEN_STATUSES = ['draft', 'sent', 'expired'];
 
-type Proforma = Prisma.ProformaInvoiceGetPayload<{}>;
+type Proforma = ProformaInvoice;
 
 function text(v: unknown, label: string, max: number, required: boolean): string | null {
   if (v === undefined || v === null || v === '') {
@@ -432,6 +432,11 @@ export async function markProformaPaid(
   return 'paid';
 }
 
+/** The plan fulfilment would accept: a built-in plan, or a catalog plan that is still active for this customer. */
+async function planStillFulfillable(planKey: string, userId: string): Promise<boolean> {
+  return Boolean(await resolveSellablePlan(planKey, userId));
+}
+
 /** Creates the tax invoice row for a paid proforma inside the caller's transaction. */
 async function issueTaxInvoice(tx: Prisma.TransactionClient, pf: Proforma, paymentTransactionId: string | null) {
   const seller = await getSellerProfile(tx);
@@ -479,7 +484,20 @@ export async function finishPaidProforma(proformaId: string, opts: FinishOptions
     const { orderId, paymentId } = paymentIds(pf);
     const doc = pf;
     try {
-      if (doc.userId && plan?.planKey) {
+      const planGone = doc.userId && plan?.planKey ? !(await planStillFulfillable(plan.planKey, doc.userId)) : false;
+      if (planGone) {
+        // Money received: the invoice is issued and the payment recorded now; the minutes need a
+        // person (Customer → Grant minutes), never a silent loop.
+        logger.error('[ADMIN_ALERT][INVOICING] plan on a paid proforma is no longer active: invoice issued, grant the minutes by hand', { proforma: doc.number, planKey: plan!.planKey, minutes: plan!.minutes });
+        await prisma.$transaction(async (tx) => {
+          const existing = await tx.paymentTransaction.findUnique({ where: { paymentId } });
+          const ptx = existing || await tx.paymentTransaction.create({
+            data: { userId: doc.userId!, orderId, paymentId, planName: `Invoice ${doc.number}`, amount: doc.totalPaise / 100, currency: 'INR', status: 'completed', source: 'admin', createdByStaffId: doc.createdByStaffId, razorpayLinkId: doc.razorpayLinkId },
+          });
+          await issueTaxInvoice(tx, doc, ptx.id);
+          await tx.proformaInvoice.update({ where: { id: doc.id }, data: { fulfilment: 'needs_review' } });
+        });
+      } else if (doc.userId && plan?.planKey) {
         await fulfillPlanPurchase({
           userId: doc.userId, orderId, paymentId, planKey: plan.planKey, source: 'admin', staffId: doc.createdByStaffId,
           razorpayLinkId: doc.razorpayLinkId || undefined, amountOverrideInr: doc.totalPaise / 100, minutesOverride: plan.minutes,
@@ -560,6 +578,10 @@ export async function recordOfflinePayment(id: string, input: any, ctx: InvCtx) 
   if (!OPEN_STATUSES.includes(pf.status)) throw new InvoicingError(409, 'NOT_OPEN', `A ${pf.status} proforma cannot take a payment.`);
   if (amountPaise !== pf.totalPaise) throw invalid(`The amount received must equal the total, ₹ ${formatPaise(pf.totalPaise)}. For a part payment, cancel this proforma and make one for the amount received.`);
   const note = text(input?.note, 'Note', 500, false);
+  const fullRef = `${method}:${reference}`;
+  // A reference already used elsewhere is refused BEFORE the customer's live link is touched.
+  const usedBy = await prisma.proformaInvoice.findUnique({ where: { paymentReference: fullRef }, select: { id: true, number: true } });
+  if (usedBy && usedBy.id !== id) throw new InvoicingError(409, 'REFERENCE_USED', `This payment reference is already recorded on ${usedBy.number}.`);
 
   // Stop the online link first, so the customer cannot pay twice.
   if (pf.status === 'sent' && pf.razorpayLinkId) {
@@ -570,14 +592,14 @@ export async function recordOfflinePayment(id: string, input: any, ctx: InvCtx) 
       throw new InvoicingError(409, 'LINK_NOT_CANCELLED', 'Razorpay could not cancel the online link (it may have just been paid). Refresh and check the status.');
     }
   }
-  const fullRef = `${method}:${reference}`;
-  await withAudit(
-    { ...ctx, action: 'invoices:offline_payment', targetType: 'ProformaInvoice', targetId: id, customerId: pf.userId, reason: `Offline payment ${fullRef} for ${pf.number}${note ? `: ${note}` : ''}`.slice(0, 1000) },
-    async () => ({ result: null, after: { method, reference, paidOn: paidOn.toISOString(), amountPaise } })
-  );
   const outcome = await markProformaPaid(id, { method, reference: fullRef, amountPaise, paidAt: paidOn }, 'offline');
   if (outcome === 'rejected') throw new InvoicingError(409, 'REFERENCE_USED', 'This payment reference is already recorded on another document.');
   if (outcome === 'duplicate') throw new InvoicingError(409, 'ALREADY_PAID', 'This proforma was paid a moment ago by another payment. Check it before refunding or crediting.');
+  // Audited once it is applied (a refused attempt is not a recorded payment).
+  await withAudit(
+    { ...ctx, action: 'invoices:offline_payment', targetType: 'ProformaInvoice', targetId: id, customerId: pf.userId, reason: `Offline payment ${fullRef} for ${pf.number}${note ? `: ${note}` : ''}`.slice(0, 1000) },
+    async () => ({ result: null, after: { method, reference, paidOn: paidOn.toISOString(), amountPaise, outcome } })
+  );
   return getProforma(id);
 }
 

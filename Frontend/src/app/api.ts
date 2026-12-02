@@ -646,7 +646,10 @@ export interface KBLimitsInfo {
 
 /** GET /api/v2/knowledge-base/limits — plan limits (effective) and usage. */
 export async function fetchKBLimits(): Promise<KBLimitsInfo> {
-  return apiFetch<KBLimitsInfo>('/api/v2/knowledge-base/limits');
+  const info = await apiFetch<KBLimitsInfo>('/api/v2/knowledge-base/limits');
+  // A partial answer (e.g. mid-deploy) must not crash the Knowledge Base page: callers fall back.
+  if (!info || typeof info !== 'object' || !info.usage || !info.limits) throw new Error('Knowledge base limits are not available right now.');
+  return info;
 }
 
 export interface KBTestQueryResult {

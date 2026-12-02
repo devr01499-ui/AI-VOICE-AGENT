@@ -38,7 +38,7 @@ export const InvoicesPage: React.FC = () => {
   useEffect(() => { const t = setTimeout(() => { setQ(searchInput.trim()); setPage(1); }, 300); return () => clearTimeout(t); }, [searchInput]);
 
   const loadOptions = useCallback(() => {
-    adminFetch<{ data: FormOptions }>('/api/v2/admin/invoicing/form-options').then((r) => setOptions(r.data)).catch(() => undefined);
+    adminFetch<{ data: FormOptions }>('/api/v2/admin/invoicing/form-options').then((r) => setOptions(r.data && r.data.seller && Array.isArray(r.data.plans) ? r.data : null)).catch(() => undefined);
   }, []);
   useEffect(() => { loadOptions(); }, [loadOptions]);
 
@@ -49,10 +49,10 @@ export const InvoicesPage: React.FC = () => {
       if (tab === 'proformas') {
         qs.set('status', status);
         const r = await adminFetch<{ data: any }>(`/api/v2/admin/invoicing/proformas?${qs.toString()}`);
-        setData(r.data);
+        setData(r.data && Array.isArray(r.data.rows) ? r.data : { total: 0, pageSize: 25, rows: [], byStatus: [] });
       } else {
         const r = await adminFetch<{ data: any }>(`/api/v2/admin/invoicing/tax-invoices?${qs.toString()}`);
-        setTax(r.data);
+        setTax(r.data && Array.isArray(r.data.rows) ? r.data : { total: 0, pageSize: 25, rows: [] });
       }
     } catch (err: any) {
       setError(err.message || 'Could not load invoices.');

@@ -55,9 +55,9 @@ export function DashAnalytics() {
       if (selectedAgent !== 'all') params.agentId = selectedAgent;
       const query = new URLSearchParams(params).toString();
       const res: any = await apiClient.get(`/api/v2/analytics/summary?${query}`);
-      if (res.data?.success && res.data?.data) {
-        setSummary(res.data.data.summary || res.data.data);
-      }
+      const next = res.data?.success ? (res.data?.data?.summary || res.data?.data) : null;
+      // Only a complete summary is shown; anything else is the empty state, never a crashed page.
+      setSummary(next && typeof next === 'object' && typeof next.totalCalls === 'number' ? next : null);
     } catch {
       setSummary(null);
     } finally {

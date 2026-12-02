@@ -140,6 +140,7 @@ export const ProformaDetail: React.FC<Props> = ({ proformaId, onClose, onChanged
               <p className="text-emerald-900 font-semibold">Paid {pf.paidAt ? fmtDate(pf.paidAt) : ''} · {METHOD_LABEL[pf.paymentMethod || ''] || pf.paymentMethod}{pf.paymentReference ? ` · ${pf.paymentReference.replace(/^[a-z_]+:/, '')}` : ''}</p>
               {pf.taxInvoice && <p className="text-emerald-900">{pf.taxInvoice.sellerGstin ? 'Tax invoice' : 'Invoice'} {pf.taxInvoice.invoiceNumber} issued{pf.taxInvoice.sellerGstin ? '' : ' without GST (not registered)'}.</p>}
               {pf.fulfilment === 'pending_account' && <p className="text-amber-800">The plan minutes wait for an account: link this proforma to the customer once they sign up.</p>}
+              {pf.fulfilment === 'needs_review' && <p className="text-amber-800">The plan on this proforma was switched off before it was paid, so its minutes were not added. Grant them by hand (Customers → this customer → Grant minutes).</p>}
             </div>
           )}
           {pf.status === 'cancelled' && <p className="text-zinc-600">Cancelled {pf.cancelledAt ? fmtDateTime(pf.cancelledAt) : ''}: {pf.cancelReason}</p>}
