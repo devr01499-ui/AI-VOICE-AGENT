@@ -109,6 +109,35 @@ async function seed() {
   for (const [i, [name, email, company]] of leads.entries()) {
     await prisma.siteChatLead.create({ data: { name, email, company, phone: `+9190000${String(900 + i).padStart(5, '0')}`, message: 'Wants a demo of inbound calling.', preferredTime: '10 am to 1 pm', consentText: 'I agree to be contacted.', consentVersion: 'demo', consentAt: new Date() } });
   }
+
+  // CRM workspace deals (fictional prospects across stages, with tasks for the owner and Neha).
+  await prisma.crmDeal.deleteMany({ where: { email: { endsWith: '@deal.example.test' } } });
+  const { ADMIN_EMAIL } = d('config/constants');
+  const owner = await prisma.staffUser.upsert({ where: { email: ADMIN_EMAIL.toLowerCase() }, create: { email: ADMIN_EMAIL.toLowerCase(), name: 'Owner', role: 'owner', status: 'active', createdBy: 'access_key' }, update: {} });
+  const neha = await prisma.staffUser.findUnique({ where: { email: 'neha.sales@example.test' } });
+  const DAY = 86400000;
+  const at = (ms) => new Date(Date.now() + ms);
+  const deals = [
+    { title: 'Sunrise Clinics', contactName: 'Dr. Meera Iyer', stage: 'demo', valueInr: 30799, close: 10, rating: 'hot', leadSource: 'referral', industry: 'Healthcare', owner: neha, task: ['demo', DAY + 3600000, neha], touched: -DAY },
+    { title: 'Patel Realty', contactName: 'Kunal Patel', stage: 'follow_up', valueInr: 10799, close: 5, rating: 'warm', leadSource: 'event', industry: 'Real estate', owner, task: ['call', -3 * 3600000, owner], touched: -2 * DAY },
+    { title: 'Orbit Insurance Brokers', contactName: 'Anita Rao', stage: 'invoice', valueInr: 30799, close: 3, rating: 'hot', leadSource: 'partner', industry: 'Finance & insurance', owner, task: ['follow_up', 5 * 60000, owner], touched: -3600000 },
+    { title: 'Green Valley School', contactName: 'Mr. Joseph', stage: 'lead', valueInr: 3799, close: null, rating: 'cold', leadSource: 'cold_call', industry: 'Education', owner: null, task: null, touched: -12 * DAY },
+    { title: 'Metro Cabs', contactName: 'Imran Shaikh', stage: 'lead', valueInr: 10799, close: -5, rating: 'warm', leadSource: 'social', industry: 'Logistics', owner, task: ['call', 3 * DAY, owner], touched: -DAY },
+    { title: 'Bharat Couriers', contactName: 'Suresh Yadav', stage: 'demo', valueInr: 10799, close: 20, rating: null, leadSource: 'website', industry: 'Logistics', owner: neha, task: null, touched: -4 * DAY },
+    { title: 'Zen Spa Bandra', contactName: 'Ritu Malhotra', stage: 'lost', valueInr: 3799, close: null, rating: null, leadSource: 'ads', industry: 'Hospitality', owner: neha, task: null, touched: -6 * DAY, lostReason: 'Price too high' },
+  ];
+  for (const [i, x] of deals.entries()) {
+    const deal = await prisma.crmDeal.create({ data: {
+      title: x.title, contactName: x.contactName, company: x.title, email: `contact${i}@deal.example.test`, phone: `+9190001${String(i).padStart(5, '0')}`,
+      stage: x.stage, valueInr: x.valueInr, rating: x.rating, leadSource: x.leadSource, industry: x.industry, source: 'manual',
+      ownerStaffId: x.owner ? x.owner.id : null, createdByStaffId: owner.id, lostReason: x.lostReason || null,
+      expectedCloseAt: x.close == null ? null : at(x.close * DAY), lastActivityAt: at(x.touched), createdAt: at(-14 * DAY), stageChangedAt: at(-3 * DAY),
+      nextStep: x.stage === 'demo' ? 'Show the Hindi inbound demo' : null,
+    } });
+    await prisma.crmActivity.create({ data: { dealId: deal.id, type: 'created', body: 'Card added.', toStage: 'lead', staffId: owner.id, staffEmail: 'owner', createdAt: at(-14 * DAY) } });
+    await prisma.crmActivity.create({ data: { dealId: deal.id, type: 'call', body: 'Connected. Interested in Hindi and Marathi inbound calls; wants pricing for 3 branches.', staffId: owner.id, staffEmail: 'owner', createdAt: at(x.touched) } });
+    if (x.task && x.task[2]) await prisma.crmAppointment.create({ data: { dealId: deal.id, staffId: x.task[2].id, createdByStaffId: owner.id, kind: x.task[0], dueAt: at(x.task[1]), note: 'Confirm the number of branches and languages.' } });
+  }
 }
 
 async function main() {

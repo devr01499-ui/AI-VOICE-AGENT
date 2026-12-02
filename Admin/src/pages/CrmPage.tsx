@@ -1,286 +1,146 @@
-import React, { useCallback, useEffect, useState } from 'react';
+/**
+ * Sales CRM workspace (owner request 2026-12-02: "like Zoho CRM, easy to use, reminders, smart,
+ * accurate data, use the whole screen"). Module tabs across the top; each view fills the space.
+ * Paths: /crm (Home), /crm/pipeline, /crm/list, /crm/activities, /crm/reports, /crm/approvals,
+ * /crm/deals/<id> (full-page record).
+ */
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminFetch } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
-import { fmtDate, fmtDateTime, inr } from '../lib/format';
-import { Dialog, ErrorNote, SuccessNote, fieldClass, labelClass, primaryBtn, secondaryBtn } from '../components/Dialog';
-import { DealDrawer } from '../components/crm/DealDrawer';
-import { InvoiceApprovals, MyReminders } from '../components/crm/CrmPanels';
-import {
-  Appointment, Card, Column, CrmStaff, InvoiceRequest, KIND_LABEL, SOURCE_LABEL, STAGES, STAGE_HINT, STAGE_LABEL, Stage, Stats,
-} from '../lib/crm';
-import { CalendarClock, Plus, RefreshCw, Search, SquareKanban } from 'lucide-react';
+import { ErrorNote, SuccessNote, primaryBtn } from '../components/Dialog';
+import { NewDealDialog, ScheduleDialog } from '../components/crm/dialogs';
+import { CrmHome } from './crm/CrmHome';
+import { PipelineView } from './crm/PipelineView';
+import { ListView, ListPreset } from './crm/ListView';
+import { ActivitiesView } from './crm/ActivitiesView';
+import { ReportsView } from './crm/ReportsView';
+import { ApprovalsView } from './crm/ApprovalsView';
+import { DealRecord } from './crm/DealRecord';
+import { CrmStaff, Stats } from '../lib/crm';
+import { BarChart3, CalendarCheck2, Home, List, Plus, ReceiptText, Search, SquareKanban } from 'lucide-react';
 
-const Tile: React.FC<{ label: string; value: string; sub?: string; warn?: boolean }> = ({ label, value, sub, warn }) => (
-  <div className={`bg-zinc-50 border rounded-2xl p-3.5 min-w-0 ${warn ? 'border-red-200/60' : 'border-zinc-200'}`}>
-    <div className="text-[10px] font-mono uppercase text-zinc-600">{label}</div>
-    <div className={`text-lg font-bold font-mono mt-1 ${warn ? 'text-red-700' : 'text-black'}`}>{value}</div>
-    {sub && <div className="text-[10px] text-zinc-500 mt-0.5">{sub}</div>}
-  </div>
-);
+export interface CrmViewProps {
+  staffList: CrmStaff[];
+  openDeal: (id: string) => void;
+  go: (path: string) => void;
+  notify: (msg: string) => void;
+  schedule: (target: { dealId: string; title: string; kind?: string }) => void;
+  /** Changes whenever something was saved anywhere in the CRM, so views reload. */
+  version: number;
+  bump: () => void;
+}
 
-const NEW_CARD = { title: '', contactName: '', company: '', phone: '', email: '', stage: 'lead', valueInr: '' };
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export const CrmPage: React.FC<{ onSelectCustomer?: (id: string) => void }> = ({ onSelectCustomer }) => {
-  const { staff, hasPermission } = useAuth();
+export const CrmPage: React.FC<{ path: string; onNavigate: (path: string) => void; onSelectCustomer?: (id: string) => void }> = ({ path, onNavigate, onSelectCustomer }) => {
+  const { hasPermission } = useAuth();
   const canEdit = hasPermission('crm:edit');
   const canApprove = hasPermission('crm:invoice_approve');
-  const [columns, setColumns] = useState<Column[]>([]);
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [reminders, setReminders] = useState<Appointment[]>([]);
-  const [approvals, setApprovals] = useState<InvoiceRequest[]>([]);
   const [staffList, setStaffList] = useState<CrmStaff[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [stats, setStats] = useState<Stats | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [openDeal, setOpenDeal] = useState<string | null>(null);
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
-  const [mine, setMine] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
   const [adding, setAdding] = useState(false);
-  const [newCard, setNewCard] = useState(NEW_CARD);
-  const [addError, setAddError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [lostTarget, setLostTarget] = useState<Card | null>(null);
-  const [lostReason, setLostReason] = useState('');
-  const [dragOver, setDragOver] = useState<Stage | null>(null);
+  const [scheduleTarget, setScheduleTarget] = useState<{ dealId: string; title: string; kind?: string } | null>(null);
+  const [searchInput, setSearchInput] = useState('');
+  const [listPreset, setListPreset] = useState<ListPreset>({});
+
+  const seg = path.replace(/^\/crm\/?/, '').split('/');
+  const view = seg[0] === 'deals' && UUID_RE.test(seg[1] || '') ? 'record' : seg[0] || 'home';
+  const bump = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
-    const t = setTimeout(() => setSearch(searchInput.trim()), 350);
-    return () => clearTimeout(t);
-  }, [searchInput]);
-
-  const load = useCallback(async () => {
-    try {
-      setError(null);
-      const qs = new URLSearchParams();
-      if (search) qs.set('q', search);
-      if (mine) qs.set('owner', 'me');
-      const [board, st, mineRes, appr] = await Promise.all([
-        adminFetch<{ data: Column[] }>(`/api/v2/admin/crm/board?${qs.toString()}`),
-        adminFetch<{ data: Stats }>(`/api/v2/admin/crm/stats`),
-        adminFetch<{ data: Appointment[] }>(`/api/v2/admin/crm/appointments/mine`),
-        canApprove ? adminFetch<{ data: InvoiceRequest[] }>(`/api/v2/admin/crm/invoice-requests?status=pending`) : Promise.resolve({ data: [] as InvoiceRequest[] }),
-      ]);
-      setColumns(board.data);
-      setStats(st.data);
-      setReminders(mineRes.data);
-      setApprovals(appr.data);
-    } catch (err: any) {
-      setError(err?.message || 'Could not load the CRM');
-    } finally {
-      setLoading(false);
-    }
-  }, [search, mine, canApprove]);
-
-  useEffect(() => { load(); }, [load]);
-  useEffect(() => {
-    adminFetch<{ data: CrmStaff[] }>(`/api/v2/admin/crm/staff`).then((r) => setStaffList(r.data)).catch(() => {});
+    adminFetch<{ data: CrmStaff[] }>('/api/v2/admin/crm/staff').then((r) => setStaffList(r.data)).catch(() => {});
   }, []);
-  // Keep reminders and the board fresh while the page is open.
   useEffect(() => {
-    const t = setInterval(load, 60_000);
-    return () => clearInterval(t);
-  }, [load]);
+    adminFetch<{ data: Stats }>('/api/v2/admin/crm/stats').then((r) => setStats(r.data)).catch((err) => setError(err?.message || 'Could not load the CRM'));
+  }, [version]);
+  // Notices fade after a while so they never pile up.
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(t);
+  }, [notice]);
 
-  /** Optimistic move; the server refuses a card someone else moved meanwhile (then we reload). */
-  const moveCard = async (card: Card, to: Stage, lost?: string) => {
-    if (card.stage === to) return;
-    const before = columns;
-    setColumns((cols) => cols.map((c) => {
-      if (c.stage === card.stage) return { ...c, total: c.total - 1, cards: c.cards.filter((x) => x.id !== card.id) };
-      if (c.stage === to) return { ...c, total: c.total + 1, cards: [{ ...card, stage: to }, ...c.cards] };
-      return c;
-    }));
-    try {
-      setError(null);
-      await adminFetch(`/api/v2/admin/crm/deals/${card.id}/move`, { method: 'POST', body: JSON.stringify({ stage: to, fromStage: card.stage, lostReason: lost }) });
-      setNotice(`“${card.title}” moved to ${STAGE_LABEL[to]}.`);
-      load();
-    } catch (err: any) {
-      setColumns(before);
-      setError(err?.message || 'Could not move the card');
-      if (err?.code === 'STAGE_CHANGED') load();
-    }
-  };
+  const go = useCallback((p: string) => { setError(null); onNavigate(p); }, [onNavigate]);
+  const openDeal = useCallback((id: string) => go(`/crm/deals/${id}`), [go]);
+  const common: CrmViewProps = useMemo(() => ({
+    staffList, openDeal, go, version, bump,
+    notify: (m: string) => { setNotice(m); bump(); },
+    schedule: (t) => setScheduleTarget(t),
+  }), [staffList, openDeal, go, version, bump]);
 
-  const onDrop = (to: Stage, e: React.DragEvent) => {
+  const tasksDue = (stats?.myAppointmentsOverdue || 0) + (stats?.myAppointmentsToday || 0);
+  const tabs = [
+    { key: 'home', label: 'Home', icon: Home, path: '/crm' },
+    { key: 'pipeline', label: 'Pipeline', icon: SquareKanban, path: '/crm/pipeline' },
+    { key: 'list', label: 'Deals list', icon: List, path: '/crm/list' },
+    { key: 'activities', label: 'Activities', icon: CalendarCheck2, path: '/crm/activities', badge: tasksDue, warn: (stats?.myAppointmentsOverdue || 0) > 0 },
+    { key: 'reports', label: 'Reports', icon: BarChart3, path: '/crm/reports' },
+    { key: 'approvals', label: canApprove ? 'Approvals' : 'Invoices', icon: ReceiptText, path: '/crm/approvals', badge: canApprove ? stats?.invoiceRequestsPending || 0 : 0 },
+  ];
+
+  const search = (e: React.FormEvent) => {
     e.preventDefault();
-    setDragOver(null);
-    const id = e.dataTransfer.getData('text/plain');
-    const card = columns.flatMap((c) => c.cards).find((x) => x.id === id);
-    if (!card || card.stage === to) return;
-    if (to === 'lost') { setLostTarget(card); setLostReason(''); return; }
-    moveCard(card, to);
+    setListPreset({ q: searchInput.trim(), filter: '' });
+    go('/crm/list');
   };
-
-  const addCard = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      setBusy(true);
-      setAddError(null);
-      const body: Record<string, unknown> = { title: newCard.title, stage: newCard.stage };
-      for (const k of ['contactName', 'company', 'phone', 'email'] as const) if (newCard[k].trim()) body[k] = newCard[k].trim();
-      if (newCard.valueInr !== '') body.valueInr = Number(newCard.valueInr);
-      const res = await adminFetch<{ data: { id: string } }>(`/api/v2/admin/crm/deals`, { method: 'POST', body: JSON.stringify(body) });
-      setAdding(false);
-      setNewCard(NEW_CARD);
-      setNotice('Card added.');
-      await load();
-      setOpenDeal(res.data.id);
-    } catch (err: any) {
-      setAddError(err?.message || 'Could not add the card');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const remindersDue = (stats?.myAppointmentsOverdue || 0) + (stats?.myAppointmentsToday || 0);
 
   return (
-    <div className="space-y-5 min-w-0">
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold text-black flex items-center gap-2"><SquareKanban className="h-5 w-5" /> Sales CRM</h1>
-          <p className="text-xs text-zinc-600 mt-1">New sign-ups and website leads arrive by themselves. Drag a card to move it, or open it to add notes, reminders and invoice requests. Times in IST.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="relative">
-            <span className="sr-only">Search cards</span>
+    <div className="flex flex-col gap-3 min-w-0 md:h-[calc(100vh-3.5rem-2rem)] md:min-h-[560px]">
+      {/* Module bar */}
+      <div className="flex flex-col lg:flex-row lg:items-center gap-2 shrink-0">
+        <nav aria-label="CRM modules" className="flex items-center gap-1 overflow-x-auto bg-zinc-100 border border-zinc-200 rounded-xl p-1 min-w-0">
+          {tabs.map((t) => {
+            const active = view === t.key;
+            const Icon = t.icon;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                onClick={() => { if (t.key === 'list') setListPreset({}); go(t.path); }}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs whitespace-nowrap cursor-pointer ${active ? 'bg-white text-black font-semibold shadow-sm border border-zinc-200' : 'text-zinc-600 hover:text-black'}`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {t.label}
+                {t.badge ? <span className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center ${t.warn ? 'bg-red-600 text-white' : 'bg-zinc-800 text-white'}`}>{t.badge}</span> : null}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="flex items-center gap-2 lg:ml-auto">
+          <form onSubmit={search} className="relative flex-1 min-w-0 lg:flex-none" role="search">
             <Search className="h-3.5 w-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Name, company, email, phone" maxLength={100} className="pl-8 pr-3 py-2 bg-white border border-zinc-200 rounded-xl text-xs text-black placeholder-zinc-500 w-56" />
-          </label>
-          <div className="flex rounded-xl border border-zinc-200 overflow-hidden text-xs" role="group" aria-label="Whose cards">
-            <button type="button" aria-pressed={!mine} onClick={() => setMine(false)} className={`px-3 py-2 cursor-pointer ${!mine ? 'bg-black text-white font-semibold' : 'text-zinc-700'}`}>All cards</button>
-            <button type="button" aria-pressed={mine} onClick={() => setMine(true)} className={`px-3 py-2 cursor-pointer ${mine ? 'bg-black text-white font-semibold' : 'text-zinc-700'}`}>My cards</button>
-          </div>
-          <button type="button" onClick={() => load()} aria-label="Refresh" className="p-2 rounded-xl border border-zinc-200 text-zinc-700 hover:text-black cursor-pointer"><RefreshCw className="h-3.5 w-3.5" /></button>
-          {canEdit && (
-            <button type="button" onClick={() => { setAdding(true); setAddError(null); }} className={`${primaryBtn} flex items-center gap-1`}><Plus className="h-3.5 w-3.5" /> Add card</button>
-          )}
+            <input aria-label="Search deals" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Search name, company, email, phone" maxLength={100} className="pl-8 pr-3 py-2 bg-white border border-zinc-200 rounded-xl text-xs text-black placeholder-zinc-500 w-full lg:w-72" />
+          </form>
+          {canEdit && <button type="button" onClick={() => setAdding(true)} className={`${primaryBtn} flex items-center gap-1 whitespace-nowrap`}><Plus className="h-3.5 w-3.5" /> New deal</button>}
         </div>
       </div>
 
-      <SuccessNote message={notice} />
-      <ErrorNote message={error} />
-
-      {stats && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3" aria-label="Sales numbers">
-          <Tile label="Open deals" value={stats.openDeals.toLocaleString('en-IN')} sub={`${stats.byStage.demo} in demo · ${stats.byStage.follow_up} follow-up`} />
-          <Tile label="Sign-ups, 7 days" value={stats.signupsLast7Days.toLocaleString('en-IN')} sub={`${stats.byStage.signup} on the board`} />
-          <Tile label="Won this month" value={stats.wonThisMonth.toLocaleString('en-IN')} sub={stats.wonValueThisMonthInr ? `${inr(stats.wonValueThisMonthInr)} expected value` : 'IST calendar month'} />
-          <Tile label="Win rate, 90 days" value={stats.winRate90Days == null ? '—' : `${stats.winRate90Days}%`} sub="won ÷ (won + lost)" />
-          <Tile label="Renewals due" value={stats.renewalsDue.toLocaleString('en-IN')} sub="plan ends within 10 days" />
-          <Tile label="My reminders" value={remindersDue.toLocaleString('en-IN')} sub={`${stats.myAppointmentsOverdue} overdue · ${stats.myAppointmentsToday} today`} warn={stats.myAppointmentsOverdue > 0} />
+      {(notice || error) && (
+        <div className="shrink-0 [&>div]:mb-0">
+          <SuccessNote message={notice} />
+          <ErrorNote message={error} />
         </div>
       )}
 
-      <div className={`grid grid-cols-1 ${canApprove ? 'xl:grid-cols-2' : ''} gap-4`}>
-        <MyReminders items={reminders} onOpen={setOpenDeal} onChanged={load} />
-        {canApprove && (
-          <InvoiceApprovals items={approvals} myStaffId={staff?.id} myRole={staff?.role} onOpen={setOpenDeal} onChanged={(msg) => { setNotice(msg); load(); }} />
+      <div className="flex-1 min-h-0 flex flex-col">
+        {view === 'home' && <CrmHome {...common} stats={stats} />}
+        {view === 'pipeline' && <PipelineView {...common} onViewStage={(stage) => { setListPreset({ stage, filter: '' }); go('/crm/list'); }} />}
+        {view === 'list' && <ListView {...common} preset={listPreset} />}
+        {view === 'activities' && <ActivitiesView {...common} />}
+        {view === 'reports' && <ReportsView {...common} />}
+        {view === 'approvals' && <ApprovalsView {...common} />}
+        {view === 'record' && <DealRecord {...common} dealId={seg[1]} onOpenCustomer={onSelectCustomer} />}
+        {!['home', 'pipeline', 'list', 'activities', 'reports', 'approvals', 'record'].includes(view) && (
+          <p className="text-xs text-zinc-500 p-6">This CRM page does not exist. <button type="button" className="underline cursor-pointer" onClick={() => go('/crm')}>Go to CRM home</button></p>
         )}
       </div>
 
-      {/* Board */}
-      {loading && columns.length === 0 ? (
-        <div className="text-xs text-zinc-500 py-10 text-center">Loading the board…</div>
-      ) : (
-        <div className="overflow-x-auto pb-2 -mx-1" aria-label="Sales board">
-          <div className="flex gap-3 px-1 min-w-max">
-            {STAGES.map((stage) => {
-              const col = columns.find((c) => c.stage === stage) || { stage, total: 0, cards: [] };
-              return (
-                <section
-                  key={stage}
-                  aria-label={STAGE_LABEL[stage]}
-                  onDragOver={(e) => { if (canEdit) { e.preventDefault(); setDragOver(stage); } }}
-                  onDragLeave={() => setDragOver((s) => (s === stage ? null : s))}
-                  onDrop={(e) => canEdit && onDrop(stage, e)}
-                  className={`w-[264px] shrink-0 rounded-2xl border p-2.5 flex flex-col max-h-[70vh] ${dragOver === stage ? 'border-black bg-zinc-100' : 'border-zinc-200 bg-zinc-50'}`}
-                >
-                  <header className="px-1 pb-2">
-                    <div className="flex items-center justify-between">
-                      <h2 className="text-xs font-semibold text-black">{STAGE_LABEL[stage]}</h2>
-                      <span className="text-[10px] font-mono text-zinc-600 bg-zinc-100 border border-zinc-200 rounded-full px-2 py-0.5">{col.total}</span>
-                    </div>
-                    <p className="text-[10px] text-zinc-500 mt-0.5">{STAGE_HINT[stage]}</p>
-                  </header>
-                  <div className="space-y-2 overflow-y-auto pr-0.5 flex-1">
-                    {col.cards.length === 0 && <p className="text-[11px] text-zinc-400 px-1 py-4 text-center">No cards</p>}
-                    {col.cards.map((card) => {
-                      const due = card.nextAppointment ? new Date(card.nextAppointment.dueAt).getTime() : null;
-                      return (
-                        <article
-                          key={card.id}
-                          draggable={canEdit}
-                          onDragStart={(e) => { e.dataTransfer.setData('text/plain', card.id); e.dataTransfer.effectAllowed = 'move'; }}
-                          className="bg-white border border-zinc-200 hover:border-zinc-400 rounded-xl p-2.5 text-xs cursor-pointer"
-                        >
-                          <button type="button" onClick={() => setOpenDeal(card.id)} className="w-full text-left min-w-0 cursor-pointer">
-                            <div className="font-semibold text-black break-words">{card.title}</div>
-                            {(card.contactName || card.company) && <div className="text-[11px] text-zinc-600 truncate">{[card.contactName, card.company].filter((x) => x && x !== card.title).join(' · ')}</div>}
-                            <div className="flex flex-wrap gap-1 mt-1.5">
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-100 border border-zinc-200 text-zinc-600">{SOURCE_LABEL[card.source] || card.source}</span>
-                              {card.account && card.account.plan !== 'free' && <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50/40 border border-emerald-200/50 text-emerald-700">Paid plan</span>}
-                              {card.invoicePending && <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50/40 border border-amber-200/50 text-amber-700">Invoice pending</span>}
-                              {card.valueInr ? <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-100 border border-zinc-200 text-zinc-700">{inr(card.valueInr)}</span> : null}
-                            </div>
-                            {card.nextAppointment && (
-                              <div className={`flex items-center gap-1 mt-1.5 text-[10px] ${due !== null && due < Date.now() ? 'text-red-700' : 'text-zinc-600'}`}>
-                                <CalendarClock className="h-3 w-3" /> {KIND_LABEL[card.nextAppointment.kind] || card.nextAppointment.kind} · {fmtDateTime(card.nextAppointment.dueAt)}
-                              </div>
-                            )}
-                            {stage === 'renewal' && card.renewalDueAt && <div className="text-[10px] text-amber-700 mt-1">Plan ends {fmtDate(card.renewalDueAt)}</div>}
-                            {stage === 'lost' && card.lostReason && <div className="text-[10px] text-zinc-500 mt-1 truncate">Lost: {card.lostReason}</div>}
-                            <div className="text-[10px] text-zinc-400 mt-1">{card.ownerName ? `Owner: ${card.ownerName}` : 'No owner'}</div>
-                          </button>
-                        </article>
-                      );
-                    })}
-                    {col.total > col.cards.length && <p className="text-[10px] text-zinc-500 text-center py-1">Showing {col.cards.length} of {col.total}. Search to find others.</p>}
-                  </div>
-                </section>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      <DealDrawer dealId={openDeal} staffList={staffList} onClose={() => setOpenDeal(null)} onChanged={load} onOpenCustomer={onSelectCustomer} />
-
-      <Dialog open={adding} onClose={() => { if (!busy) setAdding(false); }} title="Add a card" description="For a prospect you met outside the website (call, event, referral). Sign-ups and website leads are added automatically.">
-        <ErrorNote message={addError} />
-        <form onSubmit={addCard} className="space-y-3">
-          <label className="block"><span className={labelClass}>Name / business (required)</span><input value={newCard.title} onChange={(e) => setNewCard({ ...newCard, title: e.target.value })} maxLength={120} required className={fieldClass} /></label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label><span className={labelClass}>Contact person</span><input value={newCard.contactName} onChange={(e) => setNewCard({ ...newCard, contactName: e.target.value })} maxLength={120} className={fieldClass} /></label>
-            <label><span className={labelClass}>Company</span><input value={newCard.company} onChange={(e) => setNewCard({ ...newCard, company: e.target.value })} maxLength={160} className={fieldClass} /></label>
-            <label><span className={labelClass}>Phone</span><input value={newCard.phone} onChange={(e) => setNewCard({ ...newCard, phone: e.target.value })} maxLength={32} inputMode="tel" placeholder="98765 43210" className={fieldClass} /></label>
-            <label><span className={labelClass}>Email</span><input type="email" value={newCard.email} onChange={(e) => setNewCard({ ...newCard, email: e.target.value })} maxLength={254} className={fieldClass} /></label>
-            <label><span className={labelClass}>Stage</span>
-              <select value={newCard.stage} onChange={(e) => setNewCard({ ...newCard, stage: e.target.value })} className={fieldClass}>
-                {(['lead', 'demo', 'follow_up'] as Stage[]).map((s) => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}
-              </select>
-            </label>
-            <label><span className={labelClass}>Expected value (INR)</span><input type="number" min={0} step={1} value={newCard.valueInr} onChange={(e) => setNewCard({ ...newCard, valueInr: e.target.value })} className={fieldClass} /></label>
-          </div>
-          <p className="text-[11px] text-zinc-500">Only add people who agreed to be contacted. Prospect cards are deleted 12 months after their last change.</p>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setAdding(false)} className={secondaryBtn} disabled={busy}>Cancel</button>
-            <button type="submit" className={primaryBtn} disabled={busy || newCard.title.trim().length < 2}>{busy ? 'Adding…' : 'Add card'}</button>
-          </div>
-        </form>
-      </Dialog>
-
-      <Dialog open={lostTarget !== null} onClose={() => setLostTarget(null)} title={`Mark “${lostTarget?.title}” as lost?`} description="The reason helps the team learn why deals are lost.">
-        <form onSubmit={(e) => { e.preventDefault(); if (lostTarget) moveCard(lostTarget, 'lost', lostReason.trim()); setLostTarget(null); }} className="space-y-3">
-          <label className="block"><span className={labelClass}>Reason (required)</span><input autoFocus value={lostReason} onChange={(e) => setLostReason(e.target.value)} maxLength={300} placeholder="e.g. price, chose another vendor, no budget this year" className={fieldClass} /></label>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setLostTarget(null)} className={secondaryBtn}>Cancel</button>
-            <button type="submit" className={primaryBtn} disabled={lostReason.trim().length < 3}>Mark lost</button>
-          </div>
-        </form>
-      </Dialog>
+      <NewDealDialog open={adding} staffList={staffList} onClose={() => setAdding(false)} onOpenDeal={(id) => { setAdding(false); openDeal(id); }} onCreated={(id) => { setAdding(false); setNotice('Deal added.'); bump(); openDeal(id); }} />
+      <ScheduleDialog target={scheduleTarget} staffList={staffList} onClose={() => setScheduleTarget(null)} onDone={(m) => { setScheduleTarget(null); setNotice(m); bump(); }} />
     </div>
   );
 };

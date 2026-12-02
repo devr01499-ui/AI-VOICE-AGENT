@@ -38,6 +38,18 @@ const COMPANION_DATA = [
     column: 'inbound_enabled',
     sql: `UPDATE "phone_numbers" SET "status" = 'active', "inbound_enabled" = false WHERE "status" = 'inactive'`,
   },
+  {
+    // 20261202090000_crm_workspace: the last staff action already on each CRM card's timeline.
+    table: 'crm_deals',
+    column: 'last_activity_at',
+    sql: `UPDATE "crm_deals" d SET "last_activity_at" = a.last_at FROM (SELECT "deal_id", MAX("created_at") AS last_at FROM "crm_activities" WHERE "staff_id" IS NOT NULL GROUP BY "deal_id") a WHERE a."deal_id" = d."id"`,
+  },
+  {
+    // 20261202090000_crm_workspace: website leads keep their origin as the lead source.
+    table: 'crm_deals',
+    column: 'lead_source',
+    sql: `UPDATE "crm_deals" SET "lead_source" = 'website' WHERE "source" = 'website_lead' AND "lead_source" IS NULL`,
+  },
 ];
 
 /** Supabase: schema changes need a session connection. Transaction pooler 6543 -> session 5432. */

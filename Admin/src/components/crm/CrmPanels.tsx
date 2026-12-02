@@ -2,48 +2,8 @@ import React, { useState } from 'react';
 import { adminFetch } from '../../lib/api';
 import { fmtDateTime, inr } from '../../lib/format';
 import { Dialog, ErrorNote, fieldClass, labelClass, primaryBtn, secondaryBtn, dangerBtn } from '../Dialog';
-import { Appointment, InvoiceRequest, KIND_LABEL } from '../../lib/crm';
-import { BellRing, ReceiptText } from 'lucide-react';
-
-/** My reminders: overdue first (red), then today and the next 14 days. */
-export const MyReminders: React.FC<{ items: Appointment[]; onOpen: (dealId: string) => void; onChanged: () => void }> = ({ items, onOpen, onChanged }) => {
-  const [error, setError] = useState<string | null>(null);
-  const now = Date.now();
-  const done = async (id: string) => {
-    try {
-      setError(null);
-      await adminFetch(`/api/v2/admin/crm/appointments/${id}/done`, { method: 'POST', body: JSON.stringify({ done: true }) });
-      onChanged();
-    } catch (err: any) {
-      setError(err?.message || 'Could not update the reminder');
-    }
-  };
-  return (
-    <section className="bg-zinc-50 border border-zinc-200 rounded-2xl p-4 min-w-0" aria-label="My reminders">
-      <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-700 font-mono flex items-center gap-2 mb-3"><BellRing className="h-3.5 w-3.5" /> My reminders</h2>
-      <ErrorNote message={error} />
-      {items.length === 0 ? (
-        <p className="text-xs text-zinc-500">Nothing due in the next 14 days.</p>
-      ) : (
-        <ul className="space-y-2 max-h-72 overflow-y-auto pr-1">
-          {items.map((a) => {
-            const overdue = new Date(a.dueAt).getTime() < now;
-            return (
-              <li key={a.id} className={`flex items-start justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${overdue ? 'border-red-200/60 bg-red-50/30' : 'border-zinc-200'}`}>
-                <button type="button" onClick={() => onOpen(a.dealId)} className="text-left min-w-0 cursor-pointer group">
-                  <span className={`font-semibold ${overdue ? 'text-red-700' : 'text-black'} group-hover:underline`}>{KIND_LABEL[a.kind] || a.kind} · {a.deal?.title}</span>
-                  <span className="block text-[11px] text-zinc-600">{overdue ? 'Overdue · ' : ''}{fmtDateTime(a.dueAt)}{a.deal?.phone ? ` · ${a.deal.phone}` : ''}</span>
-                  {a.note && <span className="block text-[11px] text-zinc-500 truncate">{a.note}</span>}
-                </button>
-                <button type="button" onClick={() => done(a.id)} className="text-[11px] underline text-zinc-700 hover:text-black cursor-pointer shrink-0">Done</button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
-  );
-};
+import { InvoiceRequest } from '../../lib/crm';
+import { ReceiptText } from 'lucide-react';
 
 /** Invoice requests waiting for owner/admin/finance. Approve creates the payment link. */
 export const InvoiceApprovals: React.FC<{ items: InvoiceRequest[]; myStaffId?: string; myRole?: string; onOpen: (dealId: string) => void; onChanged: (msg: string) => void }> = ({ items, myStaffId, myRole, onOpen, onChanged }) => {
@@ -75,12 +35,12 @@ export const InvoiceApprovals: React.FC<{ items: InvoiceRequest[]; myStaffId?: s
   };
 
   return (
-    <section className="bg-zinc-50 border border-zinc-200 rounded-2xl p-4 min-w-0" aria-label="Invoice approvals">
+    <section className="bg-white border border-zinc-200 rounded-xl p-4 min-w-0" aria-label="Invoice approvals">
       <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-700 font-mono flex items-center gap-2 mb-3"><ReceiptText className="h-3.5 w-3.5" /> Invoice requests to approve</h2>
       {items.length === 0 ? (
         <p className="text-xs text-zinc-500">Nothing waiting.</p>
       ) : (
-        <ul className="space-y-2 max-h-72 overflow-y-auto pr-1">
+        <ul className="space-y-2">
           {items.map((r) => {
             const own = r.requestedByStaffId === myStaffId && myRole !== 'owner';
             return (

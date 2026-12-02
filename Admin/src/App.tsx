@@ -126,6 +126,10 @@ const AdminRouter: React.FC = () => {
     if (selectedCustomerId) {
       return <CustomerDetail customerId={selectedCustomerId} onBack={() => navigate('/customers')} />;
     }
+    // Sales CRM workspace and its sub-pages (/crm/pipeline, /crm/deals/<id>, ...).
+    if (currentPath === '/crm' || currentPath.startsWith('/crm/')) {
+      return <CrmPage path={currentPath} onNavigate={navigate} onSelectCustomer={(id) => navigate(`/customers/${id}`)} />;
+    }
     switch (currentPath) {
       case '/':
       case '/login':
@@ -143,8 +147,6 @@ const AdminRouter: React.FC = () => {
         return <AiUsagePage onSelectCustomer={(id) => navigate(`/customers/${id}`)} />;
       case '/leads':
         return <LeadsPage />;
-      case '/crm':
-        return <CrmPage onSelectCustomer={(id) => navigate(`/customers/${id}`)} />;
       case '/numbers':
         return <NumbersList onSelectCustomer={(id) => navigate(`/customers/${id}`)} />;
       case '/payments':

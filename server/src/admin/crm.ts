@@ -28,6 +28,16 @@ export const CRM_STAGES = ['signup', 'lead', 'demo', 'follow_up', 'invoice', 'wo
 export type CrmStage = (typeof CRM_STAGES)[number];
 export const OPEN_STAGES: readonly CrmStage[] = ['signup', 'lead', 'demo', 'follow_up', 'invoice'];
 export const APPOINTMENT_KINDS = ['demo', 'call', 'follow_up', 'meeting', 'renewal'] as const;
+export const LEAD_SOURCES = ['website', 'referral', 'cold_call', 'event', 'partner', 'social', 'ads', 'existing_customer', 'other'] as const;
+export const RATINGS = ['hot', 'warm', 'cold'] as const;
+/** What staff can log on a card's timeline (Zoho-style "log a call" etc.). */
+export const LOG_TYPES = ['note', 'call', 'email', 'meeting'] as const;
+export const CALL_OUTCOMES = ['connected', 'no_answer', 'busy', 'call_back', 'wrong_number'] as const;
+/** Chance of closing per stage, in %, for the weighted pipeline and forecast. */
+export const STAGE_PROBABILITY: Record<string, number> = { signup: 10, lead: 10, demo: 40, follow_up: 60, invoice: 90, won: 100, lost: 0, renewal: 80 };
+/** Open work: everything a salesperson still has to act on (renewals included). */
+export const ACTIVE_STAGES: readonly CrmStage[] = ['signup', 'lead', 'demo', 'follow_up', 'invoice', 'renewal'];
+export const STALE_DAYS = 7;
 export const SIGNUP_SYNC_DAYS = 30;
 export const RENEWAL_WINDOW_DAYS = 10;
 export const CRM_RETENTION_DAYS = 365;
@@ -83,8 +93,30 @@ function stageOf(v: unknown): CrmStage {
   throw invalid(`stage must be one of ${CRM_STAGES.join(', ')}.`);
 }
 
-function contactFields(input: any, partial: boolean) {
-  const out: { title?: string; contactName?: string | null; email?: string | null; phone?: string | null; company?: string | null; valueInr?: number | null; planKey?: string | null } = {};
+function pick<T extends string>(v: unknown, field: string, list: readonly T[]): T | null {
+  if (v === undefined || v === null || v === '') return null;
+  if (typeof v === 'string' && (list as readonly string[]).includes(v)) return v as T;
+  throw invalid(`${field} must be one of ${list.join(', ')}.`);
+}
+
+/** A calendar date (yyyy-mm-dd, read as the IST day) or an ISO time; from one year ago to three years ahead. */
+function closeDate(v: unknown): Date | null {
+  if (v === undefined || v === null || v === '') return null;
+  const s = String(v);
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T12:00:00+05:30`) : new Date(s);
+  if (Number.isNaN(d.getTime())) throw invalid('Closing date is not a date.');
+  const now = Date.now();
+  if (d.getTime() < now - 366 * DAY_MS || d.getTime() > now + 3 * 366 * DAY_MS) throw invalid('Closing date must be within one year back and three years ahead.');
+  return d;
+}
+
+type ContactFields = {
+  title?: string; contactName?: string | null; email?: string | null; phone?: string | null; company?: string | null; valueInr?: number | null; planKey?: string | null;
+  expectedCloseAt?: Date | null; leadSource?: string | null; rating?: string | null; industry?: string | null; nextStep?: string | null;
+};
+
+function contactFields(input: any, partial: boolean): ContactFields {
+  const out: ContactFields = {};
   if (!partial || input.title !== undefined) out.title = text(input.title, 'Name', 2, 120, true)!;
   if (input.contactName !== undefined) out.contactName = text(input.contactName, 'Contact person', 2, 120, false);
   if (input.company !== undefined) out.company = text(input.company, 'Company', 2, 160, false);
@@ -114,7 +146,38 @@ function contactFields(input: any, partial: boolean) {
     if (k && !/^[a-z0-9_-]+$/i.test(k)) throw invalid('Plan is not a plan key.');
     out.planKey = k ? k.toLowerCase() : null;
   }
+  if (input.expectedCloseAt !== undefined) out.expectedCloseAt = closeDate(input.expectedCloseAt);
+  if (input.leadSource !== undefined) out.leadSource = pick(input.leadSource, 'Lead source', LEAD_SOURCES);
+  if (input.rating !== undefined) out.rating = pick(input.rating, 'Rating', RATINGS);
+  if (input.industry !== undefined) out.industry = text(input.industry, 'Industry', 2, 80, false);
+  if (input.nextStep !== undefined) out.nextStep = text(input.nextStep, 'Next step', 2, 200, false);
   return out;
+}
+
+/**
+ * Cards with the same email or phone (accurate data: one person, one card). `allowDuplicate`
+ * lets staff go ahead after seeing the match (e.g. two branches of one company share a phone).
+ */
+export async function findDuplicates(f: { email?: string | null; phone?: string | null }, excludeId?: string) {
+  const or: Prisma.CrmDealWhereInput[] = [];
+  if (f.email) or.push({ email: f.email });
+  if (f.phone) or.push({ phone: f.phone });
+  if (!or.length) return [];
+  return prisma.crmDeal.findMany({
+    where: { OR: or, ...(excludeId ? { id: { not: excludeId } } : {}) },
+    select: { id: true, title: true, stage: true, email: true, phone: true, ownerStaffId: true },
+    take: 5,
+  });
+}
+
+async function refuseDuplicates(f: ContactFields, input: any, excludeId?: string) {
+  if (input?.allowDuplicate === true) return;
+  const dupes = await findDuplicates({ email: f.email, phone: f.phone }, excludeId);
+  if (dupes.length) {
+    const err = new CrmError(409, 'DUPLICATE', `A card with this ${dupes.some((d) => f.email && d.email === f.email) ? 'email' : 'phone number'} already exists: ${dupes.map((d) => `“${d.title}”`).join(', ')}. Open it, or save anyway if it is really a different deal.`);
+    (err as any).duplicates = dupes;
+    throw err;
+  }
 }
 
 /** Staff who may be given cards and reminders: active and allowed to use the CRM. */
@@ -126,10 +189,13 @@ async function assignableStaff(id: string) {
   return s;
 }
 
+/** Adds a timeline entry. A staff action (ctx set) also marks the card as touched now. */
 async function activity(tx: Prisma.TransactionClient, dealId: string, ctx: CrmCtx | null, type: string, body: string | null, fromStage?: string | null, toStage?: string | null) {
+  const now = new Date();
   await tx.crmActivity.create({
-    data: { dealId, type, body, fromStage: fromStage ?? null, toStage: toStage ?? null, staffId: ctx?.staff.id ?? null, staffEmail: ctx?.staff.email ?? null },
+    data: { dealId, type, body, fromStage: fromStage ?? null, toStage: toStage ?? null, staffId: ctx?.staff.id ?? null, staffEmail: ctx?.staff.email ?? null, createdAt: now },
   });
+  if (ctx) await tx.crmDeal.update({ where: { id: dealId }, data: { lastActivityAt: now } });
 }
 
 // ── Automatic board sync ────────────────────────
@@ -186,7 +252,7 @@ async function runSync(now: Date): Promise<{ created: number; moved: number }> {
   for (const l of leads.filter((x) => !known.has(x.id))) {
     try {
       await prisma.$transaction(async (tx) => {
-        const d = await tx.crmDeal.create({ data: { stage: 'lead', title: l.company || l.name, contactName: l.name, email: l.email, phone: l.phone, company: l.company, source: 'website_lead', siteLeadId: l.id, stageChangedAt: now } });
+        const d = await tx.crmDeal.create({ data: { stage: 'lead', title: l.company || l.name, contactName: l.name, email: l.email, phone: l.phone, company: l.company, source: 'website_lead', leadSource: 'website', siteLeadId: l.id, stageChangedAt: now } });
         const parts = [`Website ${l.channel === 'voice' ? 'voice' : 'chat'} lead on ${istDay(l.createdAt)}.`];
         if (l.preferredTime) parts.push(`Best time to call: ${l.preferredTime}.`);
         if (l.message) parts.push(`Message: ${l.message.slice(0, 1000)}`);
@@ -263,14 +329,35 @@ async function runSync(now: Date): Promise<{ created: number; moved: number }> {
 const CARD_SELECT = {
   id: true, stage: true, title: true, contactName: true, email: true, phone: true, company: true, source: true, userId: true, siteLeadId: true,
   ownerStaffId: true, valueInr: true, planKey: true, lostReason: true, renewalDueAt: true, stageChangedAt: true, createdAt: true, updatedAt: true,
+  expectedCloseAt: true, leadSource: true, rating: true, industry: true, nextStep: true, lastActivityAt: true,
   user: { select: { accountType: true, planExpiresAt: true, accountStatus: true } },
   appointments: { where: { doneAt: null }, orderBy: { dueAt: 'asc' as const }, take: 1, select: { id: true, kind: true, dueAt: true, staffId: true } },
   invoiceRequests: { where: { status: { in: ['pending', 'processing'] } }, select: { id: true }, take: 1 },
 } satisfies Prisma.CrmDealSelect;
 
-type CardRow = Prisma.CrmDealGetPayload<{ select: typeof CARD_SELECT }>;
+export type CardRow = Prisma.CrmDealGetPayload<{ select: typeof CARD_SELECT }>;
 
-function cardOut(d: CardRow, staffNames: Map<string, string>) {
+/**
+ * Attention flags of one card, worst first (shown on cards and rows; the insights list explains them):
+ * overdue (a reminder is past due), uncontacted (sign-up/lead older than 24 h never touched),
+ * no_next_step (active card with no open reminder), stale (no staff action for 7+ days),
+ * close_passed (expected closing date is over), hot_idle (hot card untouched for 3+ days).
+ */
+export function dealFlags(d: { stage: string; createdAt: Date; lastActivityAt: Date | null; expectedCloseAt: Date | null; rating: string | null; appointments: Array<{ dueAt: Date }> }, now = new Date()): string[] {
+  if (!(ACTIVE_STAGES as readonly string[]).includes(d.stage)) return [];
+  const flags: string[] = [];
+  const t = now.getTime();
+  const next = d.appointments[0];
+  if (next && next.dueAt.getTime() < t) flags.push('overdue');
+  if ((d.stage === 'signup' || d.stage === 'lead') && !d.lastActivityAt && t - d.createdAt.getTime() > DAY_MS) flags.push('uncontacted');
+  if (d.rating === 'hot' && t - (d.lastActivityAt || d.createdAt).getTime() > 3 * DAY_MS) flags.push('hot_idle');
+  if (d.expectedCloseAt && d.expectedCloseAt.getTime() < t - DAY_MS / 2) flags.push('close_passed');
+  if (!next) flags.push('no_next_step');
+  if (t - (d.lastActivityAt || d.createdAt).getTime() > STALE_DAYS * DAY_MS) flags.push('stale');
+  return flags;
+}
+
+export function cardOut(d: CardRow, staffNames: Map<string, string>, now = new Date()) {
   const { appointments, invoiceRequests, user, ...rest } = d;
   return {
     ...rest,
@@ -278,10 +365,14 @@ function cardOut(d: CardRow, staffNames: Map<string, string>) {
     account: user ? { plan: user.accountType, planExpiresAt: user.planExpiresAt, status: user.accountStatus } : null,
     nextAppointment: appointments[0] || null,
     invoicePending: invoiceRequests.length > 0,
+    probability: STAGE_PROBABILITY[d.stage] ?? 0,
+    flags: dealFlags(d, now),
   };
 }
 
-async function staffNameMap(): Promise<Map<string, string>> {
+export { CARD_SELECT };
+
+export async function staffNameMap(): Promise<Map<string, string>> {
   const rows = await prisma.staffUser.findMany({ select: { id: true, name: true, email: true } });
   return new Map(rows.map((r) => [r.id, r.name || r.email]));
 }
@@ -382,9 +473,10 @@ export async function createDeal(input: any, ctx: CrmCtx) {
     if (u.crmDeal) throw new CrmError(409, 'ALREADY_ON_BOARD', 'This customer already has a card.');
   }
   const ownerStaffId = input?.ownerStaffId ? (await assignableStaff(String(input.ownerStaffId))).id : ctx.staff.id;
+  await refuseDuplicates(fields, input);
   try {
     return await prisma.$transaction(async (tx) => {
-      const d = await tx.crmDeal.create({ data: { ...fields, title: fields.title!, stage, source: 'manual', userId, ownerStaffId, createdByStaffId: ctx.staff.id } });
+      const d = await tx.crmDeal.create({ data: { ...fields, title: fields.title!, stage, source: 'manual', userId, ownerStaffId, createdByStaffId: ctx.staff.id, lastActivityAt: new Date() } });
       await activity(tx, d.id, ctx, 'created', 'Card added.', null, stage);
       return d;
     });
@@ -414,6 +506,7 @@ export async function updateDeal(id: string, input: any, ctx: CrmCtx) {
   if (!changes.length) throw invalid('Nothing to change.');
   const exists = await prisma.crmDeal.findUnique({ where: { id }, select: { id: true } });
   if (!exists) throw new CrmError(404, 'NOT_FOUND', 'Card not found.');
+  if (fields.email || fields.phone) await refuseDuplicates({ email: fields.email, phone: fields.phone }, input, id);
   return prisma.$transaction(async (tx) => {
     const d = await tx.crmDeal.update({ where: { id }, data });
     await activity(tx, id, ctx, changes.includes('owner') && changes.length === 1 ? 'assign' : 'note', `Changed: ${changes.join(', ')}.`);
@@ -444,14 +537,39 @@ export async function moveDeal(id: string, input: any, ctx: CrmCtx) {
   });
 }
 
+const OUTCOME_LABEL: Record<string, string> = { connected: 'Connected', no_answer: 'No answer', busy: 'Busy', call_back: 'Asked to call back', wrong_number: 'Wrong number' };
+
+/** A note, or a logged call / email / meeting (a call has an outcome). Marks the card touched. */
 export async function addNote(id: string, input: any, ctx: CrmCtx) {
-  const body = note(input?.body, 'Note', 2000, true)!;
+  const type = input?.type === undefined ? 'note' : String(input.type);
+  if (!(LOG_TYPES as readonly string[]).includes(type)) throw invalid(`type must be one of ${LOG_TYPES.join(', ')}.`);
+  const outcome = type === 'call' ? pick(input?.outcome, 'Call outcome', CALL_OUTCOMES) : null;
+  if (type === 'call' && !outcome) throw invalid('Pick how the call went.');
+  const summary = note(input?.body, type === 'note' ? 'Note' : 'Summary', 2000, type !== 'call');
+  const body = [outcome ? `${OUTCOME_LABEL[outcome]}.` : null, summary].filter(Boolean).join(' ');
   const d = await prisma.crmDeal.findUnique({ where: { id }, select: { id: true } });
   if (!d) throw new CrmError(404, 'NOT_FOUND', 'Card not found.');
+  const now = new Date();
   return prisma.$transaction(async (tx) => {
-    await tx.crmDeal.update({ where: { id }, data: { updatedAt: new Date() } });
-    return tx.crmActivity.create({ data: { dealId: id, type: 'note', body, staffId: ctx.staff.id, staffEmail: ctx.staff.email } });
+    await tx.crmDeal.update({ where: { id }, data: { lastActivityAt: now } });
+    return tx.crmActivity.create({ data: { dealId: id, type, body, staffId: ctx.staff.id, staffEmail: ctx.staff.email, createdAt: now } });
   });
+}
+
+/** Gives up to 200 cards to one owner (or to nobody) in one go; one timeline entry per card. */
+export async function bulkAssign(input: any, ctx: CrmCtx) {
+  const ids: unknown[] = Array.isArray(input?.ids) ? input.ids : [];
+  if (!ids.length || ids.length > 200 || !ids.every((x) => typeof x === 'string' && UUID_RE.test(x))) throw invalid('Pick 1-200 cards.');
+  const unique = [...new Set(ids as string[])];
+  const owner = input?.ownerStaffId ? await assignableStaff(String(input.ownerStaffId)) : null;
+  const label = owner ? owner.name || owner.email : 'nobody';
+  return prisma.$transaction(async (tx) => {
+    const found = await tx.crmDeal.findMany({ where: { id: { in: unique } }, select: { id: true, ownerStaffId: true } });
+    const toChange = found.filter((d) => d.ownerStaffId !== (owner?.id ?? null));
+    if (toChange.length) await tx.crmDeal.updateMany({ where: { id: { in: toChange.map((d) => d.id) } }, data: { ownerStaffId: owner?.id ?? null } });
+    for (const d of toChange) await activity(tx, d.id, ctx, 'assign', `Owner set to ${label} (bulk).`);
+    return { updated: toChange.length, unchanged: found.length - toChange.length, notFound: unique.length - found.length };
+  }, { timeout: 30_000 });
 }
 
 /** Erasure of a prospect card (DPDP request). Cards of accounts go with the account. */
@@ -498,6 +616,46 @@ export async function setAppointmentDone(id: string, done: boolean, ctx: CrmCtx)
   return prisma.$transaction(async (tx) => {
     const r = await tx.crmAppointment.update({ where: { id }, data: { doneAt: done ? new Date() : null } });
     await activity(tx, a.dealId, ctx, 'appointment', `${a.kind.replace('_', '-')} of ${a.dueAt.toISOString()} marked ${done ? 'done' : 'not done'}.`);
+    return r;
+  });
+}
+
+/**
+ * Reschedules / edits an open reminder (snooze too). Only the person it is for, or owner/admin.
+ * A new time means a new reminder email (the claim is cleared).
+ */
+export async function updateAppointment(id: string, input: any, ctx: CrmCtx) {
+  const a = await prisma.crmAppointment.findUnique({ where: { id } });
+  if (!a) throw new CrmError(404, 'NOT_FOUND', 'Appointment not found.');
+  if (a.staffId !== ctx.staff.id && !['owner', 'admin'].includes(ctx.staff.role)) {
+    throw new CrmError(403, 'FORBIDDEN', 'Only the person this reminder is for (or an owner/admin) can change it.');
+  }
+  if (a.doneAt) throw new CrmError(409, 'ALREADY_DONE', 'This reminder is already done. Add a new one instead.');
+  const data: Prisma.CrmAppointmentUncheckedUpdateInput = {};
+  const parts: string[] = [];
+  if (input?.dueAt !== undefined) {
+    const dueAt = new Date(String(input.dueAt));
+    const now = Date.now();
+    if (Number.isNaN(dueAt.getTime())) throw invalid('Pick a date and time.');
+    if (dueAt.getTime() < now - 5 * 60_000 || dueAt.getTime() > now + 366 * DAY_MS) throw invalid('The time must be from now up to one year ahead.');
+    data.dueAt = dueAt;
+    data.remindedAt = null;
+    parts.push(`moved to ${dueAt.toISOString()}`);
+  }
+  if (input?.kind !== undefined) {
+    data.kind = pick(input.kind, 'kind', APPOINTMENT_KINDS) || a.kind;
+    parts.push(`type ${String(data.kind).replace('_', '-')}`);
+  }
+  if (input?.note !== undefined) { data.note = note(input.note, 'Note', 1000, false); parts.push('note'); }
+  if (input?.staffId !== undefined && input.staffId !== a.staffId) {
+    data.staffId = (await assignableStaff(String(input.staffId))).id;
+    data.remindedAt = null;
+    parts.push('assignee');
+  }
+  if (!parts.length) throw invalid('Nothing to change.');
+  return prisma.$transaction(async (tx) => {
+    const r = await tx.crmAppointment.update({ where: { id }, data });
+    await activity(tx, a.dealId, ctx, 'appointment', `${a.kind.replace('_', '-')} of ${a.dueAt.toISOString()} changed: ${parts.join(', ')}.`);
     return r;
   });
 }
@@ -575,6 +733,10 @@ export function startCrmReminderWorker(): void {
   if (reminderTimer) return;
   reminderTimer = setInterval(() => {
     sendDueReminders().catch((err) => logger.warn('[CRM] reminder run failed', { error: String(err?.message || err) }));
+    // Daily digest from 9:00 IST, once per person per day (crmInsights imports this module).
+    import('./crmInsights')
+      .then((m) => m.sendDailyDigests())
+      .catch((err) => logger.warn('[CRM] daily digest run failed', { error: String(err?.message || err) }));
   }, 60_000);
   reminderTimer.unref?.();
 }
