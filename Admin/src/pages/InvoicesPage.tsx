@@ -77,7 +77,7 @@ export const InvoicesPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-black flex items-center gap-2"><FileText className="h-5 w-5" /><span>Invoices</span></h1>
-          <p className="text-xs text-zinc-600 mt-1">Proforma invoices with a payment link, and the GST tax invoice issued for every payment. Amounts include 18% GST.</p>
+          <p className="text-xs text-zinc-600 mt-1">Proforma invoices with a payment link, and the invoice issued for every payment.{options ? (options.seller.gstRegistered ? ' Amounts include 18% GST.' : ' Not GST-registered: no GST is charged.') : ''}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => setSellerOpen(true)} className="px-3 py-2 bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 rounded-xl text-xs text-black flex items-center gap-1.5 cursor-pointer"><Building2 className="h-3.5 w-3.5" />Seller details</button>
@@ -87,8 +87,13 @@ export const InvoicesPage: React.FC = () => {
 
       {options && !options.seller.complete && (
         <div role="status" className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <span>Tax invoices need your company's legal name, address and GSTIN. Until they are filled in, payments get a payment receipt instead of a tax invoice.</span>
+          <span>Add your company's legal name and address in Seller details: they are printed on every invoice.</span>
           <button type="button" onClick={() => setSellerOpen(true)} className="underline font-semibold cursor-pointer self-start sm:self-auto">Open seller details</button>
+        </div>
+      )}
+      {options && !options.seller.gstRegistered && (
+        <div role="note" className="p-3 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-700 text-xs">
+          GST: not registered, so invoices carry no GST. When you register, add the GSTIN in Seller details: new proformas then add 18% GST and paid ones get a GST tax invoice.
         </div>
       )}
 
@@ -96,7 +101,7 @@ export const InvoicesPage: React.FC = () => {
       <ErrorNote message={error} />
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Invoice type">
-        {([['proformas', 'Proforma invoices'], ['tax', 'Tax invoices']] as const).map(([k, label]) => (
+        {([['proformas', 'Proforma invoices'], ['tax', 'Issued invoices']] as const).map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setPage(1); }}
             className={`px-3 py-1.5 rounded-lg text-xs border cursor-pointer ${tab === k ? 'bg-black text-white border-black font-semibold' : 'bg-white text-zinc-700 border-zinc-200 hover:border-zinc-400'}`}>{label}</button>
         ))}
@@ -155,13 +160,13 @@ export const InvoicesPage: React.FC = () => {
                     <td className="p-3 font-mono font-semibold">{r.invoiceNumber}</td>
                     <td className="p-3"><span className="font-semibold text-black block truncate max-w-[220px]">{r.buyerCompany || r.buyerName}</span><span className="text-zinc-500 block truncate max-w-[220px]">{r.buyerGstin ? `GSTIN ${r.buyerGstin}` : r.buyerEmail}</span></td>
                     <td className="p-3 text-right font-mono">{rupees(Math.round(r.amountInr * 100))}</td>
-                    <td className="p-3 text-right font-mono">{rupees(Math.round(r.gstAmountInr * 100))}</td>
-                    <td className="p-3">{r.sellerGstin ? 'Tax invoice' : 'Receipt'}{r.status === 'refunded' ? ' · refunded' : ''}<span className="block text-[11px] text-zinc-500">{r.proforma ? `From ${r.proforma.number}` : 'Website purchase'}</span></td>
+                    <td className="p-3 text-right font-mono">{r.sellerGstin ? rupees(Math.round(r.gstAmountInr * 100)) : '—'}</td>
+                    <td className="p-3">{r.sellerGstin ? 'Tax invoice' : 'Invoice (no GST)'}{r.status === 'refunded' ? ' · refunded' : ''}<span className="block text-[11px] text-zinc-500">{r.proforma ? `From ${r.proforma.number}` : 'Website purchase'}</span></td>
                     <td className="p-3 whitespace-nowrap">{fmtDate(r.createdAt)}</td>
                     <td className="p-3"><button type="button" onClick={() => download(r)} aria-label={`Download ${r.invoiceNumber}`} className="px-2.5 py-1.5 bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 rounded-lg cursor-pointer flex items-center gap-1"><Download className="h-3.5 w-3.5" />PDF</button></td>
                   </tr>
                 ))}
-                {!loading && tax && tax.rows.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-zinc-600">{q ? 'No tax invoices match this search.' : 'No tax invoices yet.'}</td></tr>}
+                {!loading && tax && tax.rows.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-zinc-600">{q ? 'No invoices match this search.' : 'No invoices issued yet.'}</td></tr>}
               </tbody>
             </table>
           )}

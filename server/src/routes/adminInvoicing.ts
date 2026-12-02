@@ -10,7 +10,7 @@ import {
   InvCtx, InvoicingError, attachProformaToAccount, cancelProforma, createProforma, formOptions, getProforma, listProformas,
   listTaxInvoices, previewProforma, proformaPdf, recordOfflinePayment, sendProforma, taxInvoicePdf, updateDraftProforma,
 } from '../admin/invoicing/proforma';
-import { SellerError, getSellerProfile, isTaxInvoiceReady, updateSellerProfile } from '../admin/invoicing/seller';
+import { SellerError, getSellerProfile, hasInvoiceDetails, isTaxInvoiceReady, updateSellerProfile } from '../admin/invoicing/seller';
 import { prisma } from '../lib/prisma';
 import { PaymentVerificationError } from '../services/BillingService';
 
@@ -59,14 +59,14 @@ function sendPdf(res: Response, filename: string, pdf: Buffer, download: boolean
 adminInvoicingRouter.get('/seller', requireStaff('invoices:view'), async (_req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const s = await getSellerProfile();
-    res.status(200).json({ success: true, data: { ...s, complete: isTaxInvoiceReady(s), gstinFromEnv: Boolean(process.env.COMPANY_GSTIN) } });
+    res.status(200).json({ success: true, data: { ...s, complete: hasInvoiceDetails(s), gstRegistered: Boolean(s.gstin), taxInvoiceReady: isTaxInvoiceReady(s), gstinFromEnv: Boolean(process.env.COMPANY_GSTIN) } });
   } catch (err) { fail(res, err, 'load the seller details'); }
 });
 
 adminInvoicingRouter.put('/seller', requireStaff('invoices:settings'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const s = await updateSellerProfile(req.body || {}, ctxOf(req));
-    res.status(200).json({ success: true, data: { ...s, complete: isTaxInvoiceReady(s) } });
+    res.status(200).json({ success: true, data: { ...s, complete: hasInvoiceDetails(s), gstRegistered: Boolean(s.gstin), taxInvoiceReady: isTaxInvoiceReady(s) } });
   } catch (err) { fail(res, err, 'save the seller details'); }
 });
 

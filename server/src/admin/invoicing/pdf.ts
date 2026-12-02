@@ -20,7 +20,8 @@ export interface PdfParty {
 }
 
 export interface PdfModel {
-  kind: 'proforma' | 'tax_invoice' | 'receipt';
+  /** invoice: issued by a seller without a GSTIN (no GST charged). */
+  kind: 'proforma' | 'tax_invoice' | 'invoice';
   number: string;
   date: Date;
   dueDate?: Date | null;
@@ -30,7 +31,8 @@ export interface PdfModel {
   buyer: PdfParty;
   lines: InvoiceLine[];
   gstRate: number;
-  gstMode: 'intra' | 'inter' | 'unknown';
+  /** none: the seller is not GST-registered, so no tax lines at all. */
+  gstMode: 'intra' | 'inter' | 'unknown' | 'none';
   listPaise: number;
   discountPaise: number;
   totalPaise: number;
@@ -69,7 +71,8 @@ const SOFT = '#F4F3EF';
 /** Renders the document to a PDF buffer. */
 export function renderInvoicePdf(m: PdfModel): Promise<Buffer> {
   const fonts = fontDir();
-  const title = m.kind === 'proforma' ? 'PROFORMA INVOICE' : m.kind === 'tax_invoice' ? 'TAX INVOICE' : 'PAYMENT RECEIPT';
+  const noGst = m.gstMode === 'none';
+  const title = m.kind === 'proforma' ? 'PROFORMA INVOICE' : m.kind === 'tax_invoice' ? 'TAX INVOICE' : 'INVOICE';
   const doc = new PDFDocument({ size: 'A4', margin: 40, bufferPages: true, info: { Title: `${title} ${m.number}`, Author: m.seller.legalName || m.seller.tradeName || 'Claritiy Voice' } });
   doc.registerFont('R', path.join(fonts, 'NotoSans-Regular.ttf'));
   doc.registerFont('B', path.join(fonts, 'NotoSans-Bold.ttf'));
@@ -125,14 +128,15 @@ export function renderInvoicePdf(m: PdfModel): Promise<Buffer> {
   const buyerLines = [
     b.company ? b.name : '',
     b.address || '',
-    b.gstin ? `GSTIN: ${b.gstin}` : 'GSTIN: Unregistered',
+    b.gstin ? `GSTIN: ${b.gstin}` : noGst ? '' : 'GSTIN: Unregistered',
     [b.email, b.phone].filter(Boolean).join('  ·  '),
   ].filter((x) => x && x.trim());
   doc.text(buyerLines.join('\n'), L, doc.y + 1, { width: 300, lineGap: 1 });
   const billEnd = doc.y;
 
   const pos = b.stateCode ? `${GST_STATES[b.stateCode] || b.stateCode} (${b.stateCode})` : '-';
-  const right: [string, string][] = [['Place of supply', pos], ['Reverse charge', 'No']];
+  // Place of supply and reverse charge are GST fields; without GST they are left out.
+  const right: [string, string][] = noGst ? [] : [['Place of supply', pos], ['Reverse charge', 'No']];
   if (m.payment && m.kind !== 'proforma') {
     right.push(['Paid', `${m.payment.paidAt ? istDate(m.payment.paidAt) : ''} · ${methodLabel(m.payment.method)}`]);
     if (m.payment.reference) right.push(['Reference', m.payment.reference]);
@@ -151,7 +155,7 @@ export function renderInvoicePdf(m: PdfModel): Promise<Buffer> {
     { k: 'Description', w: 205, a: 'left' as const },
     { k: 'SAC', w: 48, a: 'left' as const },
     { k: 'Qty', w: 34, a: 'right' as const },
-    { k: 'Rate (incl. GST)', w: 76, a: 'right' as const },
+    { k: noGst ? 'Rate' : 'Rate (incl. GST)', w: 76, a: 'right' as const },
     { k: 'Disc.', w: 40, a: 'right' as const },
     { k: 'Amount', w: 90, a: 'right' as const },
   ];
@@ -190,8 +194,9 @@ export function renderInvoicePdf(m: PdfModel): Promise<Buffer> {
   const half = m.gstRate / 2;
   const rows: [string, string][] = [['Total before discount', `₹ ${formatPaise(m.listPaise)}`]];
   if (m.discountPaise > 0) rows.push(['Discount', `- ₹ ${formatPaise(m.discountPaise)}`]);
-  rows.push(['Taxable value', `₹ ${formatPaise(m.taxablePaise)}`]);
-  if (m.gstMode === 'intra') { rows.push([`CGST @ ${half}%`, `₹ ${formatPaise(m.cgstPaise)}`]); rows.push([`SGST @ ${half}%`, `₹ ${formatPaise(m.sgstPaise)}`]); }
+  if (!noGst) rows.push(['Taxable value', `₹ ${formatPaise(m.taxablePaise)}`]);
+  if (noGst) rows.push(['GST', 'Not charged']);
+  else if (m.gstMode === 'intra') { rows.push([`CGST @ ${half}%`, `₹ ${formatPaise(m.cgstPaise)}`]); rows.push([`SGST @ ${half}%`, `₹ ${formatPaise(m.sgstPaise)}`]); }
   else if (m.gstMode === 'inter') rows.push([`IGST @ ${m.gstRate}%`, `₹ ${formatPaise(m.igstPaise)}`]);
   else rows.push([`GST @ ${m.gstRate}%`, `₹ ${formatPaise(m.totalPaise - m.taxablePaise)}`]);
   const tx = R - 250;
@@ -202,13 +207,13 @@ export function renderInvoicePdf(m: PdfModel): Promise<Buffer> {
     y += 14;
   }
   doc.rect(tx, y, 250, 24).fill(INK);
-  doc.font('B').fontSize(10.5).fillColor('#FFFFFF').text(m.kind === 'proforma' ? 'Amount payable' : 'Total (incl. GST)', tx + 8, y + 6, { width: 140 });
+  doc.font('B').fontSize(10.5).fillColor('#FFFFFF').text(m.kind === 'proforma' ? 'Amount payable' : noGst ? 'Total' : 'Total (incl. GST)', tx + 8, y + 6, { width: 140 });
   doc.text(`₹ ${formatPaise(m.totalPaise)}`, tx + 140, y + 6, { width: 102, align: 'right' });
   y += 32;
   doc.font('B').fontSize(8).fillColor(MUTED).text('AMOUNT IN WORDS', L, totalsTop, { width: 230 });
   doc.font('R').fontSize(8.5).fillColor(INK).text(amountInWords(m.totalPaise), L, doc.y + 2, { width: 230 });
   const taxBreak = lineTaxables(m.lines, m.taxablePaise);
-  if (m.lines.length > 1) {
+  if (m.lines.length > 1 && !noGst) {
     doc.font('R').fontSize(7.5).fillColor(MUTED).text(`Taxable value per line: ${taxBreak.map((t, i) => `#${i + 1} ₹ ${formatPaise(t)}`).join(', ')}`, L, doc.y + 6, { width: 230 });
   }
   y = Math.max(y, doc.y + 10);
@@ -254,10 +259,12 @@ export function renderInvoicePdf(m: PdfModel): Promise<Buffer> {
 
   // ── Footer ──
   const foot = m.kind === 'proforma'
-    ? 'This is a proforma invoice, not a tax invoice. A GST tax invoice is issued when the payment is received.'
+    ? (noGst
+      ? 'This is a proforma invoice (a request for payment). The supplier is not registered under GST, so no GST is charged.'
+      : 'This is a proforma invoice, not a tax invoice. A GST tax invoice is issued when the payment is received.')
     : m.kind === 'tax_invoice'
       ? 'This is a computer-generated tax invoice.'
-      : 'Payment receipt. This is not a tax invoice: the supplier GSTIN was not configured when it was issued.';
+      : 'The supplier is not registered under GST, so no GST is charged on this invoice.';
   const pages = doc.bufferedPageRange();
   for (let p = pages.start; p < pages.start + pages.count; p++) {
     doc.switchToPage(p);

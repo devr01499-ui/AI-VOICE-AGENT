@@ -1,7 +1,8 @@
 /**
  * GST helpers for admin invoicing (docs/INVOICING.md). Pure functions, all money in integer paise.
- * Amounts include GST (as the website plan prices do); taxable value and tax are worked back from
- * the total.
+ * A GST-registered seller: amounts include GST (as the website plan prices do); taxable value and
+ * tax are worked back from the total. A seller without a GSTIN must not charge GST (CGST Act s.32):
+ * mode "none", no tax lines, the total is the price.
  */
 
 /** GST state / union territory codes (first two digits of a GSTIN = place of supply). */
@@ -49,8 +50,10 @@ export interface InvoiceLine {
   minutes?: number;
 }
 
+export type GstMode = 'intra' | 'inter' | 'none';
+
 export interface Totals {
-  gstMode: 'intra' | 'inter';
+  gstMode: GstMode;
   listPaise: number;
   discountPaise: number;
   totalPaise: number;
@@ -64,10 +67,16 @@ export function lineAmountPaise(unitPaise: number, quantity: number, discountPer
   return Math.round((unitPaise * quantity * (100 - discountPercent)) / 100);
 }
 
-/** Totals of GST-inclusive lines; CGST+SGST when supplier and place of supply are the same state. */
-export function computeTotals(lines: InvoiceLine[], sellerStateCode: string | null, buyerStateCode: string): Totals {
+/**
+ * Totals of GST-inclusive lines; CGST+SGST when supplier and place of supply are the same state.
+ * Not GST-registered: no tax at all, the taxable value is the total.
+ */
+export function computeTotals(lines: InvoiceLine[], sellerStateCode: string | null, buyerStateCode: string, gstRegistered = true): Totals {
   const listPaise = lines.reduce((s, l) => s + l.unitPaise * l.quantity, 0);
   const totalPaise = lines.reduce((s, l) => s + l.amountPaise, 0);
+  if (!gstRegistered) {
+    return { gstMode: 'none', listPaise, discountPaise: listPaise - totalPaise, totalPaise, taxablePaise: totalPaise, cgstPaise: 0, sgstPaise: 0, igstPaise: 0 };
+  }
   const taxablePaise = Math.round((totalPaise * 100) / (100 + GST_RATE));
   const tax = totalPaise - taxablePaise;
   const intra = Boolean(sellerStateCode) && sellerStateCode === buyerStateCode;

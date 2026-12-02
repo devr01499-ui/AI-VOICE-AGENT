@@ -30,7 +30,8 @@ export interface Proforma {
   buyerStateCode: string;
   lines: InvoiceLine[];
   gstRate: number;
-  gstMode: 'intra' | 'inter';
+  /** none: issued while the seller was not GST-registered (no GST at all). */
+  gstMode: 'intra' | 'inter' | 'none';
   listPaise: number;
   discountPaise: number;
   totalPaise: number;
@@ -75,7 +76,8 @@ export interface TaxInvoiceRow {
 export interface FormOptions {
   plans: { key: string; name: string; priceInr: number; minutes: number; custom: boolean }[];
   states: { code: string; name: string }[];
-  seller: { tradeName: string; legalName: string; gstin: string | null; stateCode: string | null; defaultSac: string; complete: boolean };
+  /** complete: legal name and address are filled in (printed on every invoice). */
+  seller: { tradeName: string; legalName: string; gstin: string | null; stateCode: string | null; defaultSac: string; gstRegistered: boolean; complete: boolean };
   gstRate: number;
 }
 
@@ -83,7 +85,7 @@ export interface SellerProfile {
   legalName: string; tradeName: string; addressLine1: string; addressLine2: string; city: string; pincode: string;
   stateCode: string | null; gstin: string | null; pan: string; email: string; phone: string; website: string;
   bankAccountName: string; bankAccountNumber: string; bankIfsc: string; bankName: string; upiId: string;
-  defaultSac: string; terms: string; complete: boolean; gstinFromEnv?: boolean;
+  defaultSac: string; terms: string; complete: boolean; gstRegistered?: boolean; gstinFromEnv?: boolean;
 }
 
 /** "₹ 3,799.00" from paise. */

@@ -21,7 +21,7 @@ import type { StaffContext } from '../../middleware/requireStaff';
 import {
   GST_RATE, GST_STATES, InvoiceLine, MAX_LINES, MAX_TOTAL_PAISE, MIN_TOTAL_PAISE, computeTotals, formatPaise, isValidGstin,
 } from './gst';
-import { SellerProfile, getSellerProfile } from './seller';
+import { SellerProfile, getSellerProfile, hasInvoiceDetails } from './seller';
 import { PdfModel, istDate, renderInvoicePdf } from './pdf';
 import { sendInvoiceEmail } from './email';
 
@@ -88,8 +88,12 @@ async function buildDocument(input: any, ctx: InvCtx) {
   }
   const buyerAddress = text(b.address, 'Address', 400, false);
   // Place of supply: the state of a registered buyer's GSTIN, otherwise the state chosen.
+  const gstRegistered = Boolean(seller.gstin);
   let buyerStateCode = buyerGstin ? buyerGstin.slice(0, 2) : String(b.stateCode || '');
-  if (!GST_STATES[buyerStateCode] && input?.supplierStateFallback === true) {
+  if (!GST_STATES[buyerStateCode] && !gstRegistered) {
+    // Not GST-registered: no tax, so the place of supply does not change anything; kept if given.
+    buyerStateCode = '';
+  } else if (!GST_STATES[buyerStateCode] && input?.supplierStateFallback === true) {
     // CRM approvals carry no address: where the recipient's address is not on record, the place of
     // supply is the supplier's location (IGST Act s.12(2)(b)). Unknown both ways: left blank (the
     // document is then a receipt anyway, as there is no seller GSTIN).
@@ -141,7 +145,7 @@ async function buildDocument(input: any, ctx: InvCtx) {
     if (capErr) throw new InvoicingError(403, 'OVER_DISCOUNT_CAP', capErr);
   }
 
-  const totals = computeTotals(lines, seller.stateCode, buyerStateCode);
+  const totals = computeTotals(lines, seller.stateCode, buyerStateCode, gstRegistered);
   if (totals.totalPaise < MIN_TOTAL_PAISE) throw invalid('The total must be at least ₹1.');
   if (totals.totalPaise > MAX_TOTAL_PAISE) throw invalid('The total must be at most ₹1 crore.');
 
@@ -155,7 +159,7 @@ async function buildDocument(input: any, ctx: InvCtx) {
       userId: customerUserId, crmDealId, buyerName, buyerCompany, buyerEmail, buyerPhone, buyerGstin, buyerAddress, buyerStateCode,
       sellerSnapshot: seller as unknown as Prisma.InputJsonValue,
       lines: lines as unknown as Prisma.InputJsonValue,
-      gstRate: GST_RATE, ...totals,
+      gstRate: gstRegistered ? GST_RATE : 0, ...totals,
       dueDate: new Date(Date.now() + dueInDays * 86400000),
       notes,
     },
@@ -165,7 +169,7 @@ async function buildDocument(input: any, ctx: InvCtx) {
 /** Totals for the form preview (nothing saved). */
 export async function previewProforma(input: any, ctx: InvCtx) {
   const { data, seller } = await buildDocument(input, ctx);
-  return { ...data, sellerStateCode: seller.stateCode, sellerHasGstin: Boolean(seller.gstin) };
+  return { ...data, sellerStateCode: seller.stateCode, sellerHasGstin: Boolean(seller.gstin), gstRegistered: Boolean(seller.gstin) };
 }
 
 async function nextProformaNumber(tx: Prisma.TransactionClient): Promise<string> {
@@ -214,7 +218,7 @@ export function proformaPdfModel(pf: Proforma): PdfModel {
     kind: 'proforma', number: pf.number, date: pf.createdAt, dueDate: pf.dueDate, status,
     seller: pf.sellerSnapshot as unknown as SellerProfile,
     buyer: { name: pf.buyerName, company: pf.buyerCompany, email: pf.buyerEmail, phone: pf.buyerPhone, gstin: pf.buyerGstin, address: pf.buyerAddress, stateCode: pf.buyerStateCode },
-    lines: linesOf(pf), gstRate: pf.gstRate, gstMode: pf.gstMode === 'intra' ? 'intra' : 'inter',
+    lines: linesOf(pf), gstRate: pf.gstRate, gstMode: pf.gstMode === 'intra' ? 'intra' : pf.gstMode === 'none' ? 'none' : 'inter',
     listPaise: pf.listPaise, discountPaise: pf.discountPaise, totalPaise: pf.totalPaise, taxablePaise: pf.taxablePaise,
     cgstPaise: pf.cgstPaise, sgstPaise: pf.sgstPaise, igstPaise: pf.igstPaise,
     payUrl: pf.status === 'sent' ? pf.payUrl : null, linkExpiresAt: pf.linkExpiresAt, notes: pf.notes,
@@ -229,21 +233,25 @@ export async function taxInvoicePdfModel(inv: Prisma.InvoiceGetPayload<{ include
   const seller: SellerProfile = { ...current, ...((inv.sellerSnapshot as object) || {}), gstin: inv.sellerGstin || null };
   const totalPaise = Math.round(Number(inv.amountInr) * 100);
   const taxablePaise = Math.round(Number(inv.subtotalInr) * 100);
-  const tax = totalPaise - taxablePaise;
   const lines: InvoiceLine[] = Array.isArray(inv.lines) && inv.lines.length
     ? (inv.lines as unknown as InvoiceLine[])
     : [{ kind: 'plan', description: `${inv.planName} plan`, sac: seller.defaultSac, quantity: 1, unitPaise: totalPaise, discountPercent: 0, amountPaise: totalPaise, planKey: inv.planKey, minutes: Number(inv.minutesCredited) || undefined }];
   const sellerState = seller.gstin ? seller.gstin.slice(0, 2) : seller.stateCode;
   const buyerState = inv.buyerStateCode || (inv.buyerGstin ? inv.buyerGstin.slice(0, 2) : null);
-  const mode: PdfModel['gstMode'] = inv.proforma ? (inv.proforma.gstMode === 'intra' ? 'intra' : 'inter') : sellerState && buyerState ? (sellerState === buyerState ? 'intra' : 'inter') : 'unknown';
+  // No seller GSTIN on the invoice: no GST was (or could be) charged; the whole amount is the price.
+  const mode: PdfModel['gstMode'] = !inv.sellerGstin ? 'none'
+    : inv.proforma ? (inv.proforma.gstMode === 'intra' ? 'intra' : 'inter')
+      : sellerState && buyerState ? (sellerState === buyerState ? 'intra' : 'inter') : 'unknown';
+  const taxable = mode === 'none' ? totalPaise : taxablePaise;
+  const tax = totalPaise - taxable;
   const cgst = mode === 'intra' ? Math.floor(tax / 2) : 0;
   const listPaise = lines.reduce((s, l) => s + l.unitPaise * l.quantity, 0);
   return {
-    kind: inv.sellerGstin ? 'tax_invoice' : 'receipt', number: inv.invoiceNumber, date: inv.createdAt,
+    kind: inv.sellerGstin ? 'tax_invoice' : 'invoice', number: inv.invoiceNumber, date: inv.createdAt,
     status: inv.status === 'refunded' ? 'REFUNDED' : 'PAID', seller,
     buyer: { name: inv.buyerName, company: inv.buyerCompany, email: inv.buyerEmail, gstin: inv.buyerGstin, address: inv.buyerAddress, stateCode: buyerState },
-    lines, gstRate: Number(inv.gstRate), gstMode: mode,
-    listPaise, discountPaise: Math.max(0, listPaise - totalPaise), totalPaise, taxablePaise,
+    lines, gstRate: mode === 'none' ? 0 : Number(inv.gstRate), gstMode: mode,
+    listPaise, discountPaise: Math.max(0, listPaise - totalPaise), totalPaise, taxablePaise: taxable,
     cgstPaise: cgst, sgstPaise: mode === 'intra' ? tax - cgst : 0, igstPaise: mode === 'inter' ? tax : 0,
     payment: { method: inv.paymentMethod || 'razorpay', reference: inv.paymentReference || inv.paymentTransaction?.paymentId || null, paidAt: inv.proforma?.paidAt || inv.createdAt },
     proformaNumber: inv.proforma?.number || null,
@@ -272,6 +280,13 @@ export async function sendProforma(id: string, input: any, ctx: InvCtx) {
   let current = pf;
   let testMode = false;
   if (pf.status === 'draft' || pf.status === 'expired') {
+    // GST registration added (or removed) after this was made: its taxes no longer match the seller.
+    const registeredNow = Boolean((await getSellerProfile()).gstin);
+    if ((pf.gstMode === 'none') === registeredNow) {
+      throw new InvoicingError(409, 'GST_STATUS_CHANGED', pf.status === 'draft'
+        ? 'Your GST registration changed after this proforma was made. Open it, press Edit and save it again to update the taxes, then send it.'
+        : 'Your GST registration changed after this proforma was made. Cancel it and make a new one.');
+    }
     // Claim first: one proforma can never get two live links.
     const claim = await prisma.proformaInvoice.updateMany({ where: { id, status: pf.status }, data: { status: 'sending' } });
     if (claim.count !== 1) throw new InvoicingError(409, 'BUSY', 'This proforma changed a moment ago.');
@@ -318,8 +333,8 @@ export async function sendProforma(id: string, input: any, ctx: InvCtx) {
     subject: `Proforma invoice ${current.number} from ${(current.sellerSnapshot as any)?.tradeName || 'Claritiy Voice'}`,
     paragraphs: [
       `Dear ${current.buyerName},`,
-      `Please find attached proforma invoice ${current.number} for ₹ ${formatPaise(current.totalPaise)} (GST included).`,
-      current.linkExpiresAt ? `You can pay online until ${istDate(current.linkExpiresAt)}. A GST tax invoice is emailed to you as soon as the payment is received.` : 'A GST tax invoice is emailed to you as soon as the payment is received.',
+      `Please find attached proforma invoice ${current.number} for ₹ ${formatPaise(current.totalPaise)}${current.gstMode === 'none' ? '' : ' (GST included)'}.`,
+      `${current.linkExpiresAt ? `You can pay online until ${istDate(current.linkExpiresAt)}. ` : ''}${current.gstMode === 'none' ? 'The invoice' : 'A GST tax invoice'} is emailed to you as soon as the payment is received.`,
       'Reply to this email if you have any questions.',
     ],
     link: current.payUrl ? { label: `Pay ₹ ${formatPaise(current.totalPaise)}`, url: current.payUrl } : null,
@@ -421,13 +436,17 @@ async function issueTaxInvoice(tx: Prisma.TransactionClient, pf: Proforma, payme
   const seller = await getSellerProfile(tx);
   const plan = planLineOf(pf);
   const lines = linesOf(pf);
+  if ((pf.gstMode === 'none') === Boolean(seller.gstin)) {
+    // Paid at the terms that were sent; the owner checks it with the CA (registration changed in between).
+    logger.error('[ADMIN_ALERT][INVOICING] GST registration changed between the proforma and its payment; invoiced as the proforma said', { proforma: pf.number, proformaGstMode: pf.gstMode, sellerHasGstin: Boolean(seller.gstin) });
+  }
   const invoiceNumber = await nextTaxInvoiceNumber(tx);
   const inv = await tx.invoice.create({
     data: {
       invoiceNumber, userId: pf.userId, paymentTransactionId,
       amountInr: pf.totalPaise / 100, gstRate: pf.gstRate, gstAmountInr: (pf.totalPaise - pf.taxablePaise) / 100, subtotalInr: pf.taxablePaise / 100,
       buyerGstin: pf.buyerGstin, buyerName: pf.buyerName, buyerEmail: pf.buyerEmail, buyerCompany: pf.buyerCompany, buyerAddress: pf.buyerAddress, buyerStateCode: pf.buyerStateCode,
-      sellerGstin: seller.gstin, sellerSnapshot: seller as unknown as Prisma.InputJsonValue,
+      sellerGstin: pf.gstMode === 'none' ? null : seller.gstin, sellerSnapshot: seller as unknown as Prisma.InputJsonValue,
       planKey: plan?.planKey || 'custom', planName: (plan ? plan.description.replace(/ plan$/, '') : lines[0]?.description || 'Invoice items').slice(0, 200),
       minutesCredited: plan?.minutes || 0, status: 'paid', proformaId: pf.id, lines: pf.lines as Prisma.InputJsonValue,
       paymentMethod: pf.paymentMethod, paymentReference: pf.paymentMethod === 'razorpay' ? pf.paymentReference : (pf.paymentReference || '').replace(/^[a-z_]+:/, ''),
@@ -484,11 +503,11 @@ export async function finishPaidProforma(proformaId: string): Promise<void> {
     const isTax = Boolean(pf.taxInvoice.sellerGstin);
     const r = await sendInvoiceEmail({
       to: pf.buyerEmail,
-      subject: `${isTax ? 'Tax invoice' : 'Payment receipt'} ${built.number}: payment received`,
+      subject: `${isTax ? 'Tax invoice' : 'Invoice'} ${built.number}: payment received`,
       paragraphs: [
         `Dear ${pf.buyerName},`,
         `Thank you. We received your payment of ₹ ${formatPaise(pf.totalPaise)} for proforma ${pf.number}.`,
-        `Your ${isTax ? 'GST tax invoice' : 'payment receipt'} ${built.number} is attached.`,
+        `Your ${isTax ? 'GST tax invoice' : 'invoice'} ${built.number} is attached.`,
       ],
       replyTo: (pf.sellerSnapshot as any)?.email || null,
       attachment: { filename: `${built.number}.pdf`, content: built.pdf },
@@ -721,7 +740,7 @@ export async function formOptions(customerUserId: string | null) {
   return {
     plans: [...builtIn, ...catalog.filter((c) => !(PLAN_CONFIG as any)[c.key]).map((c) => ({ key: c.key, name: c.name, priceInr: c.priceInr, minutes: c.minutes, custom: Boolean(c.customerUserId) }))],
     states: Object.entries(GST_STATES).map(([code, name]) => ({ code, name })),
-    seller: { tradeName: seller.tradeName, legalName: seller.legalName, gstin: seller.gstin, stateCode: seller.stateCode, defaultSac: seller.defaultSac, complete: Boolean(seller.gstin && seller.legalName && seller.addressLine1 && seller.stateCode) },
+    seller: { tradeName: seller.tradeName, legalName: seller.legalName, gstin: seller.gstin, stateCode: seller.stateCode, defaultSac: seller.defaultSac, gstRegistered: Boolean(seller.gstin), complete: hasInvoiceDetails(seller) },
     gstRate: GST_RATE,
   };
 }
