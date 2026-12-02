@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
+import { getSellerProfile } from '../admin/invoicing/seller';
 
 export interface GenerateInvoiceParams {
   userId: string;
@@ -32,6 +33,19 @@ export function gstSplit(sellerGstin: string | null | undefined, buyerGstin: str
   return sellerGstin.slice(0, 2) === buyerGstin.slice(0, 2) ? 'intra' : 'inter';
 }
 
+/**
+ * Next number of the one tax invoice series (website purchases and paid proformas alike):
+ * consecutive per Indian financial year (GST rule 46), e.g. CLR-FY26-27-0001. A transaction-scoped
+ * lock makes concurrent payments take numbers one after another (a plain count gave two purchases
+ * the same number and failed the second one). Call inside the transaction that creates the row.
+ */
+export async function nextTaxInvoiceNumber(prismaTx: Prisma.TransactionClient): Promise<string> {
+  await prismaTx.$executeRawUnsafe('SELECT pg_advisory_xact_lock(hashtext($1))', 'invoice_number_sequence');
+  const prefix = `CLR-${financialYearLabel()}-`;
+  const countThisYear = await prismaTx.invoice.count({ where: { invoiceNumber: { startsWith: prefix } } });
+  return `${prefix}${String(countThisYear + 1).padStart(4, '0')}`;
+}
+
 export class InvoiceService {
   /**
    * Generates a sequential GST-compliant invoice record atomically.
@@ -60,18 +74,13 @@ export class InvoiceService {
       if (!user) throw new Error(`USER_NOT_FOUND: User ${userId} not found.`);
 
       const buyerGstin = user.companyGstin || user.kycDocuments[0]?.gstin || null;
-      // The company's own GSTIN, from configuration only. (A hard-coded fallback used to print a
-      // GSTIN that is not ours on every invoice.) Without it the document is a receipt, not a tax invoice.
-      const sellerGstin = (process.env.COMPANY_GSTIN || '').trim().toUpperCase() || null;
-      if (!sellerGstin) logger.error('[INVOICE] COMPANY_GSTIN is not configured: issuing a payment receipt, not a tax invoice');
+      // The company's own GSTIN: the owner's seller details (admin console), else COMPANY_GSTIN.
+      // (A hard-coded fallback used to print a GSTIN that is not ours on every invoice.) Without it
+      // the document is a receipt, not a tax invoice.
+      const sellerGstin = (await getSellerProfile(prismaTx)).gstin;
+      if (!sellerGstin) logger.error('[INVOICE] seller GSTIN is not configured: issuing a payment receipt, not a tax invoice');
 
-      // Consecutive number per Indian financial year (GST rule 46), e.g. CLR-FY26-27-0001.
-      // A transaction-scoped lock makes concurrent purchases take numbers one after another
-      // (a plain count gave two purchases the same number and failed the second one).
-      await prismaTx.$executeRawUnsafe('SELECT pg_advisory_xact_lock(hashtext($1))', 'invoice_number_sequence');
-      const prefix = `CLR-${financialYearLabel()}-`;
-      const countThisYear = await prismaTx.invoice.count({ where: { invoiceNumber: { startsWith: prefix } } });
-      const invoiceNumber = `${prefix}${String(countThisYear + 1).padStart(4, '0')}`;
+      const invoiceNumber = await nextTaxInvoiceNumber(prismaTx);
 
       // GST Calculation (18% inclusive SaaS standard in India)
       const gstRate = 18.0;

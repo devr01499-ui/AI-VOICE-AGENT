@@ -75,6 +75,25 @@ async function main() {
     assert.ok(skipped.some((s) => /DROP TABLE "old_table"/.test(s)));
   });
 
+  await test('classify: making a column optional (DROP NOT NULL) is applied; type/default/SET NOT NULL changes are not', async () => {
+    const sql = [
+      '-- AlterTable',
+      'ALTER TABLE "invoices" ADD COLUMN     "proforma_id" TEXT,',
+      'ALTER COLUMN "user_id" DROP NOT NULL;',
+      '',
+      '-- AlterTable',
+      'ALTER TABLE "users" ALTER COLUMN "email" SET NOT NULL,',
+      'ALTER COLUMN "plan" SET DEFAULT \'free\',',
+      'ALTER COLUMN "name" SET DATA TYPE VARCHAR(10);',
+    ].join('\n');
+    const { additive, skipped } = classify(sql);
+    assert.ok(additive.some((s) => /^ALTER TABLE "invoices" ADD COLUMN\s+"proforma_id"/.test(s)), additive.join('\n---\n'));
+    assert.ok(additive.includes('ALTER TABLE "invoices" ALTER COLUMN "user_id" DROP NOT NULL'), additive.join('\n---\n'));
+    assert.strictEqual(additive.length, 2, additive.join('\n---\n'));
+    assert.strictEqual(skipped.length, 3, skipped.join('\n---\n'));
+    assert.ok(skipped.some((s) => /SET NOT NULL/.test(s)) && skipped.some((s) => /SET DEFAULT/.test(s)) && skipped.some((s) => /SET DATA TYPE/.test(s)));
+  });
+
   await test('Supabase transaction pooler (6543) is switched to session mode (5432) for schema changes', async () => {
     assert.strictEqual(
       migrationUrl('postgresql://u:p@aws-0-ap-south-1.pooler.supabase.com:6543/postgres?pgbouncer=true'),

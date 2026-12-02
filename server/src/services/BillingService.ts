@@ -28,7 +28,7 @@ export class PaymentVerificationError extends Error {
 interface RazorpayLike {
   orders: { create(o: any): Promise<any>; fetch(id: string): Promise<any> };
   payments: { fetch(id: string): Promise<any>; refund(id: string, o: any): Promise<any>; all?(q: any): Promise<any> };
-  paymentLink?: { create(o: any): Promise<any>; cancel(id: string): Promise<any> };
+  paymentLink?: { create(o: any): Promise<any>; cancel(id: string): Promise<any>; fetch?(id: string): Promise<any> };
 }
 
 /**
@@ -434,6 +434,27 @@ export class BillingService {
       logger.error('BillingService: failed to cancel payment link', { linkId, error: err?.error?.description || err?.message || String(err) });
       throw new PaymentVerificationError(502, 'Razorpay could not cancel the link (it may already be paid or expired). Check the Razorpay dashboard.', 'PAYMENT_LINK_CANCEL_FAILED');
     }
+  }
+
+  /**
+   * Status of a payment link at Razorpay, with its captured payments (the reconcile job for
+   * proforma invoices, docs/INVOICING.md). Null for a dev/test mock link or without a gateway.
+   */
+  async fetchPaymentLink(linkId: string): Promise<{ status: string; payments: { id: string; amountPaise: number; currency: string; status: string; orderId?: string; createdAt?: number }[] } | null> {
+    if (linkId.startsWith('plink_mock_') || !this.hasGateway()) return null;
+    const gateway = this.requireGateway();
+    if (!gateway.paymentLink?.fetch) return null;
+    const link = await gateway.paymentLink.fetch(linkId);
+    const payments = Array.isArray(link?.payments) ? link.payments : [];
+    const out = [];
+    for (const p of payments) {
+      const id = String(p?.payment_id || '');
+      if (!id) continue;
+      // The link lists payment ids; the payment itself is the source of truth for amount and status.
+      const pay = await gateway.payments.fetch(id);
+      out.push({ id, amountPaise: Number(pay?.amount), currency: String(pay?.currency || ''), status: String(pay?.status || ''), orderId: pay?.order_id ? String(pay.order_id) : undefined, createdAt: Number(pay?.created_at) || undefined });
+    }
+    return { status: String(link?.status || ''), payments: out };
   }
 
   /** Full or partial refund (a paid number that cannot be provisioned, or an admin refund). */

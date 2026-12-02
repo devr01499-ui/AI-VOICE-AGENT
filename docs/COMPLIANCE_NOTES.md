@@ -22,6 +22,26 @@ Conservative choices made in code, and items a qualified professional (CA / lawy
   - Partial refunds show as `partially_refunded`.
   - Credit notes are not generated yet. **CA to confirm** whether refunded invoices need credit notes; this is logged for a later phase.
 
+## Admin invoicing: proforma and tax invoices (2026-12-02, docs/INVOICING.md) — CA review needed
+What the system does:
+- **Proforma.** A proforma (PI- series) says "This is a proforma invoice, not a tax invoice". It is a payment request, not a GST document.
+- **Tax invoice.** It is issued only when the payment is received:
+  - online, through Razorpay's signed webhook, with the amount checked;
+  - offline, recorded by owner, admin or finance staff, with a reference and an audit entry.
+- **Numbering.** One consecutive series per financial year (CLR-FY…) covers website purchases and proforma payments together (rule 46).
+- **GST maths.** Amounts include 18 % GST. The taxable value is worked back from the total.
+- **CGST/SGST or IGST.** Decided from the seller's state against the place of supply. The place of supply is the buyer's GSTIN state, otherwise the state chosen on the form. A CRM approval with no address on record uses the supplier's state (IGST Act s.12(2)(b)).
+- **Printed fields.** The supplier's legal name, address and GSTIN; the buyer's name, address, GSTIN (or "Unregistered") and place of supply; "Reverse charge: No"; SAC per line; taxable value, tax and total; the amount in words.
+- **Receipt fallback.** Without a seller GSTIN the document is titled "Payment receipt", as the website invoices already are.
+
+Please confirm with the CA:
+1. **SAC code.** The default is 998413, inherited from the old website invoices. AI voice SaaS may belong under another SAC (e.g. 998314 / 998431). It can be changed in Seller details and per custom line.
+2. **Signature.** The tax invoice prints "computer-generated tax invoice" and carries no signature or digital signature. Rule 46 asks for a signature or digital signature of the supplier or an authorised representative.
+3. **E-invoicing (IRN/QR).** Not built. It is needed only if aggregate turnover crosses the e-invoice threshold.
+4. **Advances.** A proforma paid before the service starts: the tax invoice is issued on receipt (treated as the time of supply for services). Confirm this, or a receipt voucher may be needed instead.
+5. **Refunds.** A refund of a proforma-based tax invoice needs a credit note. That is not built yet (docs/INVOICING.md, open items); until then refunds need a manual credit note.
+6. **Double payment.** If a customer pays twice (online and by bank), the second payment is flagged for the owner ([ADMIN_ALERT][INVOICING]) and nothing is invoiced for it. The owner decides between a refund and a credit.
+
 ## Batch calling (Phase 8, B10)
 - **Calling hours.** Commercial calls only 09:00–21:00 IST. A campaign may narrow this window but cannot switch it off or widen it (the old code let a campaign setting `ignoreCallingHours` or hours like 00–24 bypass it). The developer switch `ALLOW_OFFHOURS_BATCH_CALLS` is ignored in production. Paused campaigns resume automatically when hours reopen.
 - **Retries.** At most 3 attempts per person per campaign, at least 10 minutes apart.

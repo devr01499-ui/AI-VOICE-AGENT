@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { MinutesService } from './MinutesService';
@@ -18,6 +19,11 @@ export interface FulfillPlanPurchaseParams {
    * plan's current minutes, so an admin price/minutes edit never changes what was already paid for.
    */
   minutesOverride?: number;
+  /**
+   * Issues the tax invoice instead of the plan-only one, inside the same transaction (a paid
+   * proforma with several lines: docs/INVOICING.md). Must return the invoice it created or linked.
+   */
+  issueInvoice?: (tx: Prisma.TransactionClient, paymentTransaction: { id: string }) => Promise<{ invoiceNumber: string }>;
 }
 
 /**
@@ -177,18 +183,20 @@ export async function fulfillPlanPurchase(params: FulfillPlanPurchaseParams) {
       },
     });
 
-    // Generate GST Invoice
-    const invoice = await InvoiceService.generateInvoice(
-      {
-        userId,
-        paymentTransactionId: paymentTx.id,
-        amountInr: priceInr,
-        planKey,
-        planName,
-        minutesCredited: addedMinutes,
-      },
-      tx
-    );
+    // Generate GST Invoice (or the caller's, e.g. the tax invoice of a paid proforma)
+    const invoice = params.issueInvoice
+      ? await params.issueInvoice(tx, paymentTx)
+      : await InvoiceService.generateInvoice(
+        {
+          userId,
+          paymentTransactionId: paymentTx.id,
+          amountInr: priceInr,
+          planKey,
+          planName,
+          minutesCredited: addedMinutes,
+        },
+        tx
+      );
 
     logger.info('[PLAN_FULFILLMENT] Plan purchased and fulfilled successfully', {
       userId,

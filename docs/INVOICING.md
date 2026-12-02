@@ -1,0 +1,69 @@
+# Invoicing: proforma → payment → GST tax invoice
+
+Owner request (2026-12-02): an invoice PDF generator in the admin console. It makes proforma and tax invoices, adds a Razorpay payment link, and tracks whether each one has been paid.
+
+Owner decisions (2026-12-02):
+- **Contents:** plans and custom lines.
+- **Recipients:** customers and CRM leads.
+- **Tax invoice timing:** issued automatically on a Razorpay payment, and also when an admin records an offline payment.
+- **Delivery:** email plus download.
+
+## Documents
+
+| Document | Number series | Table | Legal status |
+|---|---|---|---|
+| Proforma invoice | `PI-FY26-27-0001` (its own series, per Indian financial year) | `proforma_invoices` | A quotation or payment request. It is **not** a tax invoice, and the PDF says so. |
+| Tax invoice | `CLR-FY26-27-0001`. This is the **same** series as the website plan purchases, so one consecutive sequence (GST rule 46) covers every sale. | `invoices` | GST tax invoice. Without a seller GSTIN it is titled "Payment receipt" (see COMPLIANCE_NOTES). |
+
+A tax invoice is never edited after issue. A refund needs a credit note: that is not built yet, and is listed under Open items.
+
+## Lifecycle
+
+```
+draft ──send──► sent ──(Razorpay payment_link.paid, signed, amount = total)──► paid
+  │               │  ──(admin records an offline payment: method + reference)──► paid
+  │               ├──(link expiry passes)──► expired   (can be re-sent with a new link)
+  └──cancel───────┴──cancel──► cancelled  (the Razorpay link is cancelled too)
+
+paid ──► tax invoice issued in the same database transaction as the payment record
+     ──► plan line: minutes credited, plan tier and validity set, through the existing
+         fulfilment path (idempotent per payment id)
+         (a lead without an account: fulfilment "pending_account" until an admin attaches
+          the proforma to the customer's account; minutes are then credited once)
+     ──► tax invoice PDF emailed to the buyer (best effort, retried by the reconcile job)
+```
+
+## Money rules
+- **Amounts include GST**, the same as the website plan prices. Each line is "amount incl. 18 % GST". The document shows the taxable value and the tax worked back from the total.
+- **All maths is in integer paise.** Taxable value = round(total × 100 / 118). The tax is the total minus the taxable value. CGST = floor(tax / 2) and SGST = the rest; otherwise all of it is IGST.
+- **CGST + SGST** applies when the buyer's state (place of supply) is the seller's state, otherwise IGST. The buyer's state comes from their GSTIN (first 2 digits) when one is given, otherwise from the state chosen on the form.
+- **Plan lines** take the server price. A discount is allowed only within the staff member's discount cap (the same rule as payment links). Each document has at most one plan line, because one purchase sets one validity window.
+- **Custom lines** carry a description, SAC code, quantity and unit amount. Limits: total ₹1 to ₹1 crore; at most 20 lines.
+- **Payment checks:**
+  - The Razorpay link is created for exactly the total.
+  - The webhook pays the proforma only when the currency is INR and the amount equals the total; any mismatch is logged as a security alert and nothing is paid.
+  - One Razorpay payment id can pay only one document (a unique constraint).
+
+## Payment tracking
+- **Only two paths mark a document paid:**
+  - the signed Razorpay webhook (`payment_link.paid`), which is fail-closed and uses a timing-safe signature check;
+  - an offline payment recorded by owner, admin or finance staff. That needs a method, a reference, a date and the exact amount, and it is written to the admin audit log.
+- **A reconcile job** asks Razorpay about every sent proforma that has a link. It catches a missed webhook and also finishes any paid document whose tax invoice or email did not complete.
+- **CRM:** "Request invoice → approve" creates a proforma. The four-eyes rule, the server price and the discount cap are unchanged. The deal still moves to Won when the payment-link row turns paid.
+
+## Seller details
+These are stored in `admin_settings` under the key `invoice_seller`: legal name, address, state, GSTIN, PAN, email, phone, bank details for offline payments, default SAC and payment terms. Only the owner can edit them. `COMPANY_GSTIN` (env) stays as the fallback GSTIN.
+
+## Access
+| Action | Roles |
+|---|---|
+| View invoices and download PDFs | owner, admin, finance, sales |
+| Create, edit drafts, send, cancel | owner, admin, finance (`invoices:create`). Sales use the CRM "Request invoice", which someone else approves (four-eyes). |
+| Record an offline payment; attach to an account | owner, admin, finance (`invoices:record_payment`) |
+| Seller details | owner |
+
+Every mutating route sits behind the per-staff rate limiter. Every write is audited.
+
+## Open items
+- Credit notes for refunds of proforma-based tax invoices.
+- Customer dashboard download of the PDF (customers currently get it by email).

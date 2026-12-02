@@ -1,3 +1,4 @@
+import { handleProformaLinkPaid } from '../admin/invoicing/proforma';
 import { Router, Request, Response } from 'express';
 import crypto from 'crypto';
 import { logger } from '../utils/logger';
@@ -93,6 +94,8 @@ async function handlePaymentLinkPaid(payload: any): Promise<void> {
   const paymentEntity = payload?.payment?.entity || {};
   const razorpayLinkId: string | undefined = linkEntity.id;
   if (!razorpayLinkId || !paymentEntity.id) return;
+  // A proforma invoice's link (docs/INVOICING.md): its own checks, tax invoice and fulfilment.
+  if (await handleProformaLinkPaid(linkEntity, paymentEntity)) return;
   // The staff-created link row is the source of truth for who pays what.
   const link = await prisma.paymentLink.findFirst({ where: { razorpayLinkId } });
   if (!link || !link.planKey) {

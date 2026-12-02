@@ -1096,3 +1096,66 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
 - **Tests:** test:admin-sales S11-S17 (fields, duplicates, call logs and last activity, list filters/sort/pages, bulk assign, reschedule rights, suggestions ranking and scope, reports deltas, digest once a day from 9:00 IST, no email in tests); 17/17. S7 now uses its own phone number (S2 gives the old one to another account and duplicates are refused). e2e-admin/crm.spec.ts rewritten (6 tests: board fits 1440 with no sideways scroll, drag sends the seen stage, Lost needs a reason, call log needs an outcome, list filter + bulk assign, duplicate warning, reminder snooze, sales roles); all 14 admin browser tests pass. API contract: 247 calls / 270 routes, PASS.
 - **Browser proof:** every CRM page at 1280, 1440 and 1920 wide and on a phone against the real admin API on a test database, navigated by clicks: no console errors, no failed requests, board without sideways scroll at all three widths; docs/proof/admin-crm-workspace/*.png.
 - **Not verifiable here:** real reminder and digest emails (no `RESEND_API_KEY` in tests: outcome "skipped" is proven instead), real Razorpay links from approvals, production data volumes.
+
+## feat/admin-invoicing (owner 2026-12-02: "an invoice PDF generator in the admin panel: proforma invoice and tax invoice, add a Razorpay link, and the system tracks whether the payment has been made")
+- **Owner decisions:**
+  - plans and custom lines;
+  - customers and CRM leads;
+  - the tax invoice issued automatically on payment, and also after an offline payment;
+  - email plus download.
+- **Design:** docs/INVOICING.md.
+- **Before:**
+  - Tax invoices were HTML only and plan-only, created on website purchases.
+  - Payment links existed for single plans.
+  - There was no proforma and no PDF anywhere.
+- **Built (server):**
+  - **Migration.** `20261202120000_admin_invoicing` is additive. It adds the `proforma_invoices` table and nullable columns on `invoices` (proforma_id, lines, buyer company/address/state, seller snapshot, payment method/reference). `invoices.user_id` becomes nullable, because a lead may pay before having an account. Rollback note is in the file.
+  - **admin/invoicing:**
+    - gst.ts: state codes, GSTIN check digit, paise-exact CGST/SGST/IGST from GST-inclusive amounts, amount in words.
+    - seller.ts: owner-only seller details in admin_settings, with COMPANY_GSTIN as the fallback.
+    - pdf.ts: pdfkit with Noto Sans (SIL OFL) for ₹; proforma, tax invoice and receipt.
+    - email.ts: Resend with the PDF attached; says plainly when email is not configured.
+    - proforma.ts:
+      - create / edit draft / send / cancel;
+      - offline payment; link to account;
+      - webhook handler and reconcile;
+      - lists and form options.
+  - **One tax invoice series.** `nextTaxInvoiceNumber` is shared by website purchases and paid proformas.
+  - **PlanFulfillmentService.** Gains an `issueInvoice` hook, so the tax invoice is created in the same transaction as the payment record and the minutes.
+  - **BillingService.fetchPaymentLink** is used by the reconcile.
+  - **Webhook.** `payment_link.paid` checks proformas first. Only a captured INR payment equal to the total marks a proforma paid. One payment reference pays one document. A payment after cancel, or a double payment, is flagged and never invoiced.
+  - **Reconcile.** The payment reconciliation recognises proforma payments, and a proforma reconcile runs on the same 15-minute tick:
+    - it finds missed webhooks at Razorpay;
+    - it expires dead links;
+    - it releases a stuck "sending";
+    - it finishes any interrupted tax invoice or email.
+  - **CRM.** An approved "Request invoice" now creates and emails a proforma. The four-eyes rule, the server price, the approver's cap and paymentLinkId (paid → Won) are unchanged. A failed send releases the request, and a retry reuses the same proforma.
+  - **Permissions:**
+    - `invoices:view`: owner, admin, finance, sales.
+    - `invoices:create`: owner, admin, finance. Sales cannot bypass the CRM four-eyes approval.
+    - `invoices:record_payment`: owner, admin, finance.
+    - `invoices:settings`: owner.
+  - **Routes.** /api/v2/admin/invoicing/*: each sits behind requireStaff (per-staff limiter), with id checks and plain 400/404/409 messages. PDFs are sent with `Cache-Control: private, no-store`.
+  - **Dependency.** pdfkit 0.20.2 and @types/pdfkit 0.17.7, pinned (more than two weeks old; types in dependencies for Render).
+- **Built (admin console):**
+  - **Invoices page.** Proforma and tax-invoice tabs, status filters with counts, search and pages.
+  - **New/edit form.** Customer search or lead, GSTIN → state, plan or custom lines, and live totals from the server.
+  - **Detail.** PDF view/download, copy link, send / send again / send with a new link, record offline payment, cancel, link to an account; each action shows only for the roles allowed.
+  - **Seller details** dialog, with a warning while the details are incomplete.
+  - **Navigation.** Nav item and command-palette entry.
+  - **adminOpenFile.** Opens an authenticated PDF in a new tab.
+- **Tests:**
+  - server/scripts/test_invoicing.js, I1–I11, all passing, added to `test:security` and as `test:invoicing`. It covers GST maths and the GSTIN check digit; seller validation and audit; server prices, discount cap and limits; concurrent numbering; send and email; wrong-amount, replay and reused-payment webhooks; minutes credited once; leads and account linking; offline payments; cancel; reconcile; routes and PDFs; roles; and the CRM retry.
+  - The existing CRM suite passes 17/17 and payment security 16/16.
+  - The API contract test passes.
+  - Frontend/e2e-admin/invoices.spec.ts: 2 tests. The full admin browser suite passes 16/16.
+- **Proof.**
+  - Screenshots: docs/proof/invoicing/*.png.
+  - Sample PDFs were rendered and checked by eye: the proforma with IGST, pay link and bank details; the tax invoice with CGST/SGST, the proforma reference and payment details.
+- **Not verifiable here:**
+  - real Razorpay payment links and the live webhook;
+  - real email delivery;
+  - the CA's view on the SAC code, signature, e-invoicing and advances (COMPLIANCE_NOTES).
+  - These are in PROGRESS owner step 52.
+- **Found on the way.** PGlite drops its connection after a unique-index violation (real PostgreSQL does not). The paid-claim now checks the payment reference first; the unique index stays as the race guard.
+- **Deploy step (deploy-affecting).** Render applies schema changes with server/scripts/deploy_schema_sync.js, which kept only ADD COLUMN, CREATE TABLE and CREATE INDEX. It would have silently skipped `invoices.user_id DROP NOT NULL`, so in production a lead's payment could not get its tax invoice. It now also applies exactly `ALTER COLUMN "x" DROP NOT NULL`: that only relaxes a rule, with no row changed and no data lost. Type, default and SET NOT NULL changes and all drops stay skipped. New test in test_deploy_schema_sync.js (part of test:security).

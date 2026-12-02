@@ -37,7 +37,11 @@ export type PermissionName =
   | 'crm:view'
   | 'crm:edit'
   | 'crm:invoice_approve'
-  | 'crm:delete';
+  | 'crm:delete'
+  | 'invoices:view'
+  | 'invoices:create'
+  | 'invoices:record_payment'
+  | 'invoices:settings';
 
 export const PERMISSION_ROLE_MAP: Record<PermissionName, readonly StaffRole[]> = {
   // Customer & CRM visibility
@@ -91,6 +95,14 @@ export const PERMISSION_ROLE_MAP: Record<PermissionName, readonly StaffRole[]> =
   'crm:edit': ['owner', 'admin', 'sales'],
   'crm:invoice_approve': ['owner', 'admin', 'finance'],
   'crm:delete': ['owner', 'admin'],
+
+  // Invoicing (2026-12-02, docs/INVOICING.md). Creating and sending a proforma is limited to the
+  // CRM approvers, so sales cannot bypass the four-eyes "request → approve" rule; sales view and
+  // download. Offline payments and account linking move money state: owner/admin/finance.
+  'invoices:view': ['owner', 'admin', 'finance', 'sales'],
+  'invoices:create': ['owner', 'admin', 'finance'],
+  'invoices:record_payment': ['owner', 'admin', 'finance'],
+  'invoices:settings': ['owner'],
 } as const;
 
 /**

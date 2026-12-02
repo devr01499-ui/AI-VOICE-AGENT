@@ -32,7 +32,11 @@ export type PermissionName =
   | 'crm:view'
   | 'crm:edit'
   | 'crm:invoice_approve'
-  | 'crm:delete';
+  | 'crm:delete'
+  | 'invoices:view'
+  | 'invoices:create'
+  | 'invoices:record_payment'
+  | 'invoices:settings';
 
 export interface StaffUser {
   id: string;

@@ -1275,7 +1275,8 @@ model FollowUp {
 model Invoice {
   id                   String   @id @default(uuid())
   invoiceNumber        String   @unique @map("invoice_number")
-  userId               String   @map("user_id")
+  /// Null only for a proforma paid by a lead who has no account yet (docs/INVOICING.md).
+  userId               String?  @map("user_id")
   paymentTransactionId String?  @unique @map("payment_transaction_id")
   amountInr            Float    @map("amount_inr")
   gstRate              Float    @default(18.0) @map("gst_rate")
@@ -1290,14 +1291,90 @@ model Invoice {
   minutesCredited      Float    @map("minutes_credited")
   status               String   @default("paid") // paid | refunded
   pdfUrl               String?  @map("pdf_url")
+  /// Set when this tax invoice was issued for a paid proforma (docs/INVOICING.md).
+  proformaId           String?  @unique @map("proforma_id")
+  /// Line items of a proforma-based invoice; website plan invoices keep planName only.
+  lines                Json?
+  buyerCompany         String?  @map("buyer_company")
+  buyerAddress         String?  @map("buyer_address")
+  /// Two-digit GST state code of the place of supply.
+  buyerStateCode       String?  @map("buyer_state_code")
+  /// Seller details as printed (legal name, address, GSTIN) at the time of issue.
+  sellerSnapshot       Json?    @map("seller_snapshot")
+  /// razorpay | bank_transfer | upi | cheque | cash
+  paymentMethod        String?  @map("payment_method")
+  paymentReference     String?  @map("payment_reference")
   createdAt            DateTime @default(now()) @map("created_at")
 
-  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user               User?               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  proforma           ProformaInvoice?    @relation(fields: [proformaId], references: [id], onDelete: SetNull)
   paymentTransaction PaymentTransaction? @relation(fields: [paymentTransactionId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([createdAt])
   @@map("invoices")
+}
+
+/// Proforma invoice (payment request, not a tax invoice). docs/INVOICING.md. All money in paise.
+model ProformaInvoice {
+  id                  String    @id @default(uuid())
+  /// PI-FY26-27-0001: own consecutive series per Indian financial year.
+  number              String    @unique
+  /// draft | sent | paid | expired | cancelled
+  status              String    @default("draft")
+  userId              String?   @map("user_id")
+  crmDealId           String?   @map("crm_deal_id")
+  crmInvoiceRequestId String?   @unique @map("crm_invoice_request_id")
+  buyerName           String    @map("buyer_name")
+  buyerCompany        String?   @map("buyer_company")
+  buyerEmail          String    @map("buyer_email")
+  buyerPhone          String?   @map("buyer_phone")
+  buyerGstin          String?   @map("buyer_gstin")
+  buyerAddress        String?   @map("buyer_address")
+  /// Two-digit GST state code of the place of supply.
+  buyerStateCode      String    @map("buyer_state_code")
+  sellerSnapshot      Json      @map("seller_snapshot")
+  lines               Json
+  gstRate             Float     @default(18) @map("gst_rate")
+  /// intra (CGST+SGST) | inter (IGST)
+  gstMode             String    @map("gst_mode")
+  listPaise           Int       @map("list_paise")
+  discountPaise       Int       @default(0) @map("discount_paise")
+  totalPaise          Int       @map("total_paise")
+  taxablePaise        Int       @map("taxable_paise")
+  cgstPaise           Int       @default(0) @map("cgst_paise")
+  sgstPaise           Int       @default(0) @map("sgst_paise")
+  igstPaise           Int       @default(0) @map("igst_paise")
+  dueDate             DateTime? @map("due_date")
+  notes               String?
+  paymentLinkId       String?   @unique @map("payment_link_id")
+  razorpayLinkId      String?   @unique @map("razorpay_link_id")
+  payUrl              String?   @map("pay_url")
+  linkExpiresAt       DateTime? @map("link_expires_at")
+  sentAt              DateTime? @map("sent_at")
+  sentTo              String?   @map("sent_to")
+  paidAt              DateTime? @map("paid_at")
+  /// razorpay | bank_transfer | upi | cheque | cash
+  paymentMethod       String?   @map("payment_method")
+  /// Razorpay payment id or the offline reference; one payment pays one document.
+  paymentReference    String?   @unique @map("payment_reference")
+  paidAmountPaise     Int?      @map("paid_amount_paise")
+  /// not_needed | pending_account | done
+  fulfilment          String    @default("not_needed")
+  taxInvoiceEmailedAt DateTime? @map("tax_invoice_emailed_at")
+  cancelledAt         DateTime? @map("cancelled_at")
+  cancelReason        String?   @map("cancel_reason")
+  createdByStaffId    String    @map("created_by_staff_id")
+  createdByEmail      String    @map("created_by_email")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  taxInvoice Invoice?
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@index([crmDealId])
+  @@map("proforma_invoices")
 }
 
 model PaymentLink {
