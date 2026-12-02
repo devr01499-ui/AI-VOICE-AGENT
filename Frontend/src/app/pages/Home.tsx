@@ -7,7 +7,7 @@ import {
   BarChart3, Network, Database, MessageSquare,
   RefreshCw, Webhook, Languages, Activity
 } from "lucide-react";
-import LottieVoiceOrb from "../components/animation/LottieVoiceOrb";
+import VoiceSimulator from "../components/animation/VoiceSimulator";
 import { concurrencyText, usePublicPlans } from "../lib/plans";
 
 type Page = any;
@@ -72,9 +72,9 @@ function TestimonialsSection() {
   ];
 
   return (
-    <section className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+    <section className="py-14 lg:py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
       {/* Signature EdgeSkool Diagonal Hatched Decorative Banner */}
-      <div className="hatched-strip h-12 w-full mb-10" />
+      <div className="hatched-strip h-6 w-full mb-10" />
 
       {/* Header with Monospace Tag */}
       <div className="text-left mb-10 space-y-3">
@@ -161,8 +161,8 @@ function BentoCapabilitySection({ setPage }: { setPage: (p: Page) => void }) {
   ];
 
   return (
-    <section className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-      <div className="hatched-strip h-10 w-full mb-10" />
+    <section className="py-14 lg:py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+      <div className="hatched-strip h-6 w-full mb-10" />
       <div className="text-center max-w-3xl mx-auto mb-14 space-y-3">
         <SectionLabel text="Platform Capabilities" />
         <h2 className="text-3xl sm:text-4xl lg:text-5xl font-normal sm:font-medium text-[#121212] tracking-tight leading-[1.1] font-sans">
@@ -212,8 +212,8 @@ function UseCaseSection({ setPage }: { setPage: (p: Page) => void }) {
   ];
 
   return (
-    <section className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-      <div className="hatched-strip h-10 w-full mb-10" />
+    <section className="py-14 lg:py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+      <div className="hatched-strip h-6 w-full mb-10" />
       <div className="text-center max-w-3xl mx-auto mb-14 space-y-3">
         <SectionLabel text="Use Cases" />
         <h2 className="text-3xl sm:text-4xl lg:text-5xl font-normal sm:font-medium text-[#121212] tracking-tight leading-[1.1] font-sans">
@@ -270,7 +270,7 @@ function ComparisonSection({ setPage }: { setPage: (p: Page) => void }) {
   ];
 
   return (
-    <section className="py-24 px-6 max-w-7xl mx-auto">
+    <section className="py-14 lg:py-16 px-6 max-w-7xl mx-auto">
       <div className="text-center max-w-3xl mx-auto mb-14 space-y-4">
         <SectionLabel text="Enterprise Architecture Comparison" />
         <h2 className="text-3xl sm:text-4xl lg:text-5xl font-normal sm:font-medium text-[#121212] tracking-tight leading-[1.1] font-sans">
@@ -323,7 +323,7 @@ function ComparisonSection({ setPage }: { setPage: (p: Page) => void }) {
 // ── Full-bleed editorial CTA ──────────────────────────────────────────────────
 function FinalCTA({ setPage }: { setPage: (p: Page) => void }) {
   return (
-    <section className="py-20 px-4 sm:px-6 lg:px-8">
+    <section className="py-14 lg:py-16 px-4 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto">
         <div className="relative overflow-hidden rounded-[2px] bg-[#EBE9E2] border border-[#CBC8BE] text-[#121212]">
           <div className="relative z-10 grid grid-cols-1 lg:grid-cols-2 items-center gap-10 p-10 lg:p-14">
@@ -398,8 +398,8 @@ export default function Home({ setPage }: HomeProps) {
       {/* ── TESTIMONIALS (EdgeSkool Reference) ── */}
       <TestimonialsSection />
 
-      {/* ── INTERACTIVE LIVE VOICE AI LOTTIE SIMULATOR ── */}
-      <section className="py-16 md:py-24 px-4 sm:px-6 max-w-6xl mx-auto">
+      {/* ── VOICE AI SIMULATOR (sample conversations) ── */}
+      <section className="py-14 lg:py-16 px-4 sm:px-6 max-w-6xl mx-auto">
         <div className="text-center max-w-3xl mx-auto mb-12 space-y-4">
           <SectionLabel text="Interactive Voice Simulator" />
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-normal sm:font-medium text-[#121212] tracking-tight leading-[1.1] font-sans">
@@ -410,7 +410,7 @@ export default function Home({ setPage }: HomeProps) {
           </p>
         </div>
 
-        <LottieVoiceOrb onExploreClick={() => setPage("solutions")} />
+        <VoiceSimulator onExploreClick={() => setPage("solutions")} />
       </section>
 
       {/* ── HOW IT WORKS (Grid Steps) ── */}
@@ -420,7 +420,7 @@ export default function Home({ setPage }: HomeProps) {
       <BentoCapabilitySection setPage={setPage} />
 
       {/* ── INDUSTRY SHOWROOM ── */}
-      <section className="py-24 px-6 max-w-7xl mx-auto">
+      <section className="py-14 lg:py-16 px-6 max-w-7xl mx-auto">
         <div className="text-center max-w-3xl mx-auto mb-14 space-y-4">
           <SectionLabel text="Industry Showroom" />
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-normal sm:font-medium text-[#121212] tracking-tight leading-[1.1] font-sans">
@@ -434,8 +434,8 @@ export default function Home({ setPage }: HomeProps) {
       </section>
 
       {/* ── INBOUND + OUTBOUND SPLIT (Technical Wireframe Style) ── */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="hatched-strip h-10 w-full mb-10" />
+      <section className="py-14 lg:py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div className="hatched-strip h-6 w-full mb-10" />
         <div className="text-center max-w-3xl mx-auto mb-14 space-y-3">
           <SectionLabel text="Inbound & Outbound AI Calling" />
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-normal sm:font-medium text-[#121212] tracking-tight leading-[1.1] font-sans">
@@ -500,8 +500,8 @@ export default function Home({ setPage }: HomeProps) {
       <UseCaseSection setPage={setPage} />
 
       {/* ── ABOUT / ARCHITECTURE (Wireframe Minimalist Style) ── */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="hatched-strip h-10 w-full mb-10" />
+      <section className="py-14 lg:py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div className="hatched-strip h-6 w-full mb-10" />
         <div className="bg-[#EBE9E2] rounded-[2px] p-8 lg:p-12 border border-[#CBC8BE] relative overflow-hidden">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center">
             
@@ -547,7 +547,7 @@ export default function Home({ setPage }: HomeProps) {
       <ComparisonSection setPage={setPage} />
 
       {/* ── COMPLIANCE BADGE PANEL (Technical Wireframe Style) ── */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8">
+      <section className="py-14 lg:py-16 px-4 sm:px-6 lg:px-8">
         <div className="max-w-5xl mx-auto">
           <div className="rounded-[2px] bg-[#EBE9E2] border border-[#CBC8BE] p-10 lg:p-14 text-center space-y-6 text-[#121212]">
             <div className="w-10 h-10 rounded-[2px] bg-[#DFDCD4] border border-[#CBC8BE] flex items-center justify-center mx-auto text-[#121212]">
@@ -586,8 +586,8 @@ function GridSteps() {
   ];
 
   return (
-    <section className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-      <div className="hatched-strip h-10 w-full mb-10" />
+    <section className="py-14 lg:py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+      <div className="hatched-strip h-6 w-full mb-10" />
       <div className="text-center max-w-3xl mx-auto mb-14 space-y-3">
         <SectionLabel text="From Sign-Up to First Call" />
         <h2 className="text-3xl sm:text-4xl lg:text-5xl font-normal sm:font-medium text-[#121212] tracking-tight leading-[1.1] font-sans">

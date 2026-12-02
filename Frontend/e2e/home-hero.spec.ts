@@ -32,6 +32,7 @@ async function settledLayout(page: Page) {
 test.beforeEach(async ({ page }) => { await stubBackend(page); });
 
 test('the diagram fills the first screen edge to edge; the headline is below it', async ({ page }) => {
+  test.setTimeout(90_000);
   for (const [w, h] of [[1440, 900], [1920, 1080], [1280, 720]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.goto('/');
@@ -62,7 +63,7 @@ test('tabs, pause and the voice orb', async ({ page }) => {
   await expect(d.getByText('Your +91 Business Number')).toBeVisible();
   await expect(d.getByText('TLS-encrypted call streams', { exact: false })).toBeVisible();
   await d.getByRole('button', { name: 'Diagram Flow' }).click();
-  await expect(d.getByText('STAGE 02 · NATIVE VOICE ENGINE')).toBeVisible();
+  await expect(d.getByText('Your AI voice agent')).toBeVisible();
 });
 
 test('phone, tablet, laptop and wide: no sideways scroll (proof screenshots)', async ({ page }) => {
@@ -115,23 +116,28 @@ test('connection lines meet the cards and carry moving audio; still with reduced
   await ctx.close();
 });
 
-test('billboard: rotating headline, call to action, 7-language card, outcome feed and feature ticker', async ({ page }) => {
+test('billboard: rotating headline, call to action, greeting in 7 languages, example outcome and feature ticker', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   const d = page.getByTestId('hero-diagram');
   await expect(d.getByText('customer call', { exact: true })).toBeVisible({ timeout: 30_000 });
   // the headline rotates to the next message
   await expect(d.getByText('Hindi, English', { exact: true })).toBeVisible({ timeout: 8_000 });
-  // greeting cycles through the languages, with the language name
-  await expect(d.getByText('Speaks 7 Indian languages')).toBeVisible();
+  // the hub greets in each language; the language name always matches the greeting on screen
+  await expect(d.getByRole('group', { name: 'Speaks 7 Indian languages' })).toBeVisible();
+  const GREETING: Record<string, string> = { Hindi: 'नमस्ते', English: 'Hello', Tamil: 'வணக்கம்', Bengali: 'নমস্কার', Kannada: 'ನಮಸ್ಕಾರ', Malayalam: 'നമസ്കാരം', Gujarati: 'નમસ્તે' };
   const seen = new Set<string>();
-  for (let k = 0; k < 6; k++) { seen.add(await d.getByText(/^(Hindi|English|Tamil|Bengali|Kannada|Malayalam|Gujarati)$/).first().innerText()); await page.waitForTimeout(900); }
+  for (let k = 0; k < 8; k++) {
+    const pair = await d.getByTestId('hub-greeting').evaluateAll((els) => els.map((el) => [...el.children].map((c) => (c.textContent || '').trim())));
+    for (const [text, lang] of pair) { expect(GREETING[lang]).toBe(text); seen.add(lang); }
+    await page.waitForTimeout(700);
+  }
   expect(seen.size).toBeGreaterThanOrEqual(3);
-  // outcome feed is labelled as examples and shows 3 rows that fit
-  await expect(d.getByText('Example outcomes')).toBeVisible();
-  const feed = await page.evaluate(() => { const ul = [...document.querySelectorAll('[data-testid=hero-diagram] ul')].pop()!; const u = ul.getBoundingClientRect(); return [...ul.children].map((li) => li.getBoundingClientRect().bottom <= u.bottom + 0.5); });
-  expect(feed.length).toBe(3);
-  expect(feed.every(Boolean)).toBe(true);
+  // one example outcome at a time, labelled as an example, and it changes
+  const outcome = d.getByTestId('hero-outcome');
+  await expect(outcome.getByText('Example outcome')).toBeVisible();
+  const first = await outcome.innerText();
+  await expect.poll(() => outcome.innerText(), { timeout: 6_000 }).not.toBe(first);
   // ticker at the bottom of the first screen
   await expect(d.getByLabel('Features')).toBeVisible();
   const tickerBottom = await d.getByLabel('Features').evaluate((el) => el.getBoundingClientRect().bottom);
@@ -139,4 +145,32 @@ test('billboard: rotating headline, call to action, 7-language card, outcome fee
   // the call to action opens the sign-in / dashboard flow
   await d.getByRole('button', { name: /Build Your AI Agent/ }).click();
   await expect(page).not.toHaveURL(/:\d+\/$/);
+});
+
+test('first screen reads calmly: the headline is the biggest text, one call to action, nothing clipped', async ({ page }) => {
+  test.setTimeout(90_000);
+  for (const [w, h] of [[1440, 900], [1280, 720], [1920, 1080]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto('/');
+    const d = page.getByTestId('hero-diagram');
+    await expect(d.getByText('customer call', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await settledLayout(page);
+    const r = await page.evaluate(() => {
+      const root = document.querySelector('[data-testid=hero-diagram]')!;
+      const headlineEl = [...root.querySelectorAll('p')].find((p) => (p.textContent || '').startsWith('Never miss'))!;
+      const others = [...root.querySelectorAll('p, h4, h5, span')]
+        .filter((el) => !headlineEl.contains(el) && (el as HTMLElement).offsetParent && el.getBoundingClientRect().bottom <= innerHeight && (el.textContent || '').trim())
+        .map((el) => parseFloat(getComputedStyle(el).fontSize));
+      const headline = { px: parseFloat(getComputedStyle(headlineEl).fontSize) };
+      const biggestOther = Math.max(...others);
+      const ctas = [...root.querySelectorAll('button')].filter((b) => /Build Your AI Agent/.test(b.textContent || '') && b.getBoundingClientRect().bottom <= innerHeight).length;
+      // every card in the flow sits fully inside the first screen
+      const cards = [...root.querySelectorAll('div.cursor-pointer')].map((c) => c.getBoundingClientRect()).filter((b) => b.width > 0);
+      const clipped = cards.filter((b) => b.bottom > innerHeight || b.right > innerWidth + 0.5).length;
+      return { headline: headline?.px ?? 0, biggestOther, ctas, clipped };
+    });
+    expect(r.headline).toBeGreaterThan(r.biggestOther);
+    expect(r.ctas).toBe(1);
+    expect(r.clipped).toBe(0);
+  }
 });

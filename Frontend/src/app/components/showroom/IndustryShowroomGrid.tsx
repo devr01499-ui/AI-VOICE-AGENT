@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Building2, Landmark, ShieldCheck, Home as HomeIcon, ShoppingBag,
-  Truck, Headphones, Code, CheckCircle2, ArrowRight, TrendingUp
+  Truck, Headphones, Code, CheckCircle2, ArrowRight, PenLine
 } from "lucide-react";
 
 interface IndustryShowroomGridProps {
@@ -198,16 +198,16 @@ export default function IndustryShowroomGrid({ setPage }: IndustryShowroomGridPr
                 ))}
               </div>
 
-              {/* ROI hint */}
+              {/* Make it yours (replaces an unmeasured "positive ROI in 2-3 weeks" claim) */}
               <div className="rounded-[2px] p-4 text-center bg-[#EBE9E2] border border-[#CBC8BE]">
                 <div className="flex items-center justify-center gap-2 mb-1">
-                  <TrendingUp className="w-3.5 h-3.5 text-[#121212]" />
+                  <PenLine className="w-3.5 h-3.5 text-[#121212]" />
                   <span className="text-[10px] font-bold text-[#121212] font-mono uppercase tracking-wider">
-                    Typical ROI
+                    Make it yours
                   </span>
                 </div>
                 <p className="text-xs text-[#262523] font-sans">
-                  Most clients see positive ROI within 2–3 weeks of deployment.
+                  Start from this setup, then change the script, voice and language in plain words.
                 </p>
               </div>
             </div>
