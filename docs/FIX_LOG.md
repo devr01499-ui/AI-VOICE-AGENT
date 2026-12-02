@@ -1051,3 +1051,37 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
   - charts (Overview trend, Payments monthly revenue): light grid, white tooltip, black bars/line.
 - **Proof:** every page and Customer 360 tab opened against the real admin API on a test database: no console errors, no failed requests; screenshots docs/proof/admin-light/*.png (1440 and 390 wide). New e2e-admin/light-theme.spec.ts (page, sidebar, active menu item, inputs): 3 failed on the old dark files, 3 pass now; all 10 admin browser tests pass.
 - **Not verifiable here:** the Login and MFA pages only appear without the owner access key; they use the same converted classes but were not screenshotted.
+
+## feat/home-first-impression (owner 2026-12-02: "it's good but it looks too clumsy; make it attractive; first impression is last impression, design the page accordingly")
+- **What was wrong:** the first screen had too many things competing at once: a bordered top bar with a LIVE box and step dots, a second set of dots beside the headline, a heavy black language card stacked over the phone card, "STAGE 0x" labels in bold, a scan line in the hub, a description card with a category badge and a big "Real-time / Replies" figure, a 3-row outcome feed and the ticker. No single focal point. Defects found on the way:
+  - the language card's name changed about 0.3 s before its greeting (e.g. "नमस्ते" shown with "English");
+  - the descenders of the headline (g, y, p) were clipped by the word-reveal mask;
+  - further down, the "Experience Real-Time Voice AI" simulator showed an empty space: it used the same broken lottie file as the old hub orb;
+  - its pause button paused only that invisible animation, not the conversation;
+  - the EMI sample has 5 turns but the turn counter was hard-coded to 3, so turns 4–5 never showed;
+  - the speed button changed nothing visible;
+  - the turn bars were clickable divs, not keyboard accessible;
+  - copy issues: "Indistinguishable from a polite human representative" contradicted the honest-AI rule (the agent never claims to be human), and the industry showroom said "Most clients see positive ROI within 2–3 weeks", a figure nobody measured. "60 FPS LOTTIE" and "Live neural audio synthesis" described something the page did not do.
+- **Changed (Frontend only):**
+  - Hero.tsx: one quiet "How a call flows" label (no border, LIVE box or duplicate dots) with a compact Diagram Flow / USP Grid switch (hidden on phones, where the stacked flow already shows everything) and the pause button. The headline is larger and is the biggest text on the screen. One call to action.
+  - The black language card is gone. The hub greets in 7 scripts, with the language name inside the same animated element, so the two always change together.
+  - Stage labels are now "01 The caller / 02 Your AI voice agent / 03 What it handles".
+  - Scan line removed; the dot grid is fainter and fades toward the edges.
+  - The focus card is one line (icon, title, sentence), with the step dots and timer bar inside it. One example outcome slides in beside it instead of three rows.
+  - The phone card stays on one line at 1280 px.
+  - VoiceOrb moved to its own file (hero/VoiceOrb.tsx) and is reused by the simulator.
+  - LottieVoiceOrb.tsx renamed to VoiceSimulator.tsx and rebuilt:
+    - it shows the orb;
+    - it runs only while on screen;
+    - pause and 1.5x speed drive the conversation itself;
+    - the counter and bars follow each sample's real length;
+    - the bars are buttons with labels, and a speaking-side badge shows who is talking;
+    - the footer reads "Natural, polite voice that says it is an AI when asked"; the link reads "Explore industry templates".
+  - Showroom: the ROI box became "Make it yours: start from this setup, then change the script, voice and language in plain words".
+  - Home sections: vertical padding py-20/24 → py-14 lg:py-16 and hatched strips 40–48 → 24 px, so the blank gap between sections went from about 240 to about 150 px.
+- **Tests:**
+  - e2e/home-hero.spec.ts: the language name always matches the greeting on screen (sampled 8 times); one example outcome that changes; and a new "first screen reads calmly" check at 1440x900, 1280x720 and 1920x1080: the headline is the biggest text, there is exactly one call to action in the first screen, and no card is clipped.
+  - New e2e/home-simulator.spec.ts: the orb is drawn, pause holds the turn for 5 s and play resumes it, the EMI sample reaches "Turn 5 of 5", the honest footer is present, and no "indistinguishable" / "positive ROI" copy remains.
+  - The two multi-viewport hero tests got a 90 s limit (they hit 30 s on a machine with 150 MB free memory, not a page fault).
+- **Proof:** docs/proof/home-hero-{390,768,1280x720,1440,1920}.png, home-simulator-1440.png.
+- **Lottie files:** LazyLottie.tsx, lottieVoiceData.ts and the lottie-react dependency now have no users. Removal is left to a separate dead-code change (§9).
