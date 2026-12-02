@@ -7,8 +7,11 @@ import { requireStaff, StaffAuthenticatedRequest } from '../middleware/requireSt
 import { logger } from '../utils/logger';
 import {
   CrmCtx, CrmError, addNote, cancelInvoiceRequest, createAppointment, createDeal, crmStaff, crmStats, decideInvoiceRequest,
-  deleteDeal, getDeal, listBoard, listInvoiceRequests, moveDeal, myAppointments, requestInvoice, setAppointmentDone, syncBoard, updateDeal,
+  bulkAssign, deleteDeal, findDuplicates, getDeal, listBoard, listInvoiceRequests, moveDeal, myAppointments, requestInvoice, setAppointmentDone, syncBoard,
+  updateAppointment, updateDeal,
 } from '../admin/crm';
+import { insights, listActivities, listDeals, reports } from '../admin/crmInsights';
+import { normalizePhoneNumber } from '../utils/phoneValidator';
 
 export const adminCrmRouter = Router();
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,7 +35,7 @@ function idParam(req: StaffAuthenticatedRequest, res: Response, name = 'id'): st
 /** Known refusals become their status + plain message; anything else is a logged 500. */
 function fail(res: Response, err: any, what: string): void {
   if (err instanceof CrmError || (err?.status && err?.code && typeof err.status === 'number')) {
-    res.status(err.status).json({ error: err.code, message: err.message });
+    res.status(err.status).json({ error: err.code, message: err.message, ...(Array.isArray(err.duplicates) ? { duplicates: err.duplicates } : {}) });
     return;
   }
   logger.error(`[ADMIN_CRM] ${what} failed`, { error: err?.message });
@@ -116,6 +119,77 @@ adminCrmRouter.post('/invoice-requests/:id/cancel', requireStaff('crm:edit'), as
     res.status(200).json({ success: true, data: await cancelInvoiceRequest(id, ctxOf(req)) });
   } catch (err) {
     fail(res, err, 'cancel the invoice request');
+  }
+});
+
+/** GET /crm/deals : list view (filters, sort, pages). See listDeals for the query. */
+adminCrmRouter.get('/deals', requireStaff('crm:view'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    await syncBoard().catch((err) => logger.warn('[ADMIN_CRM] board sync failed (list still shown)', { error: err?.message }));
+    res.status(200).json({ success: true, data: await listDeals(req.query as Record<string, unknown>, req.staff!.id) });
+  } catch (err) {
+    fail(res, err, 'load the list');
+  }
+});
+
+/** GET /crm/duplicates?email=&phone=&exclude= : cards that already have this email or phone (live check in forms). */
+adminCrmRouter.get('/duplicates', requireStaff('crm:view'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const email = typeof req.query.email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(req.query.email.trim()) ? req.query.email.trim().toLowerCase() : null;
+    const rawPhone = typeof req.query.phone === 'string' ? req.query.phone.trim() : '';
+    const p = rawPhone ? normalizePhoneNumber(rawPhone) : null;
+    const exclude = typeof req.query.exclude === 'string' && ID_RE.test(req.query.exclude) ? req.query.exclude : undefined;
+    res.status(200).json({ success: true, data: await findDuplicates({ email, phone: p && p.ok ? p.e164 : null }, exclude) });
+  } catch (err) {
+    fail(res, err, 'check for duplicates');
+  }
+});
+
+/** POST /crm/deals/bulk-assign { ids, ownerStaffId|null } */
+adminCrmRouter.post('/deals/bulk-assign', requireStaff('crm:edit'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    res.status(200).json({ success: true, data: await bulkAssign(req.body || {}, ctxOf(req)) });
+  } catch (err) {
+    fail(res, err, 'assign the cards');
+  }
+});
+
+/** GET /crm/activities?when=overdue|today|upcoming|done&scope=mine|all&page= */
+adminCrmRouter.get('/activities', requireStaff('crm:view'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    res.status(200).json({ success: true, data: await listActivities(req.query as Record<string, unknown>, req.staff!.id) });
+  } catch (err) {
+    fail(res, err, 'load the activities');
+  }
+});
+
+/** PATCH /crm/appointments/:id { dueAt?, kind?, note?, staffId? } : reschedule / snooze / reassign. */
+adminCrmRouter.patch('/appointments/:id', requireStaff('crm:edit'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  const id = idParam(req, res);
+  if (!id) return;
+  try {
+    res.status(200).json({ success: true, data: await updateAppointment(id, req.body || {}, ctxOf(req)) });
+  } catch (err) {
+    fail(res, err, 'change the reminder');
+  }
+});
+
+/** GET /crm/insights?scope=mine|all : smart suggestions, worst first. */
+adminCrmRouter.get('/insights', requireStaff('crm:view'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    await syncBoard().catch(() => { /* suggestions still shown */ });
+    res.status(200).json({ success: true, data: await insights({ staffId: req.staff!.id, mine: req.query.scope !== 'all' }) });
+  } catch (err) {
+    fail(res, err, 'load the suggestions');
+  }
+});
+
+/** GET /crm/reports?days=30|90|180|365 : pipeline, forecast, funnel, sources, team, lost reasons. */
+adminCrmRouter.get('/reports', requireStaff('crm:view'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    res.status(200).json({ success: true, data: await reports(req.query.days) });
+  } catch (err) {
+    fail(res, err, 'load the reports');
   }
 });
 

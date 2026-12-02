@@ -1705,6 +1705,17 @@ model CrmDeal {
   planKey          String?   @map("plan_key")
   lostReason       String?   @map("lost_reason")
   renewalDueAt     DateTime? @map("renewal_due_at")
+  /// Expected closing date (staff estimate; drives the forecast and "closing date passed").
+  expectedCloseAt  DateTime? @map("expected_close_at")
+  /// Where the prospect came from (picklist: website, referral, cold_call, event, partner, social, ads, existing_customer, other).
+  leadSource       String?   @map("lead_source")
+  /// hot | warm | cold
+  rating           String?
+  industry         String?
+  /// The agreed next step, in a few words.
+  nextStep         String?   @map("next_step")
+  /// Last time a staff member did something on the card (note, call log, move, reminder, invoice). Null = never touched.
+  lastActivityAt   DateTime? @map("last_activity_at")
   stageChangedAt   DateTime  @default(now()) @map("stage_changed_at")
   createdByStaffId String?   @map("created_by_staff_id")
   createdAt        DateTime  @default(now()) @map("created_at")
@@ -1718,7 +1729,23 @@ model CrmDeal {
   @@index([stage, updatedAt])
   @@index([ownerStaffId])
   @@index([createdAt])
+  @@index([lastActivityAt])
+  @@index([expectedCloseAt])
   @@map("crm_deals")
+}
+
+/// One daily CRM digest email per staff member per IST day (the row is the claim: never sent twice).
+model CrmDigest {
+  id      String   @id @default(uuid())
+  staffId String   @map("staff_id")
+  /// IST calendar day, yyyy-mm-dd
+  day     String
+  /// sent | empty (nothing to report) | skipped (no email service) | failed
+  outcome String   @default("sent")
+  sentAt  DateTime @default(now()) @map("sent_at")
+
+  @@unique([staffId, day])
+  @@map("crm_digests")
 }
 
 /// Timeline of a card: created, stage moves, notes, appointments, invoice requests, assignment.

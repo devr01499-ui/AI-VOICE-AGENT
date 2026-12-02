@@ -18,6 +18,14 @@ require('./lib/testDbGuard.cjs'); // MUST stay first: blocks any non-test databa
  *  S9  Erasure and retention: account cards cannot be deleted; prospect card + its lead erased
  *      without personal data in the audit; 12-month purge of prospect cards only
  *  S10 Roles: sales move/remind/request but cannot approve or delete; finance approves; support none
+ *  S11 Workspace fields (lead source, rating, closing date, industry, next step) validated; same
+ *      email/phone refused with the matching cards named, unless the person confirms
+ *  S12 Logged calls (with outcome), emails and meetings touch the card; automatic syncs do not
+ *  S13 List view: search, sort (empties last), owner/attention filters, pages; bulk assign
+ *  S14 Reminders rescheduled/reassigned only by their person or owner/admin; new time = new email
+ *  S15 Smart suggestions: one per card, worst first, "mine" scope
+ *  S16 Reports: weighted pipeline, this-month forecast, funnel, sources, team, lost reasons
+ *  S17 Daily digest: from 9:00 IST, once per person per day, only CRM editors, no email in tests
  *
  * Run: npm run test:admin-sales   (part of npm run test:security)
  */
@@ -51,6 +59,7 @@ function call(fn, { params = {}, query = {}, body = {}, staff, headers = {} } = 
 }
 
 const RUN = crypto.randomUUID().slice(0, 8);
+const RUN_STARTED = new Date();
 const OWNER = { id: `owner-${RUN}`, email: `owner-${RUN}@claritiy-test.co.in`, name: 'Owner', role: 'owner', status: 'active' };
 const users = [];
 const staffIds = [];
@@ -273,8 +282,10 @@ async function main() {
   });
 
   await test('S7 appointments: window, assignable staff, who may close, reminders claimed once', async () => {
-    const d = await crm.createDeal({ title: `Nair Hospitals ${RUN}`, phone: '98765 43210', email: 'Priya@Nair.example.test' }, ctx(SALES));
-    assert.deepStrictEqual([d.stage, d.phone, d.email, d.ownerStaffId], ['lead', '+919876543210', 'priya@nair.example.test', SALES.id]);
+    // Own number per run: S2 gives 98765 43210 to another account, and the CRM refuses duplicates (S11).
+    const digits = `97${String(crypto.randomInt(0, 1e8)).padStart(8, '0')}`;
+    const d = await crm.createDeal({ title: `Nair Hospitals ${RUN}`, phone: `${digits.slice(0, 5)} ${digits.slice(5)}`, email: `Priya-${RUN}@Nair.example.test` }, ctx(SALES));
+    assert.deepStrictEqual([d.stage, d.phone, d.email, d.ownerStaffId], ['lead', `+91${digits}`, `priya-${RUN}@nair.example.test`, SALES.id]);
     prospectIds.push(d.id);
     await rejects(crm.createAppointment(d.id, { dueAt: new Date(Date.now() - DAY).toISOString() }, ctx(SALES)), 400);
     await rejects(crm.createAppointment(d.id, { dueAt: 'tomorrow' }, ctx(SALES)), 400);
@@ -415,12 +426,204 @@ async function main() {
     assert.deepStrictEqual(board.body.data.map((c) => c.stage), ['signup', 'lead', 'demo', 'follow_up', 'invoice', 'won', 'lost', 'renewal']);
   });
 
+  // ── CRM workspace (2026-12-02) ───────────────
+  const ins = require('../dist/admin/crmInsights');
+  const mobile = () => `98${String(crypto.randomInt(0, 1e8)).padStart(8, '0')}`;
+  const istDate = (offsetDays) => new Date(Date.now() + 330 * 60000 + offsetDays * DAY).toISOString().slice(0, 10);
+  const newDeal = async (fields, who = SALES) => {
+    const d = await crm.createDeal({ title: `WS ${RUN} ${crypto.randomUUID().slice(0, 4)}`, ...fields }, ctx(who));
+    prospectIds.push(d.id);
+    return d;
+  };
+
+  await test('S11 deal fields are validated; same email or phone is refused unless confirmed', async () => {
+    const phone = mobile();
+    const d = await newDeal({ phone, email: `ws-${RUN}@example.test`, leadSource: 'referral', rating: 'hot', expectedCloseAt: istDate(20), industry: 'Healthcare', nextStep: 'Send pricing on WhatsApp' });
+    assert.deepStrictEqual([d.leadSource, d.rating, d.industry, d.nextStep], ['referral', 'hot', 'Healthcare', 'Send pricing on WhatsApp']);
+    assert.strictEqual(new Date(d.expectedCloseAt).toISOString().slice(0, 10), istDate(20), 'a date is the IST calendar day');
+    assert.ok(d.lastActivityAt, 'a card staff add is touched now');
+    await rejects(crm.createDeal({ title: 'Bad source', leadSource: 'tv' }, ctx(SALES)), 400);
+    await rejects(crm.createDeal({ title: 'Bad rating', rating: 'boiling' }, ctx(SALES)), 400);
+    await rejects(crm.createDeal({ title: 'Far future', expectedCloseAt: istDate(5 * 365) }, ctx(SALES)), 400);
+    const dup = await rejects(crm.createDeal({ title: 'Same phone', phone: `+91 ${phone}` }, ctx(SALES)), 409, 'DUPLICATE');
+    assert.deepStrictEqual(dup.duplicates.map((x) => x.id), [d.id], 'the match is named so staff can open it');
+    const twin = await newDeal({ phone, allowDuplicate: true });
+    assert.strictEqual(twin.phone, `+91${phone}`, 'saved after the person confirmed');
+    await rejects(crm.updateDeal(twin.id, { email: `WS-${RUN}@example.test` }, ctx(SALES)), 409, 'DUPLICATE');
+    await crm.updateDeal(twin.id, { email: `ws-${RUN}@example.test`, allowDuplicate: true }, ctx(SALES));
+    const live = await call(handlerOf(adminCrmRouter, 'get', '/duplicates'), { query: { phone: `0${phone}`, exclude: d.id }, staff: SALES });
+    assert.strictEqual(live.statusCode, 200);
+    assert.deepStrictEqual(live.body.data.map((x) => x.id), [twin.id]);
+    const routeDup = await call(handlerOf(adminCrmRouter, 'post', '/deals'), { body: { title: 'Again', phone }, staff: SALES });
+    assert.strictEqual(routeDup.statusCode, 409);
+    assert.ok(Array.isArray(routeDup.body.duplicates) && routeDup.body.duplicates.length === 2, 'the API returns the matches');
+  });
+
+  await test('S12 logging a call/email/meeting touches the card; automatic moves do not', async () => {
+    const l = await lead({ email: `lead-${RUN}-s12@lead.example.test` });
+    await crm.syncBoard({ force: true });
+    const d = await prisma.crmDeal.findUnique({ where: { siteLeadId: l.id } });
+    assert.strictEqual(d.lastActivityAt, null, 'a synced lead is untouched');
+    assert.strictEqual(d.leadSource, 'website');
+    await rejects(crm.addNote(d.id, { type: 'call' }, ctx(SALES)), 400);
+    await rejects(crm.addNote(d.id, { type: 'sms', body: 'hi' }, ctx(SALES)), 400);
+    await rejects(crm.addNote(d.id, { type: 'call', outcome: 'maybe' }, ctx(SALES)), 400);
+    const c = await crm.addNote(d.id, { type: 'call', outcome: 'no_answer', body: 'Will try at 5' }, ctx(SALES));
+    assert.deepStrictEqual([c.type, c.body], ['call', 'No answer. Will try at 5']);
+    const e = await crm.addNote(d.id, { type: 'email', body: 'Sent the brochure' }, ctx(SALES));
+    assert.strictEqual(e.type, 'email');
+    const after = await prisma.crmDeal.findUnique({ where: { id: d.id } });
+    assert.ok(after.lastActivityAt && after.lastActivityAt.getTime() === e.createdAt.getTime(), 'last activity = the latest log');
+  });
+
+  const tag = `List${RUN}`;
+  let listed = [];
+  await test('S13 list view: search, sort, owner and attention filters, pages; bulk assign', async () => {
+    const a = await newDeal({ title: `${tag} Alpha`, valueInr: 1000 }, SALES2);
+    const b = await newDeal({ title: `${tag} Beta`, valueInr: 5000 }, SALES2);
+    const c = await newDeal({ title: `${tag} Gamma` }, SALES2);
+    listed = [a, b, c];
+    const r = await ins.listDeals({ q: tag, sort: 'value', dir: 'desc' }, SALES2.id);
+    assert.deepStrictEqual(r.rows.map((x) => x.id), [b.id, a.id, c.id], 'value high → low, empty last');
+    assert.deepStrictEqual([r.total, r.totalValueInr], [3, 6000]);
+    assert.ok(r.rows[0].flags.includes('no_next_step') && r.rows[0].probability === 10);
+    assert.strictEqual((await ins.listDeals({ q: tag, owner: 'me' }, SALES2.id)).total, 3);
+    assert.strictEqual((await ins.listDeals({ q: tag, owner: 'none' }, SALES2.id)).total, 0);
+    const appt = await crm.createAppointment(a.id, { dueAt: new Date(Date.now() + DAY).toISOString() }, ctx(SALES2));
+    assert.deepStrictEqual((await ins.listDeals({ q: tag, filter: 'no_next_step', sort: 'name', dir: 'asc' }, SALES2.id)).rows.map((x) => x.id), [b.id, c.id]);
+    assert.strictEqual((await ins.listDeals({ q: tag, filter: 'overdue' }, SALES2.id)).total, 0);
+    await prisma.crmAppointment.update({ where: { id: appt.id }, data: { dueAt: new Date(Date.now() - 3600000) } });
+    const od = await ins.listDeals({ q: tag, filter: 'overdue' }, SALES2.id);
+    assert.deepStrictEqual([od.total, od.rows[0].flags[0]], [1, 'overdue']);
+    assert.strictEqual((await ins.listDeals({ q: tag, pageSize: 10, page: 2 }, SALES2.id)).rows.length, 0);
+    await rejects(ins.listDeals({ stage: 'nowhere' }, SALES2.id), 400);
+    await rejects(ins.listDeals({ filter: 'everything' }, SALES2.id), 400);
+    const viaRoute = await call(handlerOf(adminCrmRouter, 'get', '/deals'), { query: { q: tag }, staff: SALES });
+    assert.deepStrictEqual([viaRoute.statusCode, viaRoute.body.data.total], [200, 3]);
+
+    const ids = listed.map((x) => x.id);
+    const bulk = await crm.bulkAssign({ ids, ownerStaffId: SALES.id }, ctx(ADMIN));
+    assert.deepStrictEqual(bulk, { updated: 3, unchanged: 0, notFound: 0 });
+    assert.deepStrictEqual(await crm.bulkAssign({ ids, ownerStaffId: SALES.id }, ctx(ADMIN)), { updated: 0, unchanged: 3, notFound: 0 });
+    assert.strictEqual(await prisma.crmActivity.count({ where: { dealId: { in: ids }, type: 'assign' } }), 3, 'one timeline entry per changed card');
+    await rejects(crm.bulkAssign({ ids, ownerStaffId: SUPPORT.id }, ctx(ADMIN)), 400);
+    await rejects(crm.bulkAssign({ ids: Array.from({ length: 201 }, () => crypto.randomUUID()) }, ctx(ADMIN)), 400);
+    await rejects(crm.bulkAssign({ ids: ['x'] }, ctx(ADMIN)), 400);
+  });
+
+  await test('S14 reminders can be rescheduled (new reminder email) only by their person or an admin', async () => {
+    const d = await newDeal({});
+    const a = await crm.createAppointment(d.id, { dueAt: new Date(Date.now() + DAY).toISOString(), kind: 'demo' }, ctx(SALES));
+    await prisma.crmAppointment.update({ where: { id: a.id }, data: { remindedAt: new Date() } });
+    const later = new Date(Date.now() + 2 * DAY);
+    await rejects(crm.updateAppointment(a.id, { dueAt: later.toISOString() }, ctx(SALES2)), 403);
+    await rejects(crm.updateAppointment(a.id, { dueAt: new Date(Date.now() - DAY).toISOString() }, ctx(SALES)), 400);
+    await rejects(crm.updateAppointment(a.id, { staffId: SUPPORT.id }, ctx(SALES)), 400);
+    await rejects(crm.updateAppointment(a.id, {}, ctx(SALES)), 400);
+    const moved = await crm.updateAppointment(a.id, { dueAt: later.toISOString(), note: 'Bring the Hindi demo' }, ctx(SALES));
+    assert.deepStrictEqual([moved.dueAt.getTime(), moved.remindedAt, moved.note], [later.getTime(), null, 'Bring the Hindi demo']);
+    const byAdmin = await crm.updateAppointment(a.id, { staffId: SALES2.id }, ctx(ADMIN));
+    assert.strictEqual(byAdmin.staffId, SALES2.id);
+    await crm.setAppointmentDone(a.id, true, ctx(SALES2));
+    await rejects(crm.updateAppointment(a.id, { dueAt: later.toISOString() }, ctx(SALES2)), 409, 'ALREADY_DONE');
+    const acts = await ins.listActivities({ when: 'done', scope: 'mine' }, SALES2.id);
+    assert.ok(acts.rows.some((x) => x.id === a.id) && acts.rows[0].deal.title, 'done list shows it with its card');
+  });
+
+  await test('S15 suggestions: one per card, worst first (overdue, renewal, uncontacted, …)', async () => {
+    const owner = SALES2;
+    const overdue = await newDeal({ title: `${RUN} Overdue` }, owner);
+    const oa = await crm.createAppointment(overdue.id, { dueAt: new Date(Date.now() + DAY).toISOString() }, ctx(owner));
+    await prisma.crmAppointment.update({ where: { id: oa.id }, data: { dueAt: new Date(Date.now() - 2 * 3600000) } });
+    const renewal = await newDeal({ title: `${RUN} Renewal` }, owner);
+    await prisma.crmDeal.update({ where: { id: renewal.id }, data: { stage: 'renewal', renewalDueAt: new Date(Date.now() + 5 * DAY) } });
+    const fresh = await newDeal({ title: `${RUN} Fresh lead` }, owner);
+    await prisma.crmDeal.update({ where: { id: fresh.id }, data: { lastActivityAt: null, createdAt: new Date(Date.now() - 2 * DAY) } });
+    const idle = await newDeal({ title: `${RUN} Idle` }, owner);
+    await prisma.crmDeal.update({ where: { id: idle.id }, data: { lastActivityAt: new Date(Date.now() - 10 * DAY) } });
+    const closing = await newDeal({ title: `${RUN} Closing`, expectedCloseAt: istDate(-3) }, owner);
+    await crm.createAppointment(closing.id, { dueAt: new Date(Date.now() + DAY).toISOString() }, ctx(owner));
+    const won = await newDeal({ title: `${RUN} Won` }, owner);
+    await crm.moveDeal(won.id, { stage: 'won' }, ctx(owner));
+
+    const r = await ins.insights({ staffId: owner.id, mine: true }, new Date());
+    const typeOf = (id) => r.items.find((x) => x.dealId === id)?.type;
+    assert.strictEqual(typeOf(overdue.id), 'overdue');
+    assert.strictEqual(typeOf(renewal.id), 'renewal_due');
+    assert.strictEqual(typeOf(fresh.id), 'uncontacted');
+    assert.strictEqual(typeOf(idle.id), 'no_next_step', 'no next step outranks stale');
+    assert.strictEqual(typeOf(closing.id), 'close_passed');
+    assert.strictEqual(typeOf(won.id), undefined, 'closed cards need nothing');
+    assert.strictEqual(r.items.filter((x) => x.dealId === idle.id).length, 1, 'one suggestion per card');
+    const ranks = r.items.map((x) => ['overdue', 'renewal_due', 'uncontacted', 'hot_idle', 'invoice_unpaid', 'close_passed', 'no_next_step', 'stale'].indexOf(x.type));
+    assert.deepStrictEqual(ranks, [...ranks].sort((x, y) => x - y), 'worst first');
+    assert.ok(r.counts.stale >= 1 && r.counts.no_next_step >= 1, 'counts include every flag, not only the top one');
+    const other = await ins.insights({ staffId: FINANCE.id, mine: true }, new Date());
+    assert.ok(!other.items.some((x) => x.dealId === overdue.id), '"mine" only shows my cards');
+    const route = await call(handlerOf(adminCrmRouter, 'get', '/insights'), { query: { scope: 'all' }, staff: SALES });
+    assert.ok(route.statusCode === 200 && route.body.data.items.some((x) => x.dealId === overdue.id));
+  });
+
+  await test('S16 reports: weighted pipeline, this month forecast, funnel, sources, team, lost reasons', async () => {
+    const before = await ins.reports(90);
+    const demo = await newDeal({ title: `${RUN} Report demo`, stage: 'demo', valueInr: 10000, expectedCloseAt: istDate(0), leadSource: 'event' }, SALES2);
+    const win = await newDeal({ title: `${RUN} Report win`, valueInr: 3000, leadSource: 'event' }, SALES2);
+    await crm.moveDeal(win.id, { stage: 'won' }, ctx(SALES2));
+    const lose = await newDeal({ title: `${RUN} Report lose`, valueInr: 2000, leadSource: 'event' }, SALES2);
+    await crm.moveDeal(lose.id, { stage: 'lost', lostReason: `Budget ${RUN}.` }, ctx(SALES2));
+    const after = await ins.reports(90);
+    const stage = (r, s) => r.pipeline.find((p) => p.stage === s);
+    assert.strictEqual(stage(after, 'demo').count - stage(before, 'demo').count, 1);
+    assert.strictEqual(stage(after, 'demo').valueInr - stage(before, 'demo').valueInr, 10000);
+    assert.strictEqual(stage(after, 'demo').weightedInr - stage(before, 'demo').weightedInr, 4000, 'demo = 40 %');
+    assert.strictEqual(after.forecast[0].weightedInr - before.forecast[0].weightedInr, 4000, 'closes this IST month');
+    assert.strictEqual(after.totals.won - before.totals.won, 1);
+    assert.strictEqual(after.totals.wonValueInr - before.totals.wonValueInr, 3000);
+    assert.strictEqual(after.totals.lost - before.totals.lost, 1);
+    const f = (r, s) => r.funnel.find((x) => x.step === s).count;
+    assert.strictEqual(f(after, 'created') - f(before, 'created'), 3);
+    assert.strictEqual(f(after, 'demo') - f(before, 'demo'), 2, 'the demo card and the won card reached demo-or-later');
+    assert.strictEqual(f(after, 'won') - f(before, 'won'), 1);
+    const ev = (r) => r.bySource.find((x) => x.source === 'event') || { created: 0, won: 0, lost: 0 };
+    assert.deepStrictEqual([ev(after).created - ev(before).created, ev(after).won - ev(before).won, ev(after).lost - ev(before).lost], [3, 1, 1]);
+    const me = after.team.find((t) => t.staffId === SALES2.id);
+    assert.ok(me && me.won >= 1 && me.lost >= 1 && me.openDeals >= 1, JSON.stringify(me));
+    assert.ok(after.lostReasons.some((x) => x.reason === `budget ${run(RUN)}`), JSON.stringify(after.lostReasons));
+    assert.strictEqual((await ins.reports('7')).days, 90, 'unknown period → 90 days');
+  });
+
+  await test('S17 daily digest: from 9:00 IST, once per person per day, nothing without crm:edit', async () => {
+    const saved = process.env.RESEND_API_KEY;
+    delete process.env.RESEND_API_KEY; // never send real email from tests
+    try {
+      const day = istDate(0);
+      const at = (h) => new Date(`${day}T${String(h).padStart(2, '0')}:00:00+05:30`);
+      await prisma.crmDigest.deleteMany({ where: { staffId: { in: staffIds }, day } });
+      assert.strictEqual(await ins.sendDailyDigests(at(8)), 0);
+      assert.strictEqual(await prisma.crmDigest.count({ where: { staffId: { in: staffIds }, day } }), 0, 'nothing before 9:00 IST');
+      await ins.sendDailyDigests(at(10));
+      const rows = await prisma.crmDigest.findMany({ where: { staffId: { in: staffIds }, day } });
+      const of = (id) => rows.find((r) => r.staffId === id);
+      assert.strictEqual(of(SALES2.id)?.outcome, 'skipped', 'had work, but no email service configured');
+      assert.ok(of(ADMIN.id), 'admins get one too');
+      assert.strictEqual(of(SUPPORT.id), undefined, 'support has no CRM');
+      assert.strictEqual(of(FINANCE.id), undefined, 'finance approves invoices but has no cards');
+      await ins.sendDailyDigests(at(11));
+      assert.strictEqual(await prisma.crmDigest.count({ where: { staffId: { in: staffIds }, day } }), rows.length, 'never twice a day');
+    } finally {
+      if (saved !== undefined) process.env.RESEND_API_KEY = saved;
+    }
+  });
+
   console.log(`\nAdmin console sales/CRM: ${passed}/${total} passed`);
 }
+const run = (s) => s.toLowerCase();
 
 main()
   .catch((e) => { console.error(e); total++; })
   .finally(async () => {
+    // Digest claims written by S17 (test database only; every staff row gets one per run day).
+    await prisma.crmDigest.deleteMany({ where: { sentAt: { gte: RUN_STARTED } } }).catch(() => {});
     await prisma.geminiUsageEvent.deleteMany({ where: { refId: { startsWith: 's1-' } } }).catch(() => {});
     await prisma.adminAuditLog.deleteMany({ where: { staffId: { in: [OWNER.id, ...staffIds] } } }).catch(() => {});
     await prisma.crmDeal.deleteMany({ where: { id: { in: prospectIds } } }).catch(() => {});
