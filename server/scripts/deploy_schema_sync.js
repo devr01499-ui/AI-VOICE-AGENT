@@ -90,8 +90,13 @@ function classify(sql) {
       const clauses = alter[2].split(/,\s*\n\s*(?=(?:ADD|DROP|ALTER|RENAME|SET|VALIDATE)\b)/i).map((c) => c.trim());
       const isFk = (c) => /^ADD CONSTRAINT\s+"[^"]+"\s+FOREIGN KEY\b/i.test(c);
       const adds = clauses.filter((c) => /^ADD (COLUMN|CONSTRAINT)\b/i.test(c) && !isFk(c));
-      const others = clauses.filter((c) => !/^ADD (COLUMN|CONSTRAINT)\b/i.test(c));
+      // Making a column optional only relaxes a rule: no row changes, old code keeps writing values
+      // (2026-12-02: invoices.user_id for a lead who pays before having an account). Every other
+      // ALTER COLUMN (type, default, SET NOT NULL) stays skipped.
+      const isRelax = (c) => /^ALTER COLUMN\s+"[^"]+"\s+DROP NOT NULL$/i.test(c);
+      const others = clauses.filter((c) => !/^ADD (COLUMN|CONSTRAINT)\b/i.test(c) && !isRelax(c));
       if (adds.length) additive.push(`ALTER TABLE ${alter[1]} ${adds.join(',\n')}`);
+      clauses.filter(isRelax).forEach((c) => additive.push(`ALTER TABLE ${alter[1]} ${c}`));
       // A new foreign key on an existing table checks every old row; one leftover row (e.g. a
       // booking of a deleted agent) failed the whole deploy (2026-11-23). NOT VALID enforces it
       // for every new and changed row without checking or touching old rows; applyAdditive

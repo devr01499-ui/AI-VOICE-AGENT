@@ -1158,3 +1158,4 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
   - the CA's view on the SAC code, signature, e-invoicing and advances (COMPLIANCE_NOTES).
   - These are in PROGRESS owner step 52.
 - **Found on the way.** PGlite drops its connection after a unique-index violation (real PostgreSQL does not). The paid-claim now checks the payment reference first; the unique index stays as the race guard.
+- **Deploy step (deploy-affecting).** Render applies schema changes with server/scripts/deploy_schema_sync.js, which kept only ADD COLUMN, CREATE TABLE and CREATE INDEX. It would have silently skipped `invoices.user_id DROP NOT NULL`, so in production a lead's payment could not get its tax invoice. It now also applies exactly `ALTER COLUMN "x" DROP NOT NULL`: that only relaxes a rule, with no row changed and no data lost. Type, default and SET NOT NULL changes and all drops stay skipped. New test in test_deploy_schema_sync.js (part of test:security).
