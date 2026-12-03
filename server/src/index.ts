@@ -64,6 +64,8 @@ import { SandboxStreamHandler } from './websockets/SandboxStreamHandler';
 import { requireAuth } from './middleware/auth';
 import { WebhookController } from './controllers/WebhookController';
 import kbRoutes, { KB_UPLOAD_PATH } from './routes/knowledgeBase';
+import { generalApiLimiter } from './middleware/rateLimiter';
+import { createBodyLoadGuard } from './middleware/bodyLoadGuard';
 import { KnowledgeBaseService } from './services/KnowledgeBaseService';
 import { startPaymentReconciliation } from './services/PaymentReconciliationService';
 import { mountUserRoutes } from './routes/user';
@@ -165,6 +167,12 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'x-request-id', 'x-user-id', 'Idempotency-Key', 'idempotency-key', 'x-admin-access-key']
 }));
+
+// ── Load guards that run BEFORE any request body is read (security sweep 2026-12-03) ──
+// The per-IP API limiter used to run after parsing, so even a refused request had its body (up to
+// 10 MB) read and parsed first. Large bodies are also capped in flight (server-wide and per IP).
+app.use('/api/v2/', generalApiLimiter);
+app.use(createBodyLoadGuard({ maxInFlight: 8, maxPerIp: 2, exemptPaths: [KB_UPLOAD_PATH] }));
 
 // ── Body Parsing ──────────────────────────────────
 // Knowledge-base file uploads parse their own (larger, capped and concurrency-gated) body in the
@@ -336,11 +344,10 @@ app.get(['/health', '/ready'], async (_req, res) => {
 });
 
 import { CallController } from './controllers/CallController';
-import { generalApiLimiter, sensitiveOperationsLimiter } from './middleware/rateLimiter';
+import { sensitiveOperationsLimiter } from './middleware/rateLimiter';
 
 // ─── Rate Limiting ───────────────────────────────
-
-app.use('/api/v2/', generalApiLimiter);
+// generalApiLimiter is mounted before body parsing (see "Body Parsing" above).
 
 // ─── API Routes ──────────────────────────────────
 

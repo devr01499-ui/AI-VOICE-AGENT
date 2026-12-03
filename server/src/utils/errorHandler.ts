@@ -21,6 +21,17 @@ interface ErrorResponseBody {
   };
 }
 
+/** Errors the body parser (body-parser / raw-body) raises for a request the caller got wrong. */
+const BODY_PARSER_ERRORS: Readonly<Record<string, { status: number; code: string; message: string }>> = {
+  'entity.parse.failed': { status: 400, code: 'INVALID_JSON', message: 'The request body is not valid JSON.' },
+  'entity.too.large': { status: 413, code: 'PAYLOAD_TOO_LARGE', message: 'The request body is too large.' },
+  'encoding.unsupported': { status: 415, code: 'UNSUPPORTED_ENCODING', message: 'The request body encoding is not supported.' },
+  'charset.unsupported': { status: 415, code: 'UNSUPPORTED_CHARSET', message: 'The request body character set is not supported.' },
+  'request.size.invalid': { status: 400, code: 'INVALID_BODY_SIZE', message: 'The request body size does not match its Content-Length.' },
+  'request.aborted': { status: 400, code: 'REQUEST_ABORTED', message: 'The request was aborted before its body arrived.' },
+  'parameters.too.many': { status: 413, code: 'TOO_MANY_PARAMETERS', message: 'The request has too many form fields.' },
+};
+
 /**
  * Express error-handling middleware (4-arity signature).
  *
@@ -135,6 +146,21 @@ export function errorHandler(
     }
 
     res.status(appErr.statusCode).json(body);
+    return;
+  }
+
+  // ── Unreadable request bodies (security sweep 2026-12-03) ──
+  // The body parser rejects broken JSON, over-size bodies and unknown encodings with a 4xx error that
+  // has no `code`. They used to fall through to the 500 branch below, so anyone could fill the error
+  // log (and the error-spike alert) with stack traces by posting `{"a":`. They are the caller's fault:
+  // answer with the parser's own status and log one short warning.
+  const bodyErr = BODY_PARSER_ERRORS[String((err as any)?.type || '')];
+  if (bodyErr) {
+    logger.warn('Unreadable request body', { requestId, type: (err as any).type, path: req.path });
+    res.status(bodyErr.status).json({
+      success: false,
+      error: { code: bodyErr.code, message: bodyErr.message, requestId },
+    } satisfies ErrorResponseBody);
     return;
   }
 

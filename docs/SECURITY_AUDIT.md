@@ -32,7 +32,7 @@ Status legend: **FIXED** (code changed and tested here) · **OK** (checked, no c
 - **IDOR sweep (rest):** agents (CRUD, chat, test-lab), calls (status, transcript, end, transfer, delete, recording link), contacts, QA cohorts, alert rules, knowledge base, notifications, invoices, team, batches, API keys and calendar bookings all filter by user/workspace or check ownership after the fetch.
 - **Headers:** helmet (CSP, HSTS 1 y + preload, frameguard deny, nosniff, referrer policy); `x-powered-by` off; `trust proxy 1`.
 - **Errors:** production 500s return a reference code, never a stack trace or the raw message.
-- **Body size:** JSON 10 MB (KB uploads have their own capped, concurrency-gated parser, Phase 5).
+- **Body size:** JSON 10 MB (KB uploads have their own capped, concurrency-gated parser, Phase 5). Since 2026-12-03, bodies over 1 MB are also capped in flight and the API limiter runs before parsing (S17).
 - **Webhooks:**
   - Razorpay: timing-safe signature, fail-closed, idempotent (Phase 6).
   - Carrier XML webhooks: signature-checked, and they return XML.
@@ -62,3 +62,31 @@ Status legend: **FIXED** (code changed and tested here) · **OK** (checked, no c
 22. Supabase → SQL editor (read-only check): `select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity;` lists tables without RLS. Also run `select rolbypassrls from pg_roles where rolname = current_user;` while connected as the role in `DATABASE_URL`; it must return `true` before step 23.
 23. Only if step 22 returned `true`: run `alter table public."<name>" enable row level security;` for each listed table, then check that the live dashboard still loads.
 24. Calls to countries other than India: set `OUTBOUND_ALLOWED_COUNTRY_CODES` (for example `971,65`) only for countries you sell to.
+
+## 5. Attack-surface sweep 2026-12-03 (branch fix/security-sweep)
+
+Owner question: "can someone hack our website, send a virus, send unnecessary load; protect me from big competitors and fraud". Checked from outside against production (read-only, a handful of requests) and in the code.
+
+**Fixed**
+
+| # | Severity | Finding | Fix | Proof |
+|---|---|---|---|---|
+| S16 | Medium | **Broken or over-size request bodies were logged as server crashes.** `{"a":` or a too-large body fell through to the 500 branch, so a script could fill the error log (and the error-spike alert) with stack traces. | `errorHandler` answers body-parser errors with their own status (400 / 413 / 415) and one short warning line. | test "Broken or over-size request bodies…" (failed on the old handler) |
+| S17 | High | **Memory exhaustion with large bodies.** Every route parsed JSON up to 10 MB *before* login and *before* the per-IP limiter. A few dozen parallel 10 MB posts from many addresses could run the server out of memory and drop live calls. | `middleware/bodyLoadGuard.ts`, mounted before any parser: bodies over 1 MB (or streamed without a size) need a slot, 8 server-wide and 2 per IP, else 429/503 at once with nothing read. The KB upload keeps its own gate. `generalApiLimiter` now runs before parsing (mounted once). | test "Load guard…" (held uploads, per-IP and global caps, release, source order); test_rate_limiting 7/7 |
+| S18 | Medium | **KYC certificate upload trusted the browser's file type.** `uploadKycDocumentToStorage` stored the file with the declared type, so an HTML or SVG page labelled as a GST certificate was stored and served as a web page. No server size limit. | The type comes from the first bytes (PDF / PNG / JPEG only, `utils/documentSniff.ts`, shared with the compliance upload); the stored name ends in the real extension; 7 MB cap checked before decoding. The dashboard limit was 8 MB, which could not fit the 10 MB request once base64-encoded; both ends are now 7 MB. | test "KYC upload…"; test_plivo_business 5/5 |
+| S19 | Low | **No Content-Security-Policy on the website / admin console** (helmet's CSP covers only API responses). | `frame-ancestors`, `object-src 'none'`, `base-uri 'self'`, `upgrade-insecure-requests` in all three vercel.json files. No script/connect limits, so Razorpay, Google sign-in and the API are unaffected. | Live pages /, /pricing, /login, /signup, /contact loaded in Chromium with the header injected: no violations, no console errors. Test "Website security headers…" |
+| S20 | High | **Website build dependencies:** axios (high, ships in the browser bundle), follow-redirects, form-data, cross-spawn (critical, build-time) in the root lockfile. | `npm audit fix` (non-breaking): axios 1.22.0. Left: prisma CLI chain (A4, build-time) and googleapis chain (root copy is not imported by Frontend or Admin; the server has its own lockfile with 0 advisories). | `npm audit --omit=dev`: server 0, Admin 0, root 23 → 9 (none bundled) |
+
+**Checked, already protected (production probe)**
+- Website: HSTS, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy present; `/.env`, `/.git/config`, `/server/.env`, source files return the app page (no secret content); no source maps published; no raw-HTML injection in React (`dangerouslySetInnerHTML` / `innerHTML` not used).
+- API: helmet headers; CORS refuses foreign origins (403); protected routes 401 without a token; forged JWT 401; forged Razorpay signature 400; unsigned carrier webhook 401; chatbot without our Origin 403.
+- New accounts get 0 minutes; disposable emails blocked; the ₹1 trial is once per account.
+- Website assistant cost is bounded: 12 history turns × 1,500 chars, 600 output tokens, 15 s timeout, per-visitor and site-wide daily caps, 40/min per IP.
+- Contact form: zod limits, 30 per 15 min per IP, emails only the owner.
+
+**Recommendations for the owner (not code)**
+- R1 **Cloudflare in front of the API and website** (free plan): absorbs volumetric DDoS that no app code can stop, and adds bot scoring. Highest value against a hostile competitor.
+- R2 **CAPTCHA on sign-up and the chatbot/contact form** (Cloudflare Turnstile is free; Supabase Auth supports it under Authentication → Bot protection). Someone with many IP addresses can still use up the chatbot's site-wide daily cap (cost stays capped; the chatbot just stops for the day).
+- R3 **Trial abuse:** one person with several Google accounts can buy the ₹1 trial once per account. If it happens, switch the trial off in Admin → Control Panel → plans ("can be bought"). Claude can add a once-per-payer check (card/UPI) if wanted.
+- R4 **KYC storage bucket:** certificates are saved with `getPublicUrl`. In Supabase → Storage, check whether `kyc-documents` is public. If it is, anyone with a link can open a certificate. Making it private needs a short-lived signed-link endpoint first (ask Claude) so "View Uploaded Certificate" keeps working. Also, if the upload fails, the code still stores a link to a file that does not exist (kept so KYC is not blocked; Render log shows "Supabase Storage: Error uploading").
+- R5 Key rotation (P0, open since Phase 12) and steps 20–23 above remain the most important items.

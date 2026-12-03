@@ -146,8 +146,14 @@ async function main() {
       assert.strictEqual(v['X-Content-Type-Options'], 'nosniff', name);
       assert.strictEqual(v['Referrer-Policy'], 'strict-origin-when-cross-origin', name);
       assert.ok(/microphone=\(self\)/.test(v['Permissions-Policy']) && /camera=\(\)/.test(v['Permissions-Policy']), name);
+      // Security sweep 2026-12-03: a CSP that cannot break checkout or sign-in (no script/connect
+      // limits) but stops framing, plugin embeds and <base> hijacking, and forces https.
+      assert.strictEqual(v['Content-Security-Policy'], "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; upgrade-insecure-requests", name);
     }
     assert.deepStrictEqual(root.headers, fe.headers, 'both website configs send the same headers');
+    const admin = Object.fromEntries(read('Admin/vercel.json').headers.find((h) => h.source === '/(.*)').headers.map((h) => [h.key, h.value]));
+    assert.strictEqual(admin['X-Frame-Options'], 'DENY', 'the admin console is never framed');
+    assert.ok(/frame-ancestors 'none'/.test(admin['Content-Security-Policy']) && /object-src 'none'/.test(admin['Content-Security-Policy']), 'admin CSP');
   });
 
   await test('CORS: a refused origin is not logged per request (once a minute per origin is enough); other errors still are', async () => {
@@ -170,6 +176,129 @@ async function main() {
       for (const l of levels) logger[l] = orig[l];
     }
     assert.ok(fs.readFileSync(path.join(__dirname, '../src/index.ts'), 'utf8').includes('< 60_000) return;'), 'the per-origin warning stays rate-limited');
+  });
+
+  await test('Broken or over-size request bodies get 400/413, never a logged 500 (log-flood guard)', async () => {
+    const express = require('express');
+    const { errorHandler } = require('../dist/utils/errorHandler');
+    const { logger } = require('../dist/utils/logger');
+    const errors = [];
+    const origError = logger.error;
+    logger.error = (msg) => errors.push(msg);
+    const app = express();
+    app.use(express.json({ limit: '1kb' }));
+    app.post('/x', (req, res) => res.json({ ok: true }));
+    app.use(errorHandler);
+    const server = app.listen(0);
+    const port = server.address().port;
+    const post = (body, type = 'application/json', extra = {}) => new Promise((resolve, reject) => {
+      const r = http.request({ host: '127.0.0.1', port, path: '/x', method: 'POST', headers: { 'Content-Type': type, ...extra } }, (resp) => {
+        let s = ''; resp.on('data', (c) => { s += c; }); resp.on('end', () => resolve({ status: resp.statusCode, body: JSON.parse(s) }));
+      });
+      r.on('error', reject); r.end(body);
+    });
+    try {
+      const broken = await post('{"a":');
+      assert.strictEqual(broken.status, 400, 'broken JSON is the caller\'s fault');
+      assert.strictEqual(broken.body.error.code, 'INVALID_JSON');
+      const big = await post(JSON.stringify({ a: 'x'.repeat(5000) }));
+      assert.strictEqual(big.status, 413, 'an over-size body is refused as too large');
+      assert.strictEqual(big.body.error.code, 'PAYLOAD_TOO_LARGE');
+      const enc = await post('{}', 'application/json', { 'Content-Encoding': 'bogus' });
+      assert.strictEqual(enc.status, 415, 'an unknown encoding is refused');
+      const ok = await post('{"a":1}');
+      assert.strictEqual(ok.status, 200, 'a good body still works');
+      assert.deepStrictEqual(errors, [], 'nothing reaches the error log');
+      for (const r of [broken, big, enc]) assert.ok(!JSON.stringify(r.body).includes('at '), 'no stack trace in the answer');
+    } finally {
+      logger.error = origError;
+      server.close();
+    }
+  });
+
+  await test('Load guard: large bodies capped in flight (per IP and server-wide) before any byte is read; limiter runs before parsing', async () => {
+    const express = require('express');
+    const fs = require('fs');
+    const path = require('path');
+    const { createBodyLoadGuard, LARGE_BODY_BYTES } = require('../dist/middleware/bodyLoadGuard');
+    const guard = createBodyLoadGuard({ maxInFlight: 2, maxPerIp: 1, exemptPaths: ['/kb'] });
+    const app = express();
+    app.set('trust proxy', true);
+    app.use(guard);
+    app.use(express.json({ limit: '10mb' }));
+    app.post(['/x', '/kb'], (req, res) => res.json({ size: JSON.stringify(req.body).length }));
+    const server = app.listen(0);
+    const port = server.address().port;
+    const big = Buffer.from(JSON.stringify({ a: 'x'.repeat(LARGE_BODY_BYTES + 1000) }));
+    // Opens a POST, sends only the first bytes, and keeps it open until finish() is called.
+    const open = (ip, { body = big, chunked = false, url = '/x' } = {}) => {
+      let resolveRes;
+      const done = new Promise((r) => { resolveRes = r; });
+      const headers = { 'Content-Type': 'application/json', 'X-Forwarded-For': ip };
+      if (!chunked) headers['Content-Length'] = String(body.length);
+      const r = http.request({ host: '127.0.0.1', port, path: url, method: 'POST', headers }, (resp) => {
+        let s = ''; resp.on('data', (c) => { s += c; }); resp.on('end', () => resolveRes({ status: resp.statusCode, body: s }));
+      });
+      r.on('error', () => resolveRes({ status: 'socket-closed' }));
+      r.write(body.subarray(0, 100));
+      return { done, finish: () => { r.end(body.subarray(100)); return done; } };
+    };
+    const settle = () => new Promise((r) => setTimeout(r, 150));
+    try {
+      const a = open('1.1.1.1'); await settle();
+      assert.strictEqual(guard.inFlight(), 1, 'the first large upload takes a slot');
+      const b = open('1.1.1.1');
+      assert.strictEqual((await b.done).status, 429, 'a second large upload from the same address is refused at once');
+      const c = open('2.2.2.2', { chunked: true }); await settle();
+      assert.strictEqual(guard.inFlight(), 2, 'a streamed body of unknown size counts as large');
+      const d = open('3.3.3.3');
+      assert.strictEqual((await d.done).status, 503, 'server-wide cap reached: refused at once');
+      const small = open('3.3.3.3', { body: Buffer.from('{"ok":true}') });
+      assert.strictEqual((await small.finish()).status, 200, 'small requests are never held back');
+      const kb = open('3.3.3.3', { url: '/kb' });
+      assert.strictEqual((await kb.finish()).status, 200, 'the KB upload keeps its own gate');
+      assert.strictEqual((await a.finish()).status, 200, 'the admitted upload completes normally');
+      assert.strictEqual((await c.finish()).status, 200);
+      await settle();
+      assert.strictEqual(guard.inFlight(), 0, 'slots are released when uploads finish');
+      assert.strictEqual((await open('1.1.1.1').finish()).status, 200, 'the address can upload again');
+    } finally {
+      server.close();
+    }
+    // In the real server both guards are mounted before the JSON parser reads anything.
+    const src = fs.readFileSync(path.join(__dirname, '../src/index.ts'), 'utf8');
+    const parserAt = src.indexOf('defaultJsonParser(req, res, next)');
+    const limiterAt = src.indexOf("app.use('/api/v2/', generalApiLimiter)");
+    const guardAt = src.indexOf('app.use(createBodyLoadGuard(');
+    assert.ok(limiterAt > 0 && limiterAt < parserAt, 'the API limiter runs before body parsing');
+    assert.ok(guardAt > 0 && guardAt < parserAt, 'the load guard runs before body parsing');
+    assert.strictEqual(src.split("app.use('/api/v2/', generalApiLimiter)").length, 2, 'the limiter is mounted once (no double counting)');
+  });
+
+  await test('KYC upload: real file type from the bytes; HTML/SVG labelled as PDF refused; 7 MB cap', async () => {
+    const { readKycDocument } = require('../dist/utils/kycStorage');
+    const { readComplianceDocument } = require('../dist/services/PlivoComplianceService');
+    const b64 = (s) => Buffer.from(s, 'latin1').toString('base64');
+    const pdf = readKycDocument(`data:image/png;base64,${b64('%PDF-1.7 hello')}`);
+    assert.strictEqual(pdf.mimeType, 'application/pdf', 'the declared type is ignored; the bytes decide');
+    assert.strictEqual(pdf.ext, 'pdf');
+    assert.strictEqual(readKycDocument(b64('\x89PNG\r\n\x1a\n....')).mimeType, 'image/png', 'bare base64 works too');
+    assert.strictEqual(readKycDocument(`data:image/jpeg;base64,${b64('\xff\xd8\xff\xe0JFIF')}`).mimeType, 'image/jpeg');
+    const refused = (input) => { try { readKycDocument(input); return null; } catch (e) { return e; } };
+    for (const evil of [
+      `data:application/pdf;base64,${b64('<html><script>alert(1)</script></html>')}`,
+      `data:image/png;base64,${b64('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>')}`,
+      `data:application/pdf;base64,${b64('MZ\x90\x00 an exe')}`,
+      '', null, 'data:application/pdf;base64,',
+    ]) {
+      const e = refused(evil);
+      assert.ok(e && e.statusCode === 400 && e.code === 'INVALID_DOCUMENT', `refused with a 400: ${String(evil).slice(0, 40)}`);
+    }
+    const big = refused(`data:application/pdf;base64,${'A'.repeat(Math.ceil((7 * 1024 * 1024 * 4) / 3) + 100)}`);
+    assert.ok(big && big.statusCode === 413, 'over 7 MB is refused before decoding');
+    // The compliance upload uses the same byte check.
+    assert.throws(() => readComplianceDocument({ name: 'x.pdf', contentBase64: b64('<html></html>') }, 'GST certificate'), /PDF, PNG or JPEG/);
+    assert.strictEqual(readComplianceDocument({ name: 'x', contentBase64: b64('%PDF-1.4') }, 'GST certificate').name, 'x.pdf');
   });
 
   await test('CORS: ADMIN_ORIGIN lists several exact console origins; never a wildcard; PATCH allowed', async () => {

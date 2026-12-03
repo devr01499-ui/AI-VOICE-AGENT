@@ -36,6 +36,18 @@ test.describe('Dashboard Authentication Gate', () => {
     await expect(emailInput).toBeVisible();
   });
 
+  test('Signed-out tab title names the sign-in / sign-up screen, not the dashboard', async ({ page }) => {
+    for (const [path, title] of [
+      ['/login', 'Sign in — Claritiy Voice'],
+      ['/dashboard', 'Sign in — Claritiy Voice'],
+      ['/signup', 'Sign up — Claritiy Voice'],
+    ] as const) {
+      await page.goto(path);
+      await expect(page.getByPlaceholder('you@company.com')).toBeVisible();
+      await expect.poll(() => page.title()).toBe(title);
+    }
+  });
+
   test('Authenticated user can log in and view dashboard content', async ({ page }) => {
     // This is the only test that signs in against the real auth service. It runs only when a
     // dedicated test account is supplied; it never falls back to built-in credentials.

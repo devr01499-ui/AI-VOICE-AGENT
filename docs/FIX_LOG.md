@@ -1294,3 +1294,14 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
     - An agent saved as "Mizar" sends "Zubenelgenubi" in the real setup message to a fake Google socket.
 - **Docs:** RUNBOOK line 43 listed Razorpay events without `payment_link.*` (needed by proforma invoices) and contradicted the webhook section; both now agree, and extra ticked events are explained as harmless. BACKEND_UNUSED_REPORT said three KYC routes return 404; they exist (path lists in `routes/kyc.ts`).
 - **Not verifiable here:** a real call with each voice (needs the Gemini key, which is treated as compromised) and a real Razorpay refund. Owner steps are in PROGRESS.
+
+## fix/security-sweep (owner 2026-12-03: "check if someone can hack our website, send virus, send unnecessary loads; protect me from big competitors and fraud people")
+- **Method:** read-only probe of production from outside (headers, exposed files, source maps, CORS, auth, forged tokens and signatures, broken JSON); code review of uploads, sign-up, trial, chatbot, contact form, body parsing and dependencies. Full table: SECURITY_AUDIT.md section 5 (S16-S20, R1-R5).
+- **S16 Unreadable bodies → 400/413/415** (`utils/errorHandler.ts`). Root cause: body-parser errors carry `type`/`status` but no `code`, so they reached the 500 branch and logged a stack trace per request. Test failed on the old handler, passes now.
+- **S17 Large-body load guard** (`middleware/bodyLoadGuard.ts`, `index.ts`). Root cause: the 10 MB JSON parser ran on every route before auth and before the per-IP limiter, so memory use had no bound under parallel large posts. Bodies over 1 MB need a slot (8 server-wide, 2 per IP); `generalApiLimiter` moved before parsing.
+- **S18 KYC upload type and size** (`utils/kycStorage.ts`, new `utils/documentSniff.ts`, `PlivoComplianceService.ts`, `KycComplianceSettings.tsx`). Root cause: the declared data-URL type was stored as the file's content type. Bytes now decide (PDF/PNG/JPEG); 7 MB on both ends (8 MB could not fit the 10 MB request after base64).
+- **S19 CSP** in vercel.json (root, Frontend, Admin). Live pages checked in Chromium with the header injected: 0 violations, 0 console errors.
+- **S20 Root dependencies:** `npm audit fix` (axios 1.22.0 in the browser bundle); 9 left, none bundled (A4 prisma CLI, googleapis copy unused by the apps).
+- **Also:** signed-out /login and /signup tabs said "Dashboard — Claritiy Voice"; now "Sign in" / "Sign up" (App.tsx title effect; e2e dashboard-auth-gate).
+- **Tests:** `test_security_hardening.js` 21/21 (4 new tests), `test_rate_limiting.js` 7/7, `test_plivo_business.js` 5/5. Full gate: lint, typecheck, 3 builds, test:security 40/40, Playwright 210 passed / 1 skipped, admin 18/18.
+- **Not verifiable here:** real DDoS volume (needs Cloudflare, R1), whether the Supabase `kyc-documents` bucket is public (R4), CAPTCHA (R2). Owner step 56.

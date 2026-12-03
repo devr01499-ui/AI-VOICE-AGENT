@@ -6020,7 +6020,13 @@ export default function App() {
     const isAppPage = page === "dashboard" || page === "numbers_buy" || page === "not-found";
     // The Voice AI Index page sets its own title, description and canonical (hub vs topic).
     const pageOwnsMeta = page === "voice-ai-index";
-    if (!pageOwnsMeta) document.title = (!isAppPage && seo?.title) || titleMap[page] || "Claritiy Voice";
+    // Signed-out visitors on /login, /signup etc. see the sign-in screen, not the dashboard: the tab
+    // said "Dashboard — Claritiy Voice" there (security sweep 2026-12-03).
+    const onSignInScreen = page === "dashboard" && !authLoading && !session;
+    const signInTitle = /signup|register/.test(window.location.pathname) || window.location.search.includes("mode=signup")
+      ? "Sign up — Claritiy Voice"
+      : "Sign in — Claritiy Voice";
+    if (!pageOwnsMeta) document.title = onSignInScreen ? signInTitle : (!isAppPage && seo?.title) || titleMap[page] || "Claritiy Voice";
 
     // Update meta description
     let metaDesc = document.querySelector("meta[name='description']");
@@ -6083,7 +6089,7 @@ export default function App() {
       });
       document.head.appendChild(appScript);
     }
-  }, [page, currentTopicId, currentIndustryId, currentContentId]);
+  }, [page, currentTopicId, currentIndustryId, currentContentId, session, authLoading]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session: currentSession }, error: authError }) => {

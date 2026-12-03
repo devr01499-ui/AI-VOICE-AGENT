@@ -237,8 +237,9 @@ export function KycComplianceSettings({ onStatusChange }: { onStatusChange?: (st
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 8 * 1024 * 1024) {
-      setGstError('File size exceeds 8MB limit. Please upload a smaller document.');
+    // 7 MB: the file travels base64-encoded (a third larger) inside the server's 10 MB request limit.
+    if (file.size > 7 * 1024 * 1024) {
+      setGstError('File size exceeds 7MB limit. Please upload a smaller document.');
       return;
     }
 
