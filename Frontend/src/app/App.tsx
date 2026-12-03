@@ -5516,7 +5516,17 @@ function DashboardPage({ session }: { session: Session }) {
         try { sessionStorage.setItem(AUTH_NOTICE_KEY, msg); } catch { /* private mode */ }
         supabase.auth.signOut().catch(() => {}).finally(() => { window.location.assign('/signup'); });
       }
-    }); 
+      // A suspended account, or a team member of a suspended workspace: every request is refused,
+      // so explain it on the sign-in page instead of showing raw codes on a broken dashboard.
+      const code = String(err?.message);
+      if (code === 'ACCOUNT_SUSPENDED' || code === 'WORKSPACE_SUSPENDED') {
+        const msg = code === 'WORKSPACE_SUSPENDED'
+          ? 'The workspace you belong to has been suspended. Please contact its owner or support@claritiy.com.'
+          : 'Your account has been suspended. Please contact support@claritiy.com.';
+        try { sessionStorage.setItem(AUTH_NOTICE_KEY, msg); } catch { /* private mode */ }
+        supabase.auth.signOut().catch(() => {}).finally(() => { window.location.assign('/login'); });
+      }
+    });
     fetchAgents().then(data => {
       setApiAgents(data);
       localStorage.setItem('cache_api_agents', JSON.stringify(data));

@@ -23,8 +23,13 @@ export const json = (route: Route, status: number, body: unknown) =>
 /** Standard API envelope used by the backend: { success, data }. */
 export const ok = (route: Route, data: unknown) => json(route, 200, { success: true, data });
 
-export async function loginAsTestUser(page: Page): Promise<void> {
-  await page.addInitScript((user) => {
+/** `once`: plant the session on the first page load only, so a sign-out by the app sticks. */
+export async function loginAsTestUser(page: Page, opts: { once?: boolean } = {}): Promise<void> {
+  await page.addInitScript(({ user, once }) => {
+    if (once) {
+      if (window.sessionStorage.getItem('e2e-session-planted')) return;
+      window.sessionStorage.setItem('e2e-session-planted', '1');
+    }
     const exp = Math.floor(Date.now() / 1000) + 3600;
     const b64 = (o: unknown) => btoa(JSON.stringify(o)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
     const accessToken = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, exp, role: 'authenticated', email: user.email, aud: 'authenticated' })}.e2e-signature`;
@@ -47,7 +52,7 @@ export async function loginAsTestUser(page: Page): Promise<void> {
     };
     window.localStorage.setItem('claritiy_voice_supabase_auth_token', JSON.stringify(session));
     window.localStorage.setItem('token', accessToken);
-  }, TEST_USER);
+  }, { user: TEST_USER, once: Boolean(opts.once) });
 }
 
 /**
