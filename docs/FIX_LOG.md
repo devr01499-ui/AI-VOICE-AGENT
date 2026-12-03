@@ -1305,3 +1305,13 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
 - **Also:** signed-out /login and /signup tabs said "Dashboard — Claritiy Voice"; now "Sign in" / "Sign up" (App.tsx title effect; e2e dashboard-auth-gate).
 - **Tests:** `test_security_hardening.js` 21/21 (4 new tests), `test_rate_limiting.js` 7/7, `test_plivo_business.js` 5/5. Full gate: lint, typecheck, 3 builds, test:security 40/40, Playwright 210 passed / 1 skipped, admin 18/18.
 - **Not verifiable here:** real DDoS volume (needs Cloudflare, R1), whether the Supabase `kyc-documents` bucket is public (R4), CAPTCHA (R2). Owner step 56.
+
+## fix/resale-abuse (owner 2026-12-03: "people take one paid account and create sub accounts by themselves through coding and sell that; check for any error from our end")
+- **Method:** traced every way one paid account could become many: carrier sub-account creation, carrier credentials in responses, team invites, API keys, workspace switching, minute/plan transfers, admin-tier escalation, founder-email look-alikes, suspension reach. Table: SECURITY_AUDIT.md section 6 (S21-S24, O1-O3).
+- **S21 Suspended workspace closed to its members** (`middleware/auth.ts`). Root cause: suspension compared only `userProfile.accountStatus`, the signed-in member's own row.
+- **S22 Plan gates read the workspace owner** (`middleware/planValidation.ts`, `workspaceOwnerOf`). Root cause: `req.user || findUnique(workspaceId)`; `req.user` is always set by requireAuth, so the owner was never read for members.
+- **S23 Shared-login detector** (`services/SharedLoginMonitor.ts`, hooked in requireAuth). Flags staff risk "high"; never blocks.
+- **S24 Carrier sub-account ID removed from customer responses** (`routes/kyc.ts`, `KycComplianceSettings.tsx`).
+- **Dashboard:** a suspended owner or a member of a suspended workspace is signed out and told why on the sign-in page (App.tsx profile error handler; raw codes were shown before). e2e workspace-suspended.spec.ts (2 tests, both failed on the old code).
+- **Tests:** test_auth_session_resolver 12/12 (3 new, all failed on the old code); test_security_hardening 22/22. Full gate: lint, typecheck, 3 builds, test:security 40/40, Playwright 212 passed / 1 skipped, admin 18/18.
+- **Owner decisions:** seat/agent/API-key caps per plan (O1), white-label pages (O2), Terms wording (O3). Owner step 57.

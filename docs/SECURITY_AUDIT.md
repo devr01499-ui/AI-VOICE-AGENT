@@ -90,3 +90,29 @@ Owner question: "can someone hack our website, send a virus, send unnecessary lo
 - R3 **Trial abuse:** one person with several Google accounts can buy the ₹1 trial once per account. If it happens, switch the trial off in Admin → Control Panel → plans ("can be bought"). Claude can add a once-per-payer check (card/UPI) if wanted.
 - R4 **KYC storage bucket:** certificates are saved with `getPublicUrl`. In Supabase → Storage, check whether `kyc-documents` is public. If it is, anyone with a link can open a certificate. Making it private needs a short-lived signed-link endpoint first (ask Claude) so "View Uploaded Certificate" keeps working. Also, if the upload fails, the code still stores a link to a file that does not exist (kept so KYC is not blocked; Render log shows "Supabase Storage: Error uploading").
 - R5 Key rotation (P0, open since Phase 12) and steps 20–23 above remain the most important items.
+
+## 6. Account resale / sub-account abuse sweep 2026-12-03 (branch fix/resale-abuse)
+
+Owner concern: "some people take one paid account and create sub accounts by themselves through coding and sell that to other people".
+
+**Fixed**
+
+| # | Severity | Finding | Fix | Proof |
+|---|---|---|---|---|
+| S21 | High | **A suspended account's team kept working.** `requireAuth` checked only the signed-in person's own status, so when staff suspended a reseller, every person it had added as a team member kept using that workspace with their own login. | Members of a suspended workspace get 403 `WORKSPACE_SUSPENDED` (the owner's status is read with the workspace lookup that already ran). | test_auth_session_resolver "team members of a SUSPENDED workspace…" (failed on the old code) |
+| S22 | High | **Plan gates judged the wrong account.** `requireActivePlan`, `requireCallingMinutes`, `requireAgentQuota`, `requireActivePlanOrBYOK` used `req.user` (the member) instead of the workspace owner: a restricted workspace could still pass the calling gate through a member, and members of a paying workspace were judged by their own free account. | `workspaceOwnerOf()` reads the owner (no extra query when the owner calls). | test "plan and calling gates judge the WORKSPACE OWNER…" (failed on the old code) |
+| S23 | Medium | **Shared / sold logins went unnoticed.** | `SharedLoginMonitor`: one login seen from 5 different networks (/24, /48) within 30 minutes sets the customer's staff risk to "high" with a note → Admin → Overview "Needs Attention" and the customer page (Suspend is there). Never blocks, never overrides staff, silenced per account by the tag `shared-login-ok`; only the count is stored. | test "one login used from 5 networks…" |
+| S24 | Medium | **Carrier sub-account ID sent to customers** (`subAccountAuthId` / `authId` in three KYC responses): half of a carrier login, useful only to someone trying to go around Claritiy. | Responses send `hasCarrierAccount` (yes/no); the dashboard only needed that. | test "Customers never receive the carrier sub-account ID…" |
+
+**Checked, already safe**
+- No customer route creates carrier sub-accounts; creation happens only inside KYC/number flows, once per user (unique `user_id` on both carrier tables, concurrent requests merged). Carrier auth tokens are encrypted and never returned.
+- One phone number per account (atomic slot), one call at a time per plan, prepaid minutes, carrier KYC bound to the account holder: a reseller cannot host many clients' lines on one account.
+- Team: one workspace per person; a paying account cannot be pulled into another workspace.
+- Suspension also stops the account's API keys; restricted accounts' keys are read-only.
+- No route moves minutes or plans between accounts; no plan, custom plan or purchase can grant account type `admin` (unlimited); founder-email look-alikes (dots, +tags) are refused as duplicates.
+- Terms §4 already forbid an "intermediary layer on top of the Services", sharing credentials/API keys, and limit use to internal business purposes.
+
+**Owner decisions (not changed without you)**
+- O1 Plans have **no limit on team members, agents or API keys**. A seat/agent cap per plan is the strongest remaining anti-resale control. Suggested: team members Trial 1 / Starter 2 / Startup 3 / Growth 5 / Enterprise 10; agents 1 / 3 / 5 / 15 / 50; API keys 5. Tell Claude the numbers (existing accounts over a limit keep what they have; only new additions are refused).
+- O2 The website has two pages titled "Deployable white-label AI voice agent" and "White-label AI voice agent business model" (/voice-ai-index). They don't offer reselling, but their titles attract resellers through search. Keep, rename or remove?
+- O3 Lawyer: add an explicit "no resale, sub-licensing or account sharing; one login per person" sentence to Terms §4 and the right to suspend without refund for it.
