@@ -4,6 +4,7 @@ import { env } from '../config/env';
 import { PlivoService } from '../core/telephony/PlivoService';
 import { PhoneNumberActivationService } from './PhoneNumberActivationService';
 import { NotificationService } from './NotificationService';
+import { sniffDocumentMime, extensionFor } from '../utils/documentSniff';
 
 /**
  * Plivo India numbers are for registered businesses only (owner decision 2026-11-19). Plivo
@@ -26,12 +27,9 @@ export function readComplianceDocument(input: any, label: string): { name: strin
   const buffer = Buffer.from(b64, 'base64');
   if (buffer.length === 0) throw new ComplianceInputError(`${label} is empty.`);
   if (buffer.length > MAX_COMPLIANCE_FILE_BYTES) throw new ComplianceInputError(`${label} is larger than 3 MB.`);
-  let mimeType = '';
-  if (buffer.subarray(0, 5).toString('latin1') === '%PDF-') mimeType = 'application/pdf';
-  else if (buffer[0] === 0x89 && buffer.subarray(1, 4).toString('latin1') === 'PNG') mimeType = 'image/png';
-  else if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) mimeType = 'image/jpeg';
+  const mimeType = sniffDocumentMime(buffer);
   if (!mimeType) throw new ComplianceInputError(`${label} must be a PDF, PNG or JPEG file.`);
-  const ext = mimeType === 'application/pdf' ? 'pdf' : mimeType === 'image/png' ? 'png' : 'jpg';
+  const ext = extensionFor(mimeType);
   const safeName = String(input?.name || label).replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 80) || label;
   return { name: /\.[a-z]{3,4}$/i.test(safeName) ? safeName : `${safeName}.${ext}`, mimeType, buffer };
 }

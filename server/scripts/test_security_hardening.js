@@ -210,6 +210,32 @@ async function main() {
     }
   });
 
+  await test('KYC upload: real file type from the bytes; HTML/SVG labelled as PDF refused; 8 MB cap', async () => {
+    const { readKycDocument } = require('../dist/utils/kycStorage');
+    const { readComplianceDocument } = require('../dist/services/PlivoComplianceService');
+    const b64 = (s) => Buffer.from(s, 'latin1').toString('base64');
+    const pdf = readKycDocument(`data:image/png;base64,${b64('%PDF-1.7 hello')}`);
+    assert.strictEqual(pdf.mimeType, 'application/pdf', 'the declared type is ignored; the bytes decide');
+    assert.strictEqual(pdf.ext, 'pdf');
+    assert.strictEqual(readKycDocument(b64('\x89PNG\r\n\x1a\n....')).mimeType, 'image/png', 'bare base64 works too');
+    assert.strictEqual(readKycDocument(`data:image/jpeg;base64,${b64('\xff\xd8\xff\xe0JFIF')}`).mimeType, 'image/jpeg');
+    const refused = (input) => { try { readKycDocument(input); return null; } catch (e) { return e; } };
+    for (const evil of [
+      `data:application/pdf;base64,${b64('<html><script>alert(1)</script></html>')}`,
+      `data:image/png;base64,${b64('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>')}`,
+      `data:application/pdf;base64,${b64('MZ\x90\x00 an exe')}`,
+      '', null, 'data:application/pdf;base64,',
+    ]) {
+      const e = refused(evil);
+      assert.ok(e && e.statusCode === 400 && e.code === 'INVALID_DOCUMENT', `refused with a 400: ${String(evil).slice(0, 40)}`);
+    }
+    const big = refused(`data:application/pdf;base64,${'A'.repeat(Math.ceil((8 * 1024 * 1024 * 4) / 3) + 100)}`);
+    assert.ok(big && big.statusCode === 413, 'over 8 MB is refused before decoding');
+    // The compliance upload uses the same byte check.
+    assert.throws(() => readComplianceDocument({ name: 'x.pdf', contentBase64: b64('<html></html>') }, 'GST certificate'), /PDF, PNG or JPEG/);
+    assert.strictEqual(readComplianceDocument({ name: 'x', contentBase64: b64('%PDF-1.4') }, 'GST certificate').name, 'x.pdf');
+  });
+
   await test('CORS: ADMIN_ORIGIN lists several exact console origins; never a wildcard; PATCH allowed', async () => {
     const { isAllowedCorsOrigin, adminOriginsFrom } = require('../dist/config/cors');
     const cfg = { nodeEnv: 'production', adminOrigin: 'https://claritiy-admin-abc123.vercel.app/ , https://admin.claritiy.com, *.vercel.app, not a url' };
