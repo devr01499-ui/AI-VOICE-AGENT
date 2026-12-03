@@ -432,7 +432,8 @@ router.get('/documents', requireAuth, requireActivePlan, async (req, res, next) 
         kycSource: summary.source,
         kycCallsBlocked: summary.callsBlocked,
         isFullyVerified,
-        subAccountAuthId: subAccount?.authId || null,
+        // Whether a carrier account exists; its ID is never sent to customers (resale sweep 2026-12-03).
+        hasCarrierAccount: Boolean(subAccount?.authId),
         documents: documentList,
       },
     });
@@ -1199,7 +1200,7 @@ router.post(['/initiate-session', '/start'], requireAuth, requireRole(['admin'])
       success: true,
       data: {
         redirectUrl,
-        subAccountAuthId: subAccount.authId,
+        hasCarrierAccount: true,
         confirmationMessage: "Your KYC verification is being processed. Complete the verification steps on the hosted portal.",
         status: "pending",
       },
@@ -1281,8 +1282,7 @@ router.get('/status', requireAuth, requireActivePlan, async (req, res, next) => 
     res.json({
       success: true,
       data: {
-        authId: sub?.authId ?? null,
-        subAccountId: sub?.authId ?? null,
+        hasCarrierAccount: Boolean(sub?.authId),
         overallStatus: summary.status,
         kycStatus: summary.status,
         isVerified: summary.status === 'verified',
