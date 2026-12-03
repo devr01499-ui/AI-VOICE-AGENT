@@ -80,7 +80,7 @@ Defects found during this search (not dead code, but broken):
 | `POST /api/v2/calls/outbound` | Public API for API-key customers (documented on the Docs page) |
 
 ## 4. Frontend calls with no backend route
-- `KycComplianceSettings.tsx` → `/api/v2/kyc/initiate-session`, `/api/v2/kyc/digilocker/initiate`, `/api/v2/kyc/digilocker/verify`: these return 404 (Phase 7).
+- `KycComplianceSettings.tsx` → `/api/v2/kyc/initiate-session`, `/api/v2/kyc/digilocker/initiate`, `/api/v2/kyc/digilocker/verify`: resolved. All three exist in `server/src/routes/kyc.ts` (declared as path lists, e.g. `['/digilocker/initiate', '/aadhaar/initiate']`); confirmed by the 2026-12-02 route contract check.
 - `/api/v2/sandbox/test-stream` is a WebSocket, not an HTTP route; its handler was not checked (Phase 3/4).
 
 ## 5. Phase 13 outcome (2026-11-18): what was removed, what was kept and why

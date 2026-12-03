@@ -23,6 +23,10 @@ import { TextModelError, generateText, sanitizeChatHistory } from '../services/a
 import { enhancePrompt, PromptCoachEnhanceRequestSchema, PromptCoachInputError } from '../services/PromptCoachService';
 import { runTestLab, listTestLabRuns, getTestLabRun, TestLabInputError } from '../services/TestLabService';
 import { routingConfigProblem } from '../runtime/callRouting';
+import { GEMINI_VOICES, resolveVoiceName } from '../config/geminiVoices';
+
+/** A saved voice is always one of Google's 30 voices (old names map to the voice their preview used). */
+const storedVoice = <T>(v: T): T | string => (typeof v === 'string' && v.trim() ? resolveVoiceName(v) : v);
 
 const router = Router();
 
@@ -188,7 +192,7 @@ If you have enough information, output ONLY a valid JSON object (no markdown for
   "languageMode": "auto"
 }
 
-Notes for systemVoice: choose one of Puck, Aoede, Charon, Fenrir, Kore, Leda, Orus, Zephyr, Callirhoe, Autonoe, Enceladus, Iapetus, Umbriel, Algieba, Despina, Erinome, Algenib, Rasalgethi, Laomedeia, Achernar, Alnilam, Schedar, Gacrux, Pulcherrima, Achird, Adara, Castor, Deneb, Eltanin, Mizar.
+Notes for systemVoice: choose one of ${GEMINI_VOICES.map((v) => v.name).join(', ')}.
 Notes for languageMode: choose one of auto, en, hi, bn, kn, ml, gu, ta, zh, ar matching the user's requested language (e.g. ta for Tamil, hi for Hindi, en for English).
 DO NOT wrap the JSON in markdown blocks. Output the raw JSON object string when ready, otherwise output conversational text.`;
 
@@ -611,8 +615,8 @@ router.post(
           // workspaceId is never taken from the client (zero client trust).
           workspaceId: null,
           model: model || null,
-          voiceName: voiceName || null,
-          systemVoice: systemVoice || voiceName || 'Puck',
+          voiceName: voiceName ? storedVoice(voiceName) : null,
+          systemVoice: resolveVoiceName(systemVoice || voiceName),
           temperature: safeTemp,
           systemPrompt: systemPrompt || null,
           firstMessage: syncedFirstMessage,
@@ -792,8 +796,8 @@ router.put(
             tags: storeTags(tags)
           }),
           ...(model !== undefined && { model }),
-          ...(voiceName !== undefined && { voiceName, systemVoice: voiceName }),
-          ...(systemVoice !== undefined && { systemVoice, voiceName: systemVoice }),
+          ...(voiceName !== undefined && { voiceName: storedVoice(voiceName), systemVoice: storedVoice(voiceName) }),
+          ...(systemVoice !== undefined && { systemVoice: storedVoice(systemVoice), voiceName: storedVoice(systemVoice) }),
           ...(temperature !== undefined && { temperature: safeTemp }),
           ...(systemPrompt !== undefined && { systemPrompt }),
           ...(syncedFirstMessage !== undefined && { firstMessage: syncedFirstMessage }),

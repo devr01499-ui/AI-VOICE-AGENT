@@ -29,6 +29,7 @@ import { getCallableSecondsRemaining } from '../../utils/balanceUtils';
 import { resolveCallRouting, buildRoutingTools, buildRoutingPrompt, type ResolvedRouting, type AgentRoute, type HumanRoute } from '../../runtime/callRouting';
 import { CallTransferService, type HumanTransferResult } from '../../services/CallTransferService';
 import { WhatsAppService } from '../../services/whatsapp/WhatsAppService';
+import { resolveVoiceName } from '../../config/geminiVoices';
 
 /** Context given to an AI specialist that takes over a live call (agent_transfer). */
 export interface HandoffContext { fromAgentName: string; summary: string; transcript: string }
@@ -421,9 +422,9 @@ export class CallOrchestrator extends EventEmitter {
 
       const rawConfig = JSON.parse(agent.agentConfig || '{}') as any;
 
-      const voiceName = agent.voiceName || rawConfig.voice || rawConfig.voice_config?.voice || 'Puck';
-      const validVoices = ['alloy', 'echo', 'fable', 'onyx', 'shimmer', 'puck', 'charon', 'fenrir', 'kore', 'aoede'];
-      const finalVoice = validVoices.includes(voiceName.toLowerCase()) ? voiceName : 'Puck';
+      // Same choice as the voice session itself (systemVoice first), resolved to one of Google's 30
+      // voices (config/geminiVoices.ts). The old 10-name list turned 20 valid voices into Puck here.
+      const finalVoice = resolveVoiceName(agent.systemVoice || agent.voiceName || rawConfig.voice || rawConfig.voice_config?.voice);
 
       const llmProvider = rawConfig.llm?.provider || 
         ((env.GEMINI_API_KEY || env.GOOGLE_API_KEY) ? 'gemini' : 'openai');

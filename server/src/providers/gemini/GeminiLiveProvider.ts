@@ -23,6 +23,7 @@ import { callTimingTracker } from '../../utils/CallTimingTracker';
 import { buildFinalSystemInstruction } from '../../utils/systemInstructionBuilder';
 import { getCallableSecondsRemaining } from '../../utils/balanceUtils';
 import { EncryptionService } from '../../utils/EncryptionService';
+import { resolveVoiceName } from '../../config/geminiVoices';
 import { GoogleUsageMetadata, LiveUsageTally, recordLiveUsage } from '../../services/usage/GeminiUsageMeter';
 
 /** Sampling temperature for every live call (audit #143). */
@@ -659,22 +660,9 @@ export class GeminiLiveProvider implements IRealtimeProvider {
 
       const agentVoiceMapping = systemVoiceVal || callData.agent?.voice || config.voice || "Puck";
 
-      // Map voices: OpenAI legacy aliases → Gemini equivalents; all 30 Gemini library voices
-      // map to themselves (correct PascalCase). Fallback passes the value through as-is.
-      const voiceNameMap: Record<string, string> = {
-        // Legacy OpenAI voice aliases
-        alloy: 'Aoede', echo: 'Fenrir', fable: 'Fenrir', onyx: 'Kore', shimmer: 'Aoede',
-        // All 30 canonical Gemini voice names (lowercase → PascalCase)
-        puck: 'Puck', charon: 'Charon', fenrir: 'Fenrir', kore: 'Kore', aoede: 'Aoede',
-        leda: 'Leda', orus: 'Orus', zephyr: 'Zephyr', callirhoe: 'Callirhoe',
-        autonoe: 'Autonoe', enceladus: 'Enceladus', iapetus: 'Iapetus', umbriel: 'Umbriel',
-        algieba: 'Algieba', despina: 'Despina', erinome: 'Erinome', algenib: 'Algenib',
-        rasalgethi: 'Rasalgethi', laomedeia: 'Laomedeia', achernar: 'Achernar',
-        alnilam: 'Alnilam', schedar: 'Schedar', gacrux: 'Gacrux', pulcherrima: 'Pulcherrima',
-        achird: 'Achird', adara: 'Adara', castor: 'Castor', deneb: 'Deneb',
-        eltanin: 'Eltanin', mizar: 'Mizar',
-      };
-      const geminiVoice = voiceNameMap[agentVoiceMapping.toLowerCase()] || agentVoiceMapping;
+      // One of Google's 30 voices in its exact spelling (config/geminiVoices.ts). Old names map to the
+      // voice their preview used; anything unknown is the default voice, never sent to Google as-is.
+      const geminiVoice = resolveVoiceName(agentVoiceMapping);
 
       let speechSettings: any = {};
       if (callData.agent && callData.agent.agentConfig) {

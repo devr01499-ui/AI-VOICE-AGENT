@@ -1256,3 +1256,41 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
     - The only URLs in its code are links inside comments.
   - Only `server/package-lock.json` changed, and only for this one package.
   - Afterwards `npm audit` reports 0 vulnerabilities, and `prisma validate` and `prisma generate` work.
+
+## fix/detective-audit (owner 2026-12-02: "find even a single small error", then "check the sync between frontend, backend, admin panel, razorpay, gemini, vobiz, plivo")
+- **Checks run (sync):**
+  - Every `/api/v2` call in the customer app (137) and the admin console (135) was matched against the server routes with its HTTP method. All exist; the few flags were checker artefacts, checked by hand.
+  - Razorpay: the events the webhook acts on vs the 20 subscribed (unhandled ones answer 200); website prices vs `config/plans.ts`; the effective-rate claim.
+  - Gemini: model names (one source), and voice names against Google's current docs.
+  - Carriers: every callback URL the server gives Vobiz/Plivo (answer, status, hangup, transfer, recording, compliance, WhatsApp) matches a route; the stream format is `audio/x-l16` at 16000 Hz on both carriers.
+  - Customer-visible text has no carrier names (bundle and server error messages).
+  - A click-every-button sweep of all 17 dashboard sections (stubbed backend; console errors, React warnings and uncaught errors recorded as they happen):
+    - At 390 px: 401 clicks, none.
+    - At 1440 px: all 17 sections, none. Integrations was only partly clicked: the run hit its 25-minute limit while buttons behind open dialogs waited out their click timeouts.
+- **Defect 1 - Razorpay refund applied twice (money and minutes).**
+  - Root cause: an admin refund marks the payment refunded, takes the purchased minutes back and keeps or ends the plan as the admin chose. Razorpay then sends `refund.processed`, and the webhook:
+    - added the amount again (`refundedAmount` = 2 x the payment);
+    - took the minutes back a second time under another idempotency key, so the customer lost minutes they had from elsewhere;
+    - ended the plan the admin had chosen to keep.
+  - Fix (`routes/razorpayWebhook.ts`):
+    - The webhook uses Razorpay's running total `payment.amount_refunded` instead of adding.
+    - It changes nothing when that total is already recorded.
+    - It leaves a refund in `refund_pending` to the admin flow, which owns it.
+  - Test: `test_admin_panel.js` A4b drives the real admin refund route and then the real webhook. It failed before ("admin flow owns an in-flight refund") and passes after. Admin panel 17/17, audit batch 6 11/11, billing 21/21 and webhook replay all pass.
+- **Defect 2 - five voices the dashboard offered do not exist at Google, and one was misspelled.**
+  - Root cause: Adara, Castor, Deneb, Eltanin and Mizar are not Gemini voices, and Google spells Callirrhoe with "rr".
+    - Their preview recordings were made with the real voices Sadachbia, Sadaltager, Vindemiatrix, Sulafat, Zubenelgenubi and Callirrhoe (`generate_previews.py` in 8b0487d).
+    - So the preview played one voice while the call sent an invalid name to Google.
+  - Root cause, genders: the lists had 4 wrong genders (Achernar and Gacrux are female; Algieba and Schedar are male; source: Google Chirp 3 HD docs).
+  - Root cause, descriptions: the three dashboard lists described the same voice differently.
+  - Fix:
+    - One catalog of 30 voices with Google's names, genders and style words: `server/src/config/geminiVoices.ts`, mirrored in `Frontend/src/app/data/voices.ts`.
+    - The three dashboard lists now come from it, and the six preview files are renamed to the real names.
+    - The server resolves every voice before Google sees it (`resolveVoiceName`) and stores real names on save. Old saved names map to the voice their preview played; unknown names become Puck.
+    - `CallOrchestrator` had a 10-name list that turned 20 valid voices into Puck in its config and logs; it now uses the same resolver.
+  - Test: `test_model_resolver.js` (`npm run test:gemini-models`, part of `test:security`):
+    - The dashboard and server lists must be identical, and every voice needs a preview file.
+    - The fake names must not be offered.
+    - An agent saved as "Mizar" sends "Zubenelgenubi" in the real setup message to a fake Google socket.
+- **Docs:** RUNBOOK line 43 listed Razorpay events without `payment_link.*` (needed by proforma invoices) and contradicted the webhook section; both now agree, and extra ticked events are explained as harmless. BACKEND_UNUSED_REPORT said three KYC routes return 404; they exist (path lists in `routes/kyc.ts`).
+- **Not verifiable here:** a real call with each voice (needs the Gemini key, which is treated as compromised) and a real Razorpay refund. Owner steps are in PROGRESS.

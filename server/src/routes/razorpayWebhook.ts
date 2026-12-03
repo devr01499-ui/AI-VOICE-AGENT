@@ -191,7 +191,26 @@ async function handleRefundProcessed(payload: any): Promise<void> {
     logger.warn('[RAZORPAY_WEBHOOK] refund for a payment we have no record of', { paymentId });
     return;
   }
-  const refundedAmount = Number(tx.refundedAmount || 0) + Number(refundEntity.amount || 0) / 100;
+  // An admin refund (admin console) records the payment, minutes and plan decision itself; while it
+  // is in flight (refund_pending) or once recorded, this event must not apply it a second time
+  // (detective audit 2026-12-02: refundedAmount doubled, minutes were taken twice and the plan the
+  // admin kept was ended).
+  if (tx.status === 'refund_pending') {
+    logger.info('[RAZORPAY_WEBHOOK] refund belongs to an admin refund in progress; left to it', { paymentId });
+    return;
+  }
+  // Razorpay sends the payment's running total (amount_refunded); use it so a refund already
+  // recorded is never added again. Without it, add this refund once (each event id is applied once).
+  const before = Number(tx.refundedAmount || 0);
+  const runningTotalPaise = Number(payload?.payment?.entity?.amount_refunded);
+  let refundedAmount = Number.isFinite(runningTotalPaise) && runningTotalPaise > 0
+    ? Math.max(before, runningTotalPaise / 100)
+    : before + Number(refundEntity.amount || 0) / 100;
+  if (tx.amount != null) refundedAmount = Math.min(refundedAmount, Number(tx.amount));
+  if (refundedAmount <= before + 0.001) {
+    logger.info('[RAZORPAY_WEBHOOK] refund already recorded; nothing to change', { paymentId, refundedAmount: before });
+    return;
+  }
   const fully = tx.amount != null && refundedAmount + 0.001 >= Number(tx.amount);
   await prisma.paymentTransaction.update({
     where: { id: tx.id },
@@ -204,7 +223,7 @@ async function handleRefundProcessed(payload: any): Promise<void> {
   // A full refund also ends the plan, so the number is released after the usual grace period.
   if (tx.planName === 'phone_number') return;
   const credit = await prisma.minutesLedger.findUnique({ where: { idempotencyKey: `plan_purchase_${paymentId}` } });
-  const thisRefundInr = Number(refundEntity.amount || 0) / 100;
+  const thisRefundInr = refundedAmount - before;
   if (credit && credit.deltaSeconds > 0 && tx.amount && thisRefundInr > 0) {
     const share = Math.min(1, thisRefundInr / Number(tx.amount));
     const target = Math.round(credit.deltaSeconds * share);
