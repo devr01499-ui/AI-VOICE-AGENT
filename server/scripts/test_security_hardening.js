@@ -172,6 +172,44 @@ async function main() {
     assert.ok(fs.readFileSync(path.join(__dirname, '../src/index.ts'), 'utf8').includes('< 60_000) return;'), 'the per-origin warning stays rate-limited');
   });
 
+  await test('Broken or over-size request bodies get 400/413, never a logged 500 (log-flood guard)', async () => {
+    const express = require('express');
+    const { errorHandler } = require('../dist/utils/errorHandler');
+    const { logger } = require('../dist/utils/logger');
+    const errors = [];
+    const origError = logger.error;
+    logger.error = (msg) => errors.push(msg);
+    const app = express();
+    app.use(express.json({ limit: '1kb' }));
+    app.post('/x', (req, res) => res.json({ ok: true }));
+    app.use(errorHandler);
+    const server = app.listen(0);
+    const port = server.address().port;
+    const post = (body, type = 'application/json', extra = {}) => new Promise((resolve, reject) => {
+      const r = http.request({ host: '127.0.0.1', port, path: '/x', method: 'POST', headers: { 'Content-Type': type, ...extra } }, (resp) => {
+        let s = ''; resp.on('data', (c) => { s += c; }); resp.on('end', () => resolve({ status: resp.statusCode, body: JSON.parse(s) }));
+      });
+      r.on('error', reject); r.end(body);
+    });
+    try {
+      const broken = await post('{"a":');
+      assert.strictEqual(broken.status, 400, 'broken JSON is the caller\'s fault');
+      assert.strictEqual(broken.body.error.code, 'INVALID_JSON');
+      const big = await post(JSON.stringify({ a: 'x'.repeat(5000) }));
+      assert.strictEqual(big.status, 413, 'an over-size body is refused as too large');
+      assert.strictEqual(big.body.error.code, 'PAYLOAD_TOO_LARGE');
+      const enc = await post('{}', 'application/json', { 'Content-Encoding': 'bogus' });
+      assert.strictEqual(enc.status, 415, 'an unknown encoding is refused');
+      const ok = await post('{"a":1}');
+      assert.strictEqual(ok.status, 200, 'a good body still works');
+      assert.deepStrictEqual(errors, [], 'nothing reaches the error log');
+      for (const r of [broken, big, enc]) assert.ok(!JSON.stringify(r.body).includes('at '), 'no stack trace in the answer');
+    } finally {
+      logger.error = origError;
+      server.close();
+    }
+  });
+
   await test('CORS: ADMIN_ORIGIN lists several exact console origins; never a wildcard; PATCH allowed', async () => {
     const { isAllowedCorsOrigin, adminOriginsFrom } = require('../dist/config/cors');
     const cfg = { nodeEnv: 'production', adminOrigin: 'https://claritiy-admin-abc123.vercel.app/ , https://admin.claritiy.com, *.vercel.app, not a url' };
