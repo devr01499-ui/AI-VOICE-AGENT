@@ -3,8 +3,8 @@ import { logger } from './logger';
 import { AppError } from '../types/errors';
 import { sniffDocumentMime, extensionFor, type DocumentMime } from './documentSniff';
 
-/** The dashboard refuses files over 8 MB before upload; the server enforces the same limit. */
-export const MAX_KYC_FILE_BYTES = 8 * 1024 * 1024;
+/** The dashboard refuses files over 7 MB before upload (base64 of 7 MB fits the 10 MB request limit); the server enforces the same. */
+export const MAX_KYC_FILE_BYTES = 7 * 1024 * 1024;
 
 /**
  * Decodes an uploaded KYC document (a data: URL or bare base64) and checks its REAL type from the
@@ -16,7 +16,7 @@ export function readKycDocument(base64Data: unknown): { buffer: Buffer; mimeType
   const raw = typeof base64Data === 'string' ? base64Data.replace(/^data:[^,]*;base64,/, '') : '';
   // Size from the base64 length first, so an oversized string is refused without decoding it.
   if (raw.length > Math.ceil((MAX_KYC_FILE_BYTES * 4) / 3) + 4) {
-    throw new AppError(413, 'DOCUMENT_TOO_LARGE', 'The document is larger than 8 MB. Please upload a smaller PDF, PNG or JPEG.');
+    throw new AppError(413, 'DOCUMENT_TOO_LARGE', 'The document is larger than 7 MB. Please upload a smaller PDF, PNG or JPEG.');
   }
   const buffer = Buffer.from(raw, 'base64');
   if (buffer.length === 0) throw new AppError(400, 'INVALID_DOCUMENT', 'The document file is empty. Please upload a PDF, PNG or JPEG.');
