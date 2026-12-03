@@ -146,8 +146,14 @@ async function main() {
       assert.strictEqual(v['X-Content-Type-Options'], 'nosniff', name);
       assert.strictEqual(v['Referrer-Policy'], 'strict-origin-when-cross-origin', name);
       assert.ok(/microphone=\(self\)/.test(v['Permissions-Policy']) && /camera=\(\)/.test(v['Permissions-Policy']), name);
+      // Security sweep 2026-12-03: a CSP that cannot break checkout or sign-in (no script/connect
+      // limits) but stops framing, plugin embeds and <base> hijacking, and forces https.
+      assert.strictEqual(v['Content-Security-Policy'], "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; upgrade-insecure-requests", name);
     }
     assert.deepStrictEqual(root.headers, fe.headers, 'both website configs send the same headers');
+    const admin = Object.fromEntries(read('Admin/vercel.json').headers.find((h) => h.source === '/(.*)').headers.map((h) => [h.key, h.value]));
+    assert.strictEqual(admin['X-Frame-Options'], 'DENY', 'the admin console is never framed');
+    assert.ok(/frame-ancestors 'none'/.test(admin['Content-Security-Policy']) && /object-src 'none'/.test(admin['Content-Security-Policy']), 'admin CSP');
   });
 
   await test('CORS: a refused origin is not logged per request (once a minute per origin is enough); other errors still are', async () => {
