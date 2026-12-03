@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from "react";
+import { VOICE_CATALOG, normalizeVoiceName } from "./data/voices";
 import { supabase } from "./lib/supabaseClient";
 import AuthGateway from "./components/auth/AuthGateway";
 import { readPendingPlan, clearPendingPlan } from "./lib/pendingPlan";
@@ -244,38 +245,8 @@ type AgentRow = {
   created: string;
 } & Record<string, unknown>;
 
-const VOICES_SEED = [
-  {id:"Aoede",name:"Aoede",gender:"Female",accent:"Breezy, natural, conversational",provider:"builtin",lang:"EN, HI"},
-  {id:"Charon",name:"Charon",gender:"Male",accent:"Calm, informative, professional",provider:"builtin",lang:"EN, HI"},
-  {id:"Fenrir",name:"Fenrir",gender:"Male",accent:"Excitable, dynamic, passionate",provider:"builtin",lang:"EN, HI"},
-  {id:"Kore",name:"Kore",gender:"Female",accent:"Firm, confident, warm",provider:"builtin",lang:"EN, HI"},
-  {id:"Leda",name:"Leda",gender:"Female",accent:"Youthful, energetic, friendly",provider:"builtin",lang:"EN, HI"},
-  {id:"Orus",name:"Orus",gender:"Male",accent:"Calm, firm, authoritative",provider:"builtin",lang:"EN, HI"},
-  {id:"Puck",name:"Puck",gender:"Male",accent:"Upbeat, lively, energetic",provider:"builtin",lang:"EN, HI"},
-  {id:"Zephyr",name:"Zephyr",gender:"Female",accent:"Bright, clear, melodic",provider:"builtin",lang:"EN, HI"},
-  {id:"Callirhoe",name:"Callirhoe",gender:"Female",accent:"Melodic, soft, clear",provider:"builtin",lang:"EN, HI"},
-  {id:"Autonoe",name:"Autonoe",gender:"Female",accent:"Warm, expressive, natural",provider:"builtin",lang:"EN, HI"},
-  {id:"Enceladus",name:"Enceladus",gender:"Male",accent:"Deep, resonant, professional",provider:"builtin",lang:"EN, HI"},
-  {id:"Iapetus",name:"Iapetus",gender:"Male",accent:"Warm, engaging, mature",provider:"builtin",lang:"EN, HI"},
-  {id:"Umbriel",name:"Umbriel",gender:"Male",accent:"Calm, smooth, low-pitched",provider:"builtin",lang:"EN, HI"},
-  {id:"Algieba",name:"Algieba",gender:"Female",accent:"Smooth, polished, professional",provider:"builtin",lang:"EN, HI"},
-  {id:"Despina",name:"Despina",gender:"Female",accent:"Clear, energetic, bright",provider:"builtin",lang:"EN, HI"},
-  {id:"Erinome",name:"Erinome",gender:"Female",accent:"Gentle, friendly, conversational",provider:"builtin",lang:"EN, HI"},
-  {id:"Algenib",name:"Algenib",gender:"Male",accent:"Strong, confident, clear",provider:"builtin",lang:"EN, HI"},
-  {id:"Rasalgethi",name:"Rasalgethi",gender:"Male",accent:"Deep, calm, informative",provider:"builtin",lang:"EN, HI"},
-  {id:"Laomedeia",name:"Laomedeia",gender:"Female",accent:"Melodious, bright, friendly",provider:"builtin",lang:"EN, HI"},
-  {id:"Achernar",name:"Achernar",gender:"Male",accent:"Crisp, articulate, professional",provider:"builtin",lang:"EN, HI"},
-  {id:"Alnilam",name:"Alnilam",gender:"Male",accent:"Smooth, conversational, warm",provider:"builtin",lang:"EN, HI"},
-  {id:"Schedar",name:"Schedar",gender:"Female",accent:"Warm, authoritative, polished",provider:"builtin",lang:"EN, HI"},
-  {id:"Gacrux",name:"Gacrux",gender:"Male",accent:"Resonant, smooth, friendly",provider:"builtin",lang:"EN, HI"},
-  {id:"Pulcherrima",name:"Pulcherrima",gender:"Female",accent:"Clear, expressive, bright",provider:"builtin",lang:"EN, HI"},
-  {id:"Achird",name:"Achird",gender:"Male",accent:"Bright, friendly, conversational",provider:"builtin",lang:"EN, HI"},
-  {id:"Adara",name:"Adara",gender:"Female",accent:"Clear, soft, melodic",provider:"builtin",lang:"EN, HI"},
-  {id:"Castor",name:"Castor",gender:"Male",accent:"Dynamic, friendly, active",provider:"builtin",lang:"EN, HI"},
-  {id:"Deneb",name:"Deneb",gender:"Female",accent:"Crisp, precise, clear",provider:"builtin",lang:"EN, HI"},
-  {id:"Eltanin",name:"Eltanin",gender:"Male",accent:"Smooth, calm, comforting",provider:"builtin",lang:"EN, HI"},
-  {id:"Mizar",name:"Mizar",gender:"Male",accent:"Warm, rich, professional",provider:"builtin",lang:"EN, HI"}
-];
+// The 30 Gemini voices with Google's gender and style words (data/voices.ts, same list as the server).
+const VOICES_SEED = VOICE_CATALOG.map((v) => ({ id: v.name, name: v.name, gender: v.gender, accent: v.style, provider: "builtin", lang: "EN, HI" }));
 
 export interface AgentTemplate {
   id: string;
@@ -1075,7 +1046,7 @@ function DashAgents({ session, profile, setApiAgents, setStudioAgent, setSingleP
               calls: agentCalls.length,
               csat: null,
               lang: 'EN',
-              voice: a.systemVoice || a.voiceName || 'Puck',
+              voice: normalizeVoiceName(a.systemVoice || a.voiceName),
               model: a.model ?? 'gemini-3.8-live',
               kb: assignedKbIds,
               numbers: agentNumbers,
@@ -4311,7 +4282,7 @@ function DashVoices({ apiAgents = [], setApiAgents }: { apiAgents?: ApiAgent[]; 
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
           {filtered.map(v=>{
-            const assignedAgents = apiAgents.filter(a => (a.systemVoice || 'Puck') === v.id);
+            const assignedAgents = apiAgents.filter(a => normalizeVoiceName(a.systemVoice) === v.id);
             return (
               <div key={v.id} className="nm-card p-6 flex flex-col justify-between">
                 <div>
@@ -4411,7 +4382,7 @@ function DashVoices({ apiAgents = [], setApiAgents }: { apiAgents?: ApiAgent[]; 
                       >
                         <option value="">-- Choose Agent --</option>
                         {apiAgents.map(a => (
-                          <option key={a.id} value={a.id}>{a.name} (currently: {a.systemVoice || 'Puck'})</option>
+                          <option key={a.id} value={a.id}>{a.name} (currently: {normalizeVoiceName(a.systemVoice)})</option>
                         ))}
                       </select>
                     </div>

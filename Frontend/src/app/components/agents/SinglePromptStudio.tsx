@@ -1,3 +1,4 @@
+import { VOICE_CATALOG, normalizeVoiceName } from "../../data/voices";
 import { formatDateTime, formatTime } from '../../lib/dateFormat';
 import { DIRECTION_TEXTS, DIRECTION_HEADER, HANDBOOK_HEADER, stripGeneratedPromptBlocks } from './promptBlocks';
 import { TransferCallFields, AgentTransferFields, WhatsAppFields, transferNumberProblem, type WhatsAppVariableSetting } from './RoutingFunctionFields';
@@ -63,38 +64,8 @@ import {
   type PlaybookTemplate,
 } from '../../api';
 
-export const GEMINI_VOICES = [
-  { name: 'Puck', desc: 'Puck (Male • Warm, Professional)' },
-  { name: 'Aoede', desc: 'Aoede (Female • Smooth, Energetic)' },
-  { name: 'Charon', desc: 'Charon (Male • Deep, Executive)' },
-  { name: 'Fenrir', desc: 'Fenrir (Male • Direct, Clear)' },
-  { name: 'Kore', desc: 'Kore (Female • Calming, Focused)' },
-  { name: 'Leda', desc: 'Leda (Female • Clear, Authoritative)' },
-  { name: 'Orus', desc: 'Orus (Male • Resonant, Warm)' },
-  { name: 'Zephyr', desc: 'Zephyr (Female • Bright, Conversational)' },
-  { name: 'Callirhoe', desc: 'Callirhoe (Female • Gentle, Friendly)' },
-  { name: 'Autonoe', desc: 'Autonoe (Female • Crisp, Professional)' },
-  { name: 'Enceladus', desc: 'Enceladus (Male • Expressive, Dynamic)' },
-  { name: 'Iapetus', desc: 'Iapetus (Male • Confident, Grounded)' },
-  { name: 'Umbriel', desc: 'Umbriel (Male • Smooth, Technical)' },
-  { name: 'Algieba', desc: 'Algieba (Female • Warm, Natural)' },
-  { name: 'Despina', desc: 'Despina (Female • Cheerful, Clear)' },
-  { name: 'Erinome', desc: 'Erinome (Female • Precise, Friendly)' },
-  { name: 'Algenib', desc: 'Algenib (Male • Bold, Engaging)' },
-  { name: 'Rasalgethi', desc: 'Rasalgethi (Male • Calm, Thoughtful)' },
-  { name: 'Laomedeia', desc: 'Laomedeia (Female • Silky, Warm)' },
-  { name: 'Achernar', desc: 'Achernar (Male • Crisp, Articulate)' },
-  { name: 'Alnilam', desc: 'Alnilam (Male • Formal, Clear)' },
-  { name: 'Schedar', desc: 'Schedar (Female • Radiant, Energetic)' },
-  { name: 'Gacrux', desc: 'Gacrux (Male • Steady, Warm)' },
-  { name: 'Pulcherrima', desc: 'Pulcherrima (Female • Elegant, Melodious)' },
-  { name: 'Achird', desc: 'Achird (Male • Friendly, Conversational)' },
-  { name: 'Adara', desc: 'Adara (Female • Vibrant, Warm)' },
-  { name: 'Castor', desc: 'Castor (Male • Bright, Youthful)' },
-  { name: 'Deneb', desc: 'Deneb (Male • Authoritative, Crisp)' },
-  { name: 'Eltanin', desc: 'Eltanin (Male • Rich, Measured)' },
-  { name: 'Mizar', desc: 'Mizar (Male • Direct, Smooth)' },
-];
+/** The 30 Gemini voices (data/voices.ts, same list as the server). */
+export const GEMINI_VOICES = VOICE_CATALOG.map((v) => ({ name: v.name, desc: `${v.name} (${v.gender} • ${v.style})` }));
 
 export const RECOMMENDED_VOICES_BY_LANG: Record<string, string[]> = {
   auto: ['Puck', 'Kore', 'Aoede', 'Charon'],
@@ -287,7 +258,8 @@ export default function SinglePromptStudio({
   }, [initialAgent?.id]);
   const [agentName, setAgentName] = useState(initialAgent?.name || initialAgentName);
   const [model] = useState('gemini-3.8-live');
-  const [voice, setVoice] = useState(initialAgent?.voiceName || initialAgent?.systemVoice || 'Puck');
+  // An agent saved with an old voice name shows (and keeps) the voice its preview played.
+  const [voice, setVoice] = useState(normalizeVoiceName(initialAgent?.systemVoice || initialAgent?.voiceName));
   const [language, setLanguage] = useState(normalizeLangCode(initialAgent?.languageMode || undefined));
   const [direction, setDirection] = useState<'outbound' | 'inbound' | 'both'>(
     initialAgent?.direction === 'inbound' || initialAgent?.direction === 'both' ? initialAgent.direction : 'outbound'

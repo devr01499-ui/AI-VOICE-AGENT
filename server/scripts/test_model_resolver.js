@@ -104,6 +104,51 @@ async function main() {
     try { await provider.closeSession?.(result.sessionId); } catch {}
   });
 
+  // Detective audit 2026-12-02: the dashboard offered 5 voices Google does not have and misspelled
+  // Callirrhoe; the server sent those names to Google as-is.
+  await test('voices: dashboard and server list the same 30 Google voices; every voice has a preview', async () => {
+    const fs = require('fs');
+    const path = require('path');
+    const { GEMINI_VOICES } = require('../dist/config/geminiVoices');
+    const src = fs.readFileSync(path.join(__dirname, '../../Frontend/src/app/data/voices.ts'), 'utf8');
+    const frontend = [...src.matchAll(/\{ name: '([A-Za-z]+)', gender: '(Female|Male)', style: '([^']+)' \}/g)].map((m) => `${m[1]}|${m[2]}|${m[3]}`);
+    const server = GEMINI_VOICES.map((v) => `${v.name}|${v.gender}|${v.style}`);
+    assert.strictEqual(server.length, 30);
+    assert.deepStrictEqual(frontend, server, 'Frontend data/voices.ts and server config/geminiVoices.ts differ');
+    for (const v of GEMINI_VOICES) {
+      assert.ok(fs.existsSync(path.join(__dirname, `../../Frontend/public/previews/${v.name.toLowerCase()}.wav`)), `preview for ${v.name}`);
+    }
+    const ui = ['App.tsx', 'components/agents/SinglePromptStudio.tsx', 'components/agents/AgentConfigPanel.tsx']
+      .map((f) => fs.readFileSync(path.join(__dirname, '../../Frontend/src/app', f), 'utf8')).join('\n');
+    for (const fake of ['Adara', 'Castor', 'Deneb', 'Eltanin', 'Mizar', 'Callirhoe']) {
+      assert.ok(!new RegExp(`['"]${fake}['"]`).test(ui), `${fake} is not a Google voice and must not be offered`);
+    }
+  });
+
+  await test('voices: old saved names reach Google as the voice their preview played; unknown names never do', async () => {
+    const { resolveVoiceName } = require('../dist/config/geminiVoices');
+    const cases = { Mizar: 'Zubenelgenubi', adara: 'Sadachbia', Castor: 'Sadaltager', Deneb: 'Vindemiatrix', Eltanin: 'Sulafat', Callirhoe: 'Callirrhoe', zephyr: 'Zephyr', Sulafat: 'Sulafat', '': 'Puck', Nonsense: 'Puck', alloy: 'Aoede' };
+    for (const [input, want] of Object.entries(cases)) assert.strictEqual(resolveVoiceName(input), want, input);
+    assert.strictEqual(resolveVoiceName(null), 'Puck');
+
+    const { GeminiLiveProvider } = require('../dist/providers/gemini/GeminiLiveProvider');
+    const userId = crypto.randomUUID();
+    await prisma.user.create({ data: { id: userId, email: `gv-${userId.slice(0, 8)}@claritiy-test.co.in`, fullName: 'Voice Test', passwordHash: 'x', accountType: 'developer', callingBalanceMinutes: 10, minutesRemainingSeconds: 600 } });
+    for (const [saved, want] of [['Mizar', 'Zubenelgenubi'], ['Leda', 'Leda']]) {
+      const agent = await prisma.agent.create({ data: { userId, name: `Voice ${saved}`, status: 'active', systemPrompt: 'You are a test agent.', systemVoice: saved, voiceName: saved } });
+      const provider = new GeminiLiveProvider();
+      sent.length = 0;
+      const result = await provider.createSession(
+        { callId: `sandbox-${crypto.randomUUID()}`, agentId: agent.id, userId, model: resolveLiveModel(null), instructions: 'You are a test agent.', voice: saved, tools: [] },
+        { onAudio() {}, onTranscript() {}, onError() {}, onClose() {}, onToolCall() {}, onFunctionCall() {} },
+      );
+      const setup = sent.find((m) => m.setup)?.setup;
+      const voiceName = setup?.generationConfig?.speechConfig?.voiceConfig?.prebuiltVoiceConfig?.voiceName;
+      assert.strictEqual(voiceName, want, `agent saved with ${saved}`);
+      try { await provider.closeSession?.(result.sessionId); } catch {}
+    }
+  });
+
   console.log(`\nGemini models: ${passed}/${total} passed`);
   await prisma.$disconnect().catch(() => {});
   process.exit(passed === total ? 0 : 1);
