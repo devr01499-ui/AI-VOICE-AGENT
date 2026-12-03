@@ -40,7 +40,7 @@ Carriers: `VOBIZ_API_URL`, `VOBIZ_AUTH_ID`, `VOBIZ_AUTH_TOKEN`, `VOBIZ_APPLICATI
 
 Payments / invoices: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` (required: without it every webhook is refused), `COMPANY_GSTIN` (fallback only: the GSTIN, legal name, address and bank details now live in the admin console, Invoices → Seller details, owner only; without a GSTIN receipts are issued). Invoice emails need `RESEND_API_KEY`. The Razorpay webhook must include the `payment_link.paid` event (proforma payments); a reconcile job also asks Razorpay every 15 minutes
 
-Razorpay dashboard > Webhooks: URL `https://<backend>/api/v2/webhooks/razorpay`, secret = `RAZORPAY_WEBHOOK_SECRET`, events `payment.captured`, `order.paid`, `refund.processed` (and `payment.failed` for logging). The server answers 500 on temporary failures so Razorpay retries. A 15-minute reconciliation job also activates any captured plan payment that was missed and logs `[ADMIN_ALERT][PAYMENTS]` for paid numbers that were never provisioned.
+Razorpay dashboard > Webhooks: URL `https://<backend>/api/v2/webhooks/razorpay`, secret = `RAZORPAY_WEBHOOK_SECRET`, events `payment.captured`, `order.paid`, `payment_link.paid`, `payment_link.expired`, `payment_link.cancelled` (proforma invoices and plan links need these three), `refund.processed` and `payment.failed` (full steps under "Razorpay webhook" below). Extra events such as `subscription.*` or other `refund.*` are answered 200 and ignored, so ticking them is harmless. The server answers 500 on temporary failures so Razorpay retries. A 15-minute reconciliation job also activates any captured plan payment that was missed and logs `[ADMIN_ALERT][PAYMENTS]` for paid numbers that were never provisioned.
 
 Email: `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `CONTACT_TO_EMAIL` (where website enquiries and chatbot leads are emailed; default: the owner address)
 
@@ -133,7 +133,7 @@ SIP / dev tooling: `SIP_ENCRYPTION_KEY` (still a fallback encryption key — do 
      - Webhook URL: the endpoint above;
      - Secret: the same value;
      - Alert Email: the owner's email;
-     - Active Events: payment.captured, payment.failed, order.paid, payment_link.paid, payment_link.expired, payment_link.cancelled, refund.processed. Do not tick subscription or payout events: the platform uses neither.
+     - Active Events: payment.captured, payment.failed, order.paid, payment_link.paid, payment_link.expired, payment_link.cancelled, refund.processed. Subscription, other refund and payout events are not needed (the platform creates no Razorpay subscriptions); if ticked they are answered 200 and ignored, which is harmless.
      - Then Create Webhook.
 - **One webhook per mode.** Never point a Test-mode webhook at the production server (with live keys it cannot look up test orders, the retries fail for 24 hours and the webhook is disabled). Test mode needs a staging backend with test keys.
 - **Without a webhook (or while it is down)** nothing is lost, only slower. Every 15 minutes the server checks with Razorpay:
