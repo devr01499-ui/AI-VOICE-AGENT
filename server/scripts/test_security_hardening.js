@@ -275,6 +275,18 @@ async function main() {
     assert.strictEqual(src.split("app.use('/api/v2/', generalApiLimiter)").length, 2, 'the limiter is mounted once (no double counting)');
   });
 
+  await test('Customers never receive the carrier sub-account ID (KYC responses send only hasCarrierAccount)', async () => {
+    const fs = require('fs');
+    const path = require('path');
+    const kyc = fs.readFileSync(path.join(__dirname, '../src/routes/kyc.ts'), 'utf8');
+    for (const leak of ['subAccountAuthId:', 'subAccountId: sub', 'authId: sub?.authId']) {
+      assert.ok(!kyc.includes(leak), `kyc.ts must not send ${leak}`);
+    }
+    assert.strictEqual((kyc.match(/hasCarrierAccount:/g) || []).length, 3, '/documents, /initiate-session and /status');
+    const ui = fs.readFileSync(path.join(__dirname, '../../Frontend/src/app/components/kyc/KycComplianceSettings.tsx'), 'utf8');
+    assert.ok(ui.includes('data.hasCarrierAccount') && !ui.includes('subAccountAuthId'), 'the dashboard reads the yes/no field');
+  });
+
   await test('KYC upload: real file type from the bytes; HTML/SVG labelled as PDF refused; 7 MB cap', async () => {
     const { readKycDocument } = require('../dist/utils/kycStorage');
     const { readComplianceDocument } = require('../dist/services/PlivoComplianceService');

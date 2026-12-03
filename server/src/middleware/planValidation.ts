@@ -4,6 +4,18 @@ import { prisma } from '../lib/prisma';
 import { ADMIN_EMAIL } from '../config/constants';
 
 /**
+ * The account whose plan, minutes and status decide (resale sweep 2026-12-03). For a team member
+ * that is the WORKSPACE OWNER, not the member: these gates used `req.user` (always the signed-in
+ * person), so a suspended or restricted workspace stayed usable by its members, and members of a
+ * paying workspace were judged by their own free account. The owner is read only when the
+ * requester is not the owner, so an owner's own requests cost no extra query.
+ */
+async function workspaceOwnerOf(req: AuthenticatedRequest, workspaceId: string) {
+  if (req.user && req.user.id === workspaceId) return req.user;
+  return prisma.user.findUnique({ where: { id: workspaceId } });
+}
+
+/**
  * Account types that come from a paid purchase (plans.ts: trial ₹1, starter, startup=developer,
  * growth=professional, enterprise; growth/scale are legacy names). "trial" and "starter" were
  * missing, so paying Starter customers were treated as free (e.g. capped at 2 agents).
@@ -122,7 +134,7 @@ export async function requireActivePlan(
       return;
     }
 
-    const user = req.user || (await prisma.user.findUnique({ where: { id: userId } }));
+    const user = await workspaceOwnerOf(req, userId);
     if (!user) {
       res.status(401).json({ success: false, error: 'User not found' });
       return;
@@ -158,7 +170,7 @@ export async function requireCallingMinutes(
       return;
     }
 
-    const user = req.user || (await prisma.user.findUnique({ where: { id: userId } }));
+    const user = await workspaceOwnerOf(req, userId);
     if (!user) {
       res.status(401).json({ success: false, error: 'User not found' });
       return;
@@ -208,7 +220,7 @@ export async function requireAgentQuota(
       return;
     }
 
-    const user = req.user || (await prisma.user.findUnique({ where: { id: userId } }));
+    const user = await workspaceOwnerOf(req, userId);
     if (!user) {
       res.status(401).json({ success: false, error: 'User not found' });
       return;
@@ -265,7 +277,7 @@ export async function requireActivePlanOrBYOK(
       return;
     }
 
-    const user = req.user || (await prisma.user.findUnique({ where: { id: userId } }));
+    const user = await workspaceOwnerOf(req, userId);
     if (!user) {
       res.status(401).json({ success: false, error: 'User not found' });
       return;

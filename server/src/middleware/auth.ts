@@ -6,6 +6,7 @@ import { logger } from '../utils/logger';
 import { env } from '../config/env';
 import { ADMIN_EMAIL } from '../config/constants';
 import { isIpAllowed, getTrustedClientIp } from '../utils/ipChecker';
+import { sharedLoginMonitor } from '../services/SharedLoginMonitor';
 import { normalizeEmail, isDisposableEmail } from '../utils/emailNormalizer';
 import { normalizePhoneNumber } from '../utils/phoneValidator';
 import { isTransientDbError, isTransientAuthProviderError, describeDbError } from '../utils/transientErrors';
@@ -38,6 +39,8 @@ interface SessionContext {
   workspaceRole: string;
   userProfile: any;
   allowedIpRanges: string[];
+  /** The workspace owner's account status (the member's own status is on userProfile). */
+  workspaceAccountStatus: string | null;
 }
 type SessionResult =
   | { kind: 'ok'; ctx: SessionContext }
@@ -261,7 +264,7 @@ async function resolveSession(token: string): Promise<SessionResult> {
     phase = 'workspace_owner_lookup';
     const workspaceOwner = effectiveWorkspaceId === userId
       ? userProfile
-      : await prisma.user.findUnique({ where: { id: effectiveWorkspaceId }, select: { allowedIpRanges: true } });
+      : await prisma.user.findUnique({ where: { id: effectiveWorkspaceId }, select: { allowedIpRanges: true, accountStatus: true } });
 
     // Throttled lastSeenAt update (at most once every 10 minutes), never blocking the request.
     const tenMinutesMs = 10 * 60 * 1000;
@@ -283,6 +286,7 @@ async function resolveSession(token: string): Promise<SessionResult> {
         workspaceRole,
         userProfile,
         allowedIpRanges: workspaceOwner?.allowedIpRanges || [],
+        workspaceAccountStatus: workspaceOwner?.accountStatus ?? null,
       },
     };
   } catch (err: any) {
@@ -336,7 +340,7 @@ export async function requireAuth(req: AuthenticatedRequest, res: Response, next
       return;
     }
 
-    const { userId, effectiveWorkspaceId, workspaceRole, userProfile, allowedIpRanges } = result.ctx;
+    const { userId, effectiveWorkspaceId, workspaceRole, userProfile, allowedIpRanges, workspaceAccountStatus } = result.ctx;
 
     // IP Allowlist Check (per request: it depends on this request's address)
     if (allowedIpRanges.length > 0) {
@@ -370,6 +374,26 @@ export async function requireAuth(req: AuthenticatedRequest, res: Response, next
         contactSupport: 'support@claritiy.com',
       });
       return;
+    }
+
+    // A suspended workspace is closed to its team members too (resale sweep 2026-12-03): only the
+    // owner's own status was checked, so the people a suspended account had added kept working in it
+    // with their own logins.
+    if (effectiveWorkspaceId !== userId && workspaceAccountStatus === 'suspended') {
+      logger.warn('[requireAuth] Blocked team member of a suspended workspace', { userId, effectiveWorkspaceId });
+      res.status(403).json({
+        success: false,
+        error: 'WORKSPACE_SUSPENDED',
+        message: 'The workspace you belong to has been suspended. Please contact its owner or support@claritiy.com.',
+        contactSupport: 'support@claritiy.com',
+      });
+      return;
+    }
+
+    // One login used from many networks at once = shared or resold account: flag it for staff.
+    // In memory, never blocks, never throws into the request.
+    if (userProfile.accountType !== 'admin') {
+      try { sharedLoginMonitor.record(userId, getTrustedClientIp(req)); } catch { /* monitoring only */ }
     }
 
     req.userId = userId;

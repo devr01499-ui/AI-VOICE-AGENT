@@ -40,7 +40,6 @@ export function KycComplianceSettings({ onStatusChange }: { onStatusChange?: (st
   const [documents, setDocuments] = useState<KycDocData[]>([]);
   const [overallStatus, setOverallStatus] = useState<string>('not_submitted');
   const [isFullyVerified, setIsFullyVerified] = useState<boolean>(false);
-  const [subAccountAuthId, setSubAccountAuthId] = useState<string | null>(null);
 
   // Form states: PAN
   const [panType, setPanType] = useState<'personal' | 'company'>('personal');
@@ -98,7 +97,7 @@ export function KycComplianceSettings({ onStatusChange }: { onStatusChange?: (st
       let loadedDocs: KycDocData[] = [];
       let localOverall = 'not_submitted';
       let localFullyVerified = false;
-      let loadedAuthId: string | null = null;
+      let hasCarrierAccount = false;
       let loadedBusinessType: 'individual' | 'company' = 'individual';
 
       try {
@@ -111,12 +110,11 @@ export function KycComplianceSettings({ onStatusChange }: { onStatusChange?: (st
           setKycSource(data.kycSource || null);
           if (typeof data.kycCallsBlocked === 'boolean') setKycCallsBlocked(data.kycCallsBlocked);
           localFullyVerified = Boolean(data.isFullyVerified);
-          loadedAuthId = data.subAccountAuthId || null;
+          hasCarrierAccount = data.hasCarrierAccount === true;
           if (data.businessType) loadedBusinessType = data.businessType;
 
           setDocuments(loadedDocs);
           setIsFullyVerified(localFullyVerified);
-          setSubAccountAuthId(loadedAuthId);
           setBusinessType(loadedBusinessType);
 
           // Hydrate existing fields if available
@@ -143,7 +141,7 @@ export function KycComplianceSettings({ onStatusChange }: { onStatusChange?: (st
       let resolvedOverall = localOverall;
       // No carrier sub-account yet (every new or free account): there is no live status to ask
       // for, so skip the call instead of logging an error in the browser console.
-      if (loadedAuthId) try {
+      if (hasCarrierAccount) try {
         const statusRes = await apiClient.get('/api/v2/kyc/status');
         if (statusRes.data?.success && statusRes.data.data) {
           const sData = statusRes.data.data;
