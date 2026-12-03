@@ -67,14 +67,14 @@ function handlerOf(router, method, path) {
   if (!layer) throw new Error(`route ${method.toUpperCase()} ${path} not found`);
   return layer.route.stack[layer.route.stack.length - 1].handle;
 }
-function call(fn, { params = {}, query = {}, body = {}, staff, headers = {} } = {}) {
+function call(fn, { params = {}, query = {}, body = {}, staff, headers = {}, rawBody } = {}) {
   return new Promise((resolve) => {
     const res = { statusCode: 200, headers: {} };
     res.status = (c) => { res.statusCode = c; return res; };
     res.json = (b) => { res.body = b; resolve(res); return res; };
     res.send = (b) => { res.body = b; resolve(res); return res; };
     res.setHeader = (k, v) => { res.headers[k.toLowerCase()] = v; };
-    const req = { params, query, body, headers, ip: '127.0.0.1', get: () => 'test-agent', staff, app: { get: () => 1 } };
+    const req = { params, query, body, headers, rawBody, ip: '127.0.0.1', get: () => 'test-agent', staff, app: { get: () => 1 } };
     Promise.resolve(fn(req, res, (err) => resolve({ statusCode: 'next', body: String(err && err.stack || err) })))
       .catch((e) => resolve({ statusCode: 'threw', body: String(e && e.stack || e) }));
   });
@@ -178,6 +178,56 @@ async function main() {
     const again = await call(refund, { params: { id: txId }, body: { reason: 'again' }, staff: OWNER });
     assert.strictEqual(again.statusCode, 409);
     assert.strictEqual(gw.refunds.filter((x) => x.id === `pay_rf_${id}`).length, 1, 'gateway called once');
+  });
+
+  await test('A4b Razorpay\'s refund.processed after an admin refund changes nothing (no second minute take-back, plan kept)', async () => {
+    // Detective audit 2026-12-02: the webhook added the refund again (refundedAmount doubled), took
+    // the customer's other minutes back a second time and ended the plan the admin chose to keep.
+    process.env.RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || 'test_only_webhook_secret';
+    const { razorpayWebhookRouter, clearRazorpayReplayCacheForTesting } = require('../dist/routes/razorpayWebhook');
+    clearRazorpayReplayCacheForTesting();
+    const hook = razorpayWebhookRouter.stack.find((l) => l.route && l.route.path === '/razorpay').route.stack.slice(-1)[0].handle;
+    const deliver = (body) => {
+      const raw = Buffer.from(JSON.stringify(body));
+      const sig = crypto.createHmac('sha256', process.env.RAZORPAY_WEBHOOK_SECRET).update(raw).digest('hex');
+      return call(hook, { body, rawBody: raw, headers: { 'x-razorpay-signature': sig, 'x-razorpay-event-id': `evt_${crypto.randomUUID()}` } });
+    };
+    const id = await newUser();
+    const { fulfillPlanPurchase } = require('../dist/services/PlanFulfillmentService');
+    const r0 = await fulfillPlanPurchase({ userId: id, orderId: `order_rf2_${id}`, paymentId: `pay_rf2_${id}`, planKey: 'startup', source: 'self_serve' });
+    const txId = r0.paymentTransaction.id;
+    const keepUntil = new Date(Date.now() + 20 * 86400_000);
+    // 300 s the customer has from elsewhere (a grant), and a plan end date the admin keeps.
+    await prisma.user.update({ where: { id }, data: { minutesRemainingSeconds: { increment: 300 }, planExpiresAt: keepUntil } });
+    const refundEvent = () => ({
+      event: 'refund.processed',
+      payload: {
+        refund: { entity: { id: `rfnd_${crypto.randomUUID().slice(0, 10)}`, payment_id: `pay_rf2_${id}`, amount: 379900 } },
+        payment: { entity: { id: `pay_rf2_${id}`, amount: 379900, amount_refunded: 379900, status: 'refunded' } },
+      },
+    });
+
+    // While the admin refund is in flight (refund_pending) the webhook leaves the payment alone.
+    await prisma.paymentTransaction.update({ where: { id: txId }, data: { status: 'refund_pending' } });
+    const early = await deliver(refundEvent());
+    assert.strictEqual(early.statusCode, 200, JSON.stringify(early.body));
+    let tx = await prisma.paymentTransaction.findUnique({ where: { id: txId } });
+    assert.strictEqual(tx.status, 'refund_pending', 'admin flow owns an in-flight refund');
+    assert.strictEqual(Number(tx.refundedAmount), 0);
+    await prisma.paymentTransaction.update({ where: { id: txId }, data: { status: 'completed' } });
+
+    const ok = await call(h('post', '/payments/:id/refund'), { params: { id: txId }, body: { reason: 'customer asked', endPlan: false }, staff: OWNER });
+    assert.strictEqual(ok.statusCode, 200, JSON.stringify(ok.body));
+    assert.strictEqual((await prisma.user.findUnique({ where: { id } })).minutesRemainingSeconds, 300, 'admin refund took back only the plan minutes');
+
+    const late = await deliver(refundEvent());
+    assert.strictEqual(late.statusCode, 200, JSON.stringify(late.body));
+    tx = await prisma.paymentTransaction.findUnique({ where: { id: txId } });
+    assert.strictEqual(Number(tx.refundedAmount), 3799, `refunded once, not twice (${tx.refundedAmount})`);
+    assert.strictEqual(tx.status, 'refunded');
+    const u = await prisma.user.findUnique({ where: { id } });
+    assert.strictEqual(u.minutesRemainingSeconds, 300, 'the customer\'s other minutes are not taken a second time');
+    assert.strictEqual(u.planExpiresAt.getTime(), keepUntil.getTime(), 'the admin chose to keep the plan');
   });
 
   await test('A5 payment link: real gateway link, server price, paid link credits the promised minutes', async () => {
