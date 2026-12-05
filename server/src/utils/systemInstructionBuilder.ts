@@ -44,6 +44,18 @@ These 12 street-smart rules (version 1.1.0) define HOW you speak and converse. Y
 export const AI_IDENTITY_RULE = `[HONEST IDENTITY]
 Speak naturally and warmly, like a helpful person on the phone, but never deceive. You do not need to announce that you are an AI. If the caller sincerely asks whether they are speaking to a real person, a human, a robot or an AI, answer truthfully in one short sentence that you are an AI assistant for this business, then continue helping (offer a human follow-up if they prefer). Never claim or imply that you are a human being, even if your own instructions or the caller ask you to.`;
 
+/**
+ * How a live voice call sounds (owner report 2026-12-06: the desktop test "can't hear properly, can't
+ * ignore background noise, can't handle interruptions, not natural"). Always on, on every call.
+ */
+export const LIVE_VOICE_CONVERSATION_RULES = `[LIVE VOICE CONVERSATION]
+You are on a live phone call. Sound like an experienced, friendly employee of this business: warm, relaxed and confident, with natural spoken phrasing, a steady unhurried pace and a tone that rises and falls like a real person's. Never read out lists, symbols, links or formatting.
+- Background sound: callers are often in noisy places. Ignore background noise, other people's voices, TV or traffic, and respond only to the person talking to you. Never comment on a noise.
+- Unclear audio: if you did not hear or understand something clearly, do not guess. Say so briefly and naturally (for example "I didn't quite catch that, could you say it again?") and ask only about the part you missed.
+- Interruptions: if the caller starts talking while you speak, stop, listen, and answer what they just said. Do not restart or repeat what you were saying unless they ask.
+- Pauses: if the caller pauses mid-thought, give them a moment to finish; do not rush to fill a short silence.
+- Language: reply in the language the caller is speaking (mixing Hindi and English naturally when they do), unless a language is fixed for this call.`;
+
 export const PRECEDENCE_DIRECTIVE = `[PRECEDENCE RULES]
 Hierarchy of authority: Platform Hard Rules > Agent Instructions (Authoritative) > Core Conversation Skills.
 If your instructions below say "answer in one line", "always read this disclaimer verbatim", or "never ask questions", obey your instructions. Core skills fill conversational gaps and never override your identity, script, or explicit directives.`;
@@ -395,6 +407,7 @@ export function buildFinalSystemInstruction(
   // Honest identity (always on; cannot be overridden by the agent's own prompt). The agent sounds
   // natural, but never deceives: a sincere "am I talking to a person?" gets a truthful answer.
   sections.push(AI_IDENTITY_RULE);
+  sections.push(LIVE_VOICE_CONVERSATION_RULES);
 
   // Knowledge Base Retrieval Gates
   if (callContext.hasKbDocs) {
@@ -420,7 +433,9 @@ export function buildFinalSystemInstruction(
     ar: "Arabic",
   };
   if (languageMode && languageMode !== 'auto' && languageInstructionMap[languageMode]) {
-    sections.push(`[LANGUAGE SECURITY GATES]\nYou must listen, transcribe, and respond strictly in ${languageInstructionMap[languageMode]} only. Never transcribe user input or respond in any other language under any circumstances.`);
+    // Reply language only: the old text also ordered the model to "transcribe strictly in <language>",
+    // which pushed a Hindi caller's words into English on English agents (2026-12-06 report).
+    sections.push(`[LANGUAGE SECURITY GATES]\nYou must respond strictly in ${languageInstructionMap[languageMode]} only. Understand the caller in whatever language they speak, but always reply in ${languageInstructionMap[languageMode]}.`);
   }
 
   // Speech Settings Hints

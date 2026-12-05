@@ -3,6 +3,10 @@ import { formatDateTime, formatTime } from '../../lib/dateFormat';
 import { DIRECTION_TEXTS, DIRECTION_HEADER, HANDBOOK_HEADER, stripGeneratedPromptBlocks } from './promptBlocks';
 import { TransferCallFields, AgentTransferFields, WhatsAppFields, transferNumberProblem, type WhatsAppVariableSetting } from './RoutingFunctionFields';
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { MicStream, PcmPlayer } from '../../lib/voiceAudio';
+
+/** 40 ms of 16 kHz audio per message to the voice model (was 8 ms fragments). */
+const TEST_CALL_CHUNK_SAMPLES = 640;
 import {
   ArrowLeft,
   Volume2,
@@ -95,7 +99,9 @@ export const LANGUAGE_OPTIONS = [
  * How long the caller must be silent before the agent answers. Every millisecond here is added to
  * each reply; 600 ms (the old default) used most of the 1-second reply budget before the AI even started.
  */
-export const DEFAULT_RESPONSIVENESS_MS = 300;
+/** Pause that ends the caller's turn (server: 500 ms default, 400 ms floor; 2026-12-06 report). */
+export const DEFAULT_RESPONSIVENESS_MS = 500;
+const clampResponsiveness = (v: unknown) => Math.max(400, Math.min(1500, typeof v === 'number' && Number.isFinite(v) ? v : DEFAULT_RESPONSIVENESS_MS));
 
 export const HANDBOOK_PRESETS = [
   {
@@ -956,8 +962,8 @@ export default function SinglePromptStudio({
   })();
 
   const [speechSpeed, setSpeechSpeed] = useState<number>(initialSpeech.speed ?? 1.0);
-  const [responsivenessMs, setResponsivenessMs] = useState<number>(initialSpeech.responsivenessMs ?? DEFAULT_RESPONSIVENESS_MS);
-  const [interruptionSensitivity, setInterruptionSensitivity] = useState<'HIGH' | 'LOW'>(initialSpeech.interruptionSensitivity ?? 'HIGH');
+  const [responsivenessMs, setResponsivenessMs] = useState<number>(clampResponsiveness(initialSpeech.responsivenessMs));
+  const [interruptionSensitivity, setInterruptionSensitivity] = useState<'HIGH' | 'LOW'>(initialSpeech.interruptionSensitivity === 'HIGH' ? 'HIGH' : 'LOW');
   const [backchannelingEnabled, setBackchannelingEnabled] = useState<boolean>(initialSpeech.backchanneling ?? false);
   const [speechVolume, setSpeechVolume] = useState<number>(initialSpeech.volume ?? 1.0);
 
@@ -1246,84 +1252,18 @@ export default function SinglePromptStudio({
   const [isLlmLoading, setIsLlmLoading] = useState(false);
 
   const wsRef = useRef<WebSocket | null>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const playbackContextRef = useRef<AudioContext | null>(null);
-  const processorNodeRef = useRef<ScriptProcessorNode | null>(null);
-  const micStreamRef = useRef<MediaStream | null>(null);
-  const nextPlaybackTimeRef = useRef<number>(0);
-
-  function floatTo16BitPCM(output: Float32Array): ArrayBuffer {
-    const buffer = new ArrayBuffer(output.length * 2);
-    const view = new DataView(buffer);
-    for (let i = 0; i < output.length; i++) {
-      const s = Math.max(-1, Math.min(1, output[i]));
-      view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
-    }
-    return buffer;
-  }
-
-  function arrayBufferToBase64(buffer: ArrayBuffer): string {
-    let binary = '';
-    const bytes = new Uint8Array(buffer);
-    for (let i = 0; i < bytes.byteLength; i++) {
-      binary += String.fromCharCode(bytes[i]);
-    }
-    return btoa(binary);
-  }
-
-  function base64ToFloat32(base64: string): Float32Array {
-    const binaryStr = atob(base64);
-    const bytes = new Uint8Array(binaryStr.length);
-    for (let i = 0; i < binaryStr.length; i++) {
-      bytes[i] = binaryStr.charCodeAt(i);
-    }
-    const int16s = new Int16Array(bytes.buffer);
-    const float32s = new Float32Array(int16s.length);
-    for (let i = 0; i < int16s.length; i++) {
-      float32s[i] = int16s[i] / 32768.0;
-    }
-    return float32s;
-  }
-
-  function playPcmAudioChunk(base64Pcm: string) {
-    try {
-      if (!playbackContextRef.current) {
-        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-        playbackContextRef.current = new AudioCtx({ sampleRate: 24000 });
-      }
-      const ctx = playbackContextRef.current;
-      if (ctx.state === 'suspended') {
-        ctx.resume();
-      }
-
-      const float32Data = base64ToFloat32(base64Pcm);
-      if (float32Data.length === 0) return;
-
-      const audioBuffer = ctx.createBuffer(1, float32Data.length, 24000);
-      audioBuffer.getChannelData(0).set(float32Data);
-
-      const source = ctx.createBufferSource();
-      source.buffer = audioBuffer;
-
-      const gainNode = ctx.createGain();
-      gainNode.gain.value = Math.max(0.1, Math.min(2.0, speechVolume));
-      source.connect(gainNode);
-      gainNode.connect(ctx.destination);
-
-      const currentTime = ctx.currentTime;
-      if (nextPlaybackTimeRef.current < currentTime) {
-        nextPlaybackTimeRef.current = currentTime;
-      }
-
-      source.start(nextPlaybackTimeRef.current);
-      nextPlaybackTimeRef.current += audioBuffer.duration;
-    } catch (err) {
-      console.error('PCM playback error:', err);
-    }
-  }
+  // Desktop test call audio (2026-12-06 report: "can't hear, can't interrupt"): the same tested mic
+  // and player as the website voice chat. The old copy sent 8 ms fragments and, on an interruption,
+  // kept playing everything already queued, so the agent talked over the caller.
+  const micRef = useRef<MicStream | null>(null);
+  const playerRef = useRef<PcmPlayer | null>(null);
 
   async function startWebsocketsTestCall() {
     try {
+      // Created in the click that starts the test, so the browser lets it play right away.
+      playerRef.current?.close();
+      playerRef.current = new PcmPlayer();
+      playerRef.current.unlock();
       setIsTestActive(true);
       setTestStatus('connecting');
       setTestError(null);
@@ -1348,80 +1288,13 @@ export default function SinglePromptStudio({
       ws.onopen = async () => {
         setTestStatus('connected');
         try {
-          const stream = await navigator.mediaDevices.getUserMedia({
-            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-          });
-          micStreamRef.current = stream;
-
-          const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-          const audioCtx = new AudioCtx({ sampleRate: 16000 });
-          audioContextRef.current = audioCtx;
-
-          const sourceNode = audioCtx.createMediaStreamSource(stream);
-
-          let workletLoaded = false;
-          if (audioCtx.audioWorklet) {
-            try {
-              const workletCode = `
-                class PCMProcessor extends AudioWorkletProcessor {
-                  process(inputs) {
-                    const input = inputs[0];
-                    if (input && input.length > 0) {
-                      const channelData = input[0];
-                      if (channelData && channelData.length > 0) {
-                        this.port.postMessage(channelData);
-                      }
-                    }
-                    return true;
-                  }
-                }
-                registerProcessor('pcm-processor', PCMProcessor);
-              `;
-              const blob = new Blob([workletCode], { type: 'application/javascript' });
-              const workletUrl = URL.createObjectURL(blob);
-              await audioCtx.audioWorklet.addModule(workletUrl);
-              const workletNode = new AudioWorkletNode(audioCtx, 'pcm-processor');
-              workletNode.port.onmessage = (e) => {
-                const float32Data = e.data;
-                const pcm16Buffer = floatTo16BitPCM(float32Data);
-                const base64Audio = arrayBufferToBase64(pcm16Buffer);
-                if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-                  wsRef.current.send(
-                    JSON.stringify({
-                      event: 'audio',
-                      data: base64Audio,
-                    })
-                  );
-                }
-              };
-              sourceNode.connect(workletNode);
-              workletNode.connect(audioCtx.destination);
-              workletLoaded = true;
-            } catch {
-              workletLoaded = false;
+          const mic = new MicStream((base64Audio) => {
+            if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+              wsRef.current.send(JSON.stringify({ event: 'audio', data: base64Audio }));
             }
-          }
-
-          if (!workletLoaded) {
-            const processorNode = audioCtx.createScriptProcessor(4096, 1, 1);
-            processorNodeRef.current = processorNode;
-            processorNode.onaudioprocess = (e) => {
-              const inputData = e.inputBuffer.getChannelData(0);
-              const pcm16Buffer = floatTo16BitPCM(inputData);
-              const base64Audio = arrayBufferToBase64(pcm16Buffer);
-
-              if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-                wsRef.current.send(
-                  JSON.stringify({
-                    event: 'audio',
-                    data: base64Audio,
-                  })
-                );
-              }
-            };
-            sourceNode.connect(processorNode);
-            processorNode.connect(audioCtx.destination);
-          }
+          }, TEST_CALL_CHUNK_SAMPLES);
+          micRef.current = mic;
+          await mic.start();
         } catch (micErr: any) {
           setTestError('Microphone permission denied or audio device failure.');
           stopWebsocketsTestCall();
@@ -1432,7 +1305,9 @@ export default function SinglePromptStudio({
         try {
           const msg = JSON.parse(event.data);
           if ((msg.event === 'audio' && msg.data) || (msg.event === 'media' && msg.media?.payload)) {
-            playPcmAudioChunk(msg.data || msg.media?.payload);
+            if (!playerRef.current) playerRef.current = new PcmPlayer();
+            playerRef.current.volume = speechVolume;
+            playerRef.current.play(msg.data || msg.media?.payload);
           } else if (msg.event === 'transcript' || msg.event === 'user_transcript' || msg.event === 'agent_transcript') {
             const deltaText = msg.text || msg.transcript || '';
             if (deltaText) {
@@ -1461,6 +1336,7 @@ export default function SinglePromptStudio({
               });
             }
           } else if (msg.event === 'interrupted') {
+            playerRef.current?.flush();
             setTranscriptTurns((prev) => {
               if (prev.length === 0) return prev;
               const lastIndex = prev.length - 1;
@@ -1507,22 +1383,10 @@ export default function SinglePromptStudio({
   }
 
   function stopWebsocketsTestCall() {
-    if (processorNodeRef.current) {
-      processorNodeRef.current.disconnect();
-      processorNodeRef.current = null;
-    }
-    if (audioContextRef.current) {
-      audioContextRef.current.close().catch(() => {});
-      audioContextRef.current = null;
-    }
-    if (playbackContextRef.current) {
-      playbackContextRef.current.close().catch(() => {});
-      playbackContextRef.current = null;
-    }
-    if (micStreamRef.current) {
-      micStreamRef.current.getTracks().forEach((track) => track.stop());
-      micStreamRef.current = null;
-    }
+    micRef.current?.stop();
+    micRef.current = null;
+    playerRef.current?.close();
+    playerRef.current = null;
     if (wsRef.current) {
       wsRef.current.close();
       wsRef.current = null;
@@ -2856,17 +2720,17 @@ export default function SinglePromptStudio({
                   </div>
                   <input
                     type="range"
-                    min="200"
-                    max="1200"
+                    min="400"
+                    max="1500"
                     step="50"
                     value={responsivenessMs}
                     onChange={(e) => setResponsivenessMs(parseInt(e.target.value, 10))}
                     className="w-full accent-purple-600"
                   />
                   <div className="flex justify-between text-[10px] text-slate-400">
-                    <span>200ms Fast</span>
-                    <span>600ms Balanced</span>
-                    <span>1200ms Relaxed</span>
+                    <span>400ms Quick</span>
+                    <span>500ms Balanced</span>
+                    <span>1500ms Patient</span>
                   </div>
                 </div>
 
@@ -2880,8 +2744,8 @@ export default function SinglePromptStudio({
                     onChange={(e) => setInterruptionSensitivity(e.target.value as 'HIGH' | 'LOW')}
                     className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-purple-500"
                   >
-                    <option value="HIGH">High (Immediate response on user speech)</option>
-                    <option value="LOW">Low (Allows short background noise without cutting off)</option>
+                    <option value="LOW">Normal: ignores background noise, stops when the caller talks (recommended)</option>
+                    <option value="HIGH">High: stops at any sound (quiet rooms only)</option>
                   </select>
                 </div>
 

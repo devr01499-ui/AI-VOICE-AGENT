@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { MicStream, PcmPlayer } from '../../lib/voiceAudio';
 import {
   ReactFlow,
   MiniMap,
@@ -312,8 +313,8 @@ export default function VisualFlowCanvas({
 
   // Speech settings state
   const [speechSpeed, setSpeechSpeed] = useState<number>(typeof savedSpeech.speed === 'number' ? savedSpeech.speed : 1.0);
-  const [responsivenessMs, setResponsivenessMs] = useState<number>(typeof savedSpeech.responsivenessMs === 'number' ? savedSpeech.responsivenessMs : 300);
-  const [interruptionSensitivity, setInterruptionSensitivity] = useState<'HIGH' | 'LOW'>(savedSpeech.interruptionSensitivity === 'LOW' ? 'LOW' : 'HIGH');
+  const [responsivenessMs, setResponsivenessMs] = useState<number>(Math.max(400, Math.min(1500, typeof savedSpeech.responsivenessMs === 'number' ? savedSpeech.responsivenessMs : 500)));
+  const [interruptionSensitivity, setInterruptionSensitivity] = useState<'HIGH' | 'LOW'>(savedSpeech.interruptionSensitivity === 'HIGH' ? 'HIGH' : 'LOW');
   const [backchannelingEnabled, setBackchannelingEnabled] = useState<boolean>(savedSpeech.backchanneling === true);
   const [speechVolume, setSpeechVolume] = useState<number>(typeof savedSpeech.volume === 'number' ? savedSpeech.volume : 1.0);
 
@@ -486,72 +487,24 @@ export default function VisualFlowCanvas({
   const [testError, setTestError] = useState<string | null>(null);
   const [transcriptTurns, setTranscriptTurns] = useState<TranscriptTurn[]>([]);
   const wsRef = useRef<WebSocket | null>(null);
-  const micStreamRef = useRef<MediaStream | null>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const playbackContextRef = useRef<AudioContext | null>(null);
-  const processorNodeRef = useRef<ScriptProcessorNode | null>(null);
-  const nextPlaybackTimeRef = useRef<number>(0);
-
-  function floatTo16BitPCM(input: Float32Array): ArrayBuffer {
-    const buffer = new ArrayBuffer(input.length * 2);
-    const view = new DataView(buffer);
-    for (let i = 0; i < input.length; i++) {
-      const s = Math.max(-1, Math.min(1, input[i]));
-      view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
-    }
-    return buffer;
-  }
-
-  function arrayBufferToBase64(buffer: ArrayBuffer): string {
-    const bytes = new Uint8Array(buffer);
-    let binary = '';
-    for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
-    return btoa(binary);
-  }
-
-  function base64ToArrayBuffer(base64: string): ArrayBuffer {
-    const binary = atob(base64);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    return bytes.buffer;
-  }
-
-  function playPcmAudioChunk(base64Audio: string) {
-    try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      if (!playbackContextRef.current || playbackContextRef.current.state === 'closed') {
-        playbackContextRef.current = new AudioCtx({ sampleRate: 24000 });
-        nextPlaybackTimeRef.current = 0;
-      }
-      const ctx = playbackContextRef.current;
-      const rawPcm = base64ToArrayBuffer(base64Audio);
-      const int16 = new Int16Array(rawPcm);
-      const float32 = new Float32Array(int16.length);
-      for (let i = 0; i < int16.length; i++) float32[i] = int16[i] / 32768;
-      const audioBuffer = ctx.createBuffer(1, float32.length, 24000);
-      audioBuffer.copyToChannel(float32, 0);
-      const source = ctx.createBufferSource();
-      source.buffer = audioBuffer;
-      source.connect(ctx.destination);
-      const currentTime = ctx.currentTime;
-      if (nextPlaybackTimeRef.current < currentTime) nextPlaybackTimeRef.current = currentTime;
-      source.start(nextPlaybackTimeRef.current);
-      nextPlaybackTimeRef.current += audioBuffer.duration;
-    } catch (err) {
-      console.error('PCM playback error:', err);
-    }
-  }
+  // Same tested mic and player as the prompt editor and the website voice chat (2026-12-06 report).
+  const micRef = useRef<MicStream | null>(null);
+  const playerRef = useRef<PcmPlayer | null>(null);
 
   function stopTestCall() {
-    if (processorNodeRef.current) { processorNodeRef.current.disconnect(); processorNodeRef.current = null; }
-    if (audioContextRef.current) { audioContextRef.current.close().catch(() => {}); audioContextRef.current = null; }
-    if (playbackContextRef.current) { playbackContextRef.current.close().catch(() => {}); playbackContextRef.current = null; }
-    if (micStreamRef.current) { micStreamRef.current.getTracks().forEach(t => t.stop()); micStreamRef.current = null; }
+    micRef.current?.stop();
+    micRef.current = null;
+    playerRef.current?.close();
+    playerRef.current = null;
     if (wsRef.current) { wsRef.current.close(); wsRef.current = null; }
     setTestStatus('idle');
   }
 
   async function startTestCall() {
+    // Created in the click that starts the test, so the browser lets it play right away.
+    playerRef.current?.close();
+    playerRef.current = new PcmPlayer();
+    playerRef.current.unlock();
     setTestError(null);
     setTranscriptTurns([]);
     setTestStatus('connecting');
@@ -573,54 +526,13 @@ export default function VisualFlowCanvas({
       ws.onopen = async () => {
         setTestStatus('connected');
         try {
-          const stream = await navigator.mediaDevices.getUserMedia({
-            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-          });
-          micStreamRef.current = stream;
-          const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-          const audioCtx = new AudioCtx({ sampleRate: 16000 });
-          audioContextRef.current = audioCtx;
-          const sourceNode = audioCtx.createMediaStreamSource(stream);
-
-          let workletLoaded = false;
-          if (audioCtx.audioWorklet) {
-            try {
-              const workletCode = `
-                class PCMProcessor extends AudioWorkletProcessor {
-                  process(inputs) {
-                    const ch = inputs[0]?.[0];
-                    if (ch) this.port.postMessage(ch);
-                    return true;
-                  }
-                }
-                registerProcessor('pcm-proc-flow', PCMProcessor);
-              `;
-              const blob = new Blob([workletCode], { type: 'application/javascript' });
-              const workletUrl = URL.createObjectURL(blob);
-              await audioCtx.audioWorklet.addModule(workletUrl);
-              const workletNode = new AudioWorkletNode(audioCtx, 'pcm-proc-flow');
-              workletNode.port.onmessage = (e) => {
-                if (wsRef.current?.readyState === WebSocket.OPEN) {
-                  wsRef.current.send(JSON.stringify({ event: 'audio', data: arrayBufferToBase64(floatTo16BitPCM(e.data)) }));
-                }
-              };
-              sourceNode.connect(workletNode);
-              workletNode.connect(audioCtx.destination);
-              workletLoaded = true;
-            } catch { workletLoaded = false; }
-          }
-
-          if (!workletLoaded) {
-            const proc = audioCtx.createScriptProcessor(4096, 1, 1);
-            processorNodeRef.current = proc;
-            proc.onaudioprocess = (e) => {
-              if (wsRef.current?.readyState === WebSocket.OPEN) {
-                wsRef.current.send(JSON.stringify({ event: 'audio', data: arrayBufferToBase64(floatTo16BitPCM(e.inputBuffer.getChannelData(0))) }));
-              }
-            };
-            sourceNode.connect(proc);
-            proc.connect(audioCtx.destination);
-          }
+          const mic = new MicStream((base64Audio) => {
+            if (wsRef.current?.readyState === WebSocket.OPEN) {
+              wsRef.current.send(JSON.stringify({ event: 'audio', data: base64Audio }));
+            }
+          }, 640);
+          micRef.current = mic;
+          await mic.start();
         } catch (micErr: any) {
           setTestError('Microphone permission denied or audio device failure.');
           stopTestCall();
@@ -631,7 +543,18 @@ export default function VisualFlowCanvas({
         try {
           const msg = JSON.parse(event.data);
           if ((msg.event === 'audio' && msg.data) || (msg.event === 'media' && msg.media?.payload)) {
-            playPcmAudioChunk(msg.data || msg.media?.payload);
+            if (!playerRef.current) playerRef.current = new PcmPlayer();
+            playerRef.current.play(msg.data || msg.media?.payload);
+          } else if (msg.event === 'interrupted') {
+            // The caller started talking: stop the agent's queued audio at once.
+            playerRef.current?.flush();
+            setTranscriptTurns(prev => {
+              const last = prev[prev.length - 1];
+              if (!last || last.speaker !== 'agent' || last.finalized) return prev;
+              const updated = [...prev];
+              updated[updated.length - 1] = { ...last, text: last.text + ' [interrupted]', finalized: true };
+              return updated;
+            });
           } else if (msg.event === 'transcript') {
             const deltaText = msg.text || '';
             if (deltaText) {
@@ -1238,8 +1161,8 @@ export default function VisualFlowCanvas({
                         </div>
                         <input
                           type="range"
-                          min="200"
-                          max="1200"
+                          min="400"
+                          max="1500"
                           step="50"
                           value={responsivenessMs}
                           onChange={(e) => setResponsivenessMs(parseInt(e.target.value, 10))}

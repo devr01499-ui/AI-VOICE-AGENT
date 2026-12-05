@@ -14,7 +14,8 @@
  * in). "auto" is the India-first default: Hindi and English, the two languages most callers use.
  */
 const AGENT_LANGUAGE_TO_CODES: Record<string, string[]> = {
-  en: ['en'],
+  // India-first: callers of English agents often answer in Hindi (2026-12-06 report).
+  en: ['en', 'hi'],
   hi: ['hi', 'en'],
   bn: ['bn', 'en'],
   kn: ['kn', 'en'],

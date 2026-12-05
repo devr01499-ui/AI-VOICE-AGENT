@@ -1,0 +1,95 @@
+import { test, expect, type Page } from '@playwright/test';
+import { loginAsTestUser, stubBackend, ok } from './helpers/dashboard';
+
+/**
+ * Owner report 2026-12-06 (a friend tried the dashboard test call): "can't hear properly what the
+ * user is saying, can't understand while interrupting". Two browser-side causes, both checked here
+ * through the real editor code (Chromium's fake microphone; only the sandbox socket is replaced):
+ *  - the microphone was sent in 8 ms fragments (256 bytes); Gemini Live works on steady 20-100 ms
+ *    blocks. Now 40 ms blocks: 640 samples = 1280 bytes of 16 kHz PCM16.
+ *  - when Google said "the caller interrupted", the queued agent audio kept playing, so the agent
+ *    talked over the caller. Now every queued piece stops at once.
+ */
+test.use({
+  permissions: ['microphone'],
+  launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] },
+});
+
+const AGENT = {
+  id: '77777777-1111-4222-8333-555555555555', name: 'Clinic Receptionist', description: null, agentType: 'prompt', type: 'prompt',
+  status: 'active', version: 1, workspaceId: null, model: null, voiceName: null, temperature: 0.7,
+  systemPrompt: 'You are the receptionist of a dental clinic.', flowGraph: null, agentConfig: '{}', languageMode: 'auto',
+  direction: 'inbound', industry: 'other', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+};
+
+async function fakeSandboxSocket(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.__sent = [];
+    w.__audioStarts = 0;
+    w.__audioStops = 0;
+    const proto = AudioBufferSourceNode.prototype;
+    const start = proto.start;
+    const stop = proto.stop;
+    proto.start = function (...args: any[]) { w.__audioStarts++; return (start as any).apply(this, args); };
+    proto.stop = function (...args: any[]) { w.__audioStops++; return (stop as any).apply(this, args); };
+    const Real = window.WebSocket;
+    class FakeSandbox {
+      static CONNECTING = 0; static OPEN = 1; static CLOSING = 2; static CLOSED = 3;
+      readyState = 0; url: string;
+      onopen: ((e: any) => void) | null = null; onmessage: ((e: any) => void) | null = null;
+      onerror: ((e: any) => void) | null = null; onclose: ((e: any) => void) | null = null;
+      constructor(url: string) {
+        this.url = url;
+        w.__sandbox = this;
+        setTimeout(() => { this.readyState = 1; this.onopen?.({}); }, 20);
+      }
+      send(data: string) { w.__sent.push(JSON.parse(data)); }
+      close() { this.readyState = 3; this.onclose?.({}); }
+      addEventListener() {} removeEventListener() {}
+    }
+    w.__serverSays = (msg: unknown) => w.__sandbox?.onmessage?.({ data: JSON.stringify(msg) });
+    w.WebSocket = new Proxy(Real, {
+      construct(target, args: any[]) {
+        return String(args[0]).includes('/api/v2/sandbox/test-stream') ? new FakeSandbox(args[0]) : new (target as any)(...args);
+      },
+    });
+  });
+}
+
+/** Half a second of quiet 24 kHz PCM16 speech from the "agent", base64. */
+const AGENT_AUDIO = Buffer.alloc(24_000).toString('base64');
+
+test('desktop test call: 40 ms microphone blocks, and an interruption silences the agent at once', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginAsTestUser(page);
+  await fakeSandboxSocket(page);
+  await stubBackend(page, {
+    [`/api/v2/agents/${AGENT.id}`]: (route) => ok(route, AGENT),
+    '/api/v2/agents': (route) => ok(route, [AGENT]),
+  });
+  await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'Edit Studio' }).click({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Run Test', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'End Test Call' })).toBeVisible();
+
+  // Microphone: steady 40 ms blocks of 16 kHz PCM16.
+  await expect.poll(() => page.evaluate(() => (window as any).__sent.length), { timeout: 15_000 }).toBeGreaterThan(10);
+  const sizes: number[] = await page.evaluate(() => (window as any).__sent.map((m: any) => (m.event === 'audio' ? atob(m.data).length : -1)));
+  expect(new Set(sizes)).toEqual(new Set([1280]));
+
+  // The agent starts a long answer: three pieces queued, none stopped.
+  await page.evaluate((data) => { for (let i = 0; i < 3; i++) (window as any).__serverSays({ event: 'audio', data }); }, AGENT_AUDIO);
+  await page.evaluate(() => (window as any).__serverSays({ event: 'transcript', text: 'Hello, thank you for calling', isUser: false }));
+  expect(await page.evaluate(() => (window as any).__audioStarts)).toBe(3);
+  expect(await page.evaluate(() => (window as any).__audioStops)).toBe(0);
+
+  // The caller talks over it: everything queued stops immediately.
+  await page.evaluate(() => (window as any).__serverSays({ event: 'interrupted' }));
+  expect(await page.evaluate(() => (window as any).__audioStops)).toBe(3);
+  await expect(page.getByText('Hello, thank you for calling [interrupted]')).toBeVisible();
+  await page.screenshot({ path: 'test-results/desktop-test-call-interrupted-1440.png' });
+
+  await page.getByRole('button', { name: 'End Test Call' }).click();
+  await expect(page.getByRole('button', { name: 'Run Test', exact: true })).toBeVisible();
+});

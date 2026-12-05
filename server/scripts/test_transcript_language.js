@@ -66,7 +66,7 @@ async function main() {
   });
 
   await test('an English agent and a Tamil agent get their own language', async () => {
-    assert.deepStrictEqual((await setupFor({ languageMode: 'en' })).inputAudioTranscription.languageCodes, ['en']);
+    assert.deepStrictEqual((await setupFor({ languageMode: 'en' })).inputAudioTranscription.languageCodes, ['en', 'hi']);
     assert.deepStrictEqual((await setupFor({ languageMode: 'ta' })).inputAudioTranscription.languageCodes, ['ta', 'en']);
   });
 

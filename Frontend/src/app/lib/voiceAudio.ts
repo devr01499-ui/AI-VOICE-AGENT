@@ -41,7 +41,8 @@ export class MicStream {
   /** 0..1 loudness of the last block (for the level indicator). */
   level = 0;
 
-  constructor(private readonly onChunk: (base64Pcm16: string) => void) {}
+  /** chunkSamples: samples per chunk sent (default a tenth of a second; the agent test call uses 40 ms). */
+  constructor(private readonly onChunk: (base64Pcm16: string) => void, private readonly chunkSamples: number = CHUNK_SAMPLES) {}
 
   async start(): Promise<void> {
     this.stream = await navigator.mediaDevices.getUserMedia({
@@ -84,8 +85,8 @@ export class MicStream {
       this.pending.push(v < 0 ? v * 0x8000 : v * 0x7fff);
     }
     this.level = peak;
-    while (this.pending.length >= CHUNK_SAMPLES) {
-      const pcm = Int16Array.from(this.pending.splice(0, CHUNK_SAMPLES));
+    while (this.pending.length >= this.chunkSamples) {
+      const pcm = Int16Array.from(this.pending.splice(0, this.chunkSamples));
       this.onChunk(toBase64(new Uint8Array(pcm.buffer)));
     }
   }
@@ -103,6 +104,8 @@ export class MicStream {
 
 export class PcmPlayer {
   private ctx: AudioContext | null = null;
+  /** Playback volume, 0.1..2 (the agent's speech volume setting); 1 = as sent. */
+  volume = 1;
   private nextAt = 0;
   private sources = new Set<AudioBufferSourceNode>();
   /** True while assistant audio is playing or queued. */
@@ -140,7 +143,14 @@ export class PcmPlayer {
     for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 0x8000;
     const src = ctx.createBufferSource();
     src.buffer = buf;
-    src.connect(ctx.destination);
+    if (this.volume !== 1) {
+      const gain = ctx.createGain();
+      gain.gain.value = Math.max(0.1, Math.min(2, this.volume));
+      src.connect(gain);
+      gain.connect(ctx.destination);
+    } else {
+      src.connect(ctx.destination);
+    }
     const at = Math.max(ctx.currentTime + 0.02, this.nextAt);
     src.start(at);
     this.nextAt = at + buf.duration;
