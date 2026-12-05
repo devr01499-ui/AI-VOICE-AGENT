@@ -33,6 +33,61 @@ function timingSafeCompare(computed: string, received: string): boolean {
 }
 
 /**
+ * The callback URLs Vobiz may have signed, without the query string (Vobiz docs, "Validating
+ * callbacks": baseURL = callback URL with the query removed). Behind Render's proxy the request
+ * arrives on an internal host, so the public URL the carrier called is rebuilt from PUBLIC_URL
+ * first, then from the forwarded host/scheme.
+ */
+function candidateBaseUrls(req: Request): string[] {
+  const path = String(req.originalUrl || `${req.baseUrl || ''}${req.path || ''}`).split('?')[0];
+  const urls: string[] = [];
+  const publicUrl = String(env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
+  if (publicUrl) urls.push(`${publicUrl}${path}`);
+  const fwdProto = String(req.header('x-forwarded-proto') || '').split(',')[0].trim();
+  const fwdHost = String(req.header('x-forwarded-host') || '').split(',')[0].trim();
+  const host = fwdHost || (typeof req.get === 'function' ? req.get('host') : req.header('host')) || '';
+  if (host) {
+    urls.push(`${fwdProto || req.protocol || 'https'}://${host}${path}`);
+    urls.push(`https://${host}${path}`);
+  }
+  return Array.from(new Set(urls));
+}
+
+/**
+ * Documented Vobiz voice-callback signatures (answer, hangup, status): V3 = base64(HMAC-SHA256(token,
+ * baseURL + "." + nonce)), V2 = base64(HMAC-SHA256(token, baseURL + nonce)). A main-account call is
+ * signed with the main token in the plain headers; a customer sub-account call is signed with the
+ * sub-account token in the plain headers AND with the main token in the -MA- headers, so the main
+ * token we hold verifies both. Returns the nonce that was verified, or null.
+ */
+function verifyDocumentedSignature(req: Request): string | null {
+  const tokens = [env.VOBIZ_AUTH_TOKEN, process.env.TELEPHONY_AUTH_TOKEN].map((t) => String(t || '').trim()).filter(Boolean);
+  if (!tokens.length) return null;
+  const variants: Array<{ sig: string; nonce: string; dot: boolean }> = [
+    { sig: 'X-Vobiz-Signature-MA-V3', nonce: 'X-Vobiz-Signature-MA-V3-Nonce', dot: true },
+    { sig: 'X-Vobiz-Signature-V3', nonce: 'X-Vobiz-Signature-V3-Nonce', dot: true },
+    { sig: 'X-Vobiz-Signature-MA-V2', nonce: 'X-Vobiz-Signature-MA-V2-Nonce', dot: false },
+    { sig: 'X-Vobiz-Signature-V2', nonce: 'X-Vobiz-Signature-V2-Nonce', dot: false },
+  ];
+  const baseUrls = candidateBaseUrls(req);
+  for (const v of variants) {
+    const received = String(req.header(v.sig) || '').trim();
+    if (!received) continue;
+    // The -MA- nonce header is not named in the docs' examples: fall back to the plain one.
+    const nonce = String(req.header(v.nonce) || req.header(v.dot ? 'X-Vobiz-Signature-V3-Nonce' : 'X-Vobiz-Signature-V2-Nonce') || '').trim();
+    if (!nonce) continue;
+    const sigs = received.split(',').map((s) => s.trim()).filter(Boolean);
+    for (const token of tokens) {
+      for (const base of baseUrls) {
+        const expected = crypto.createHmac('sha256', token).update(v.dot ? `${base}.${nonce}` : `${base}${nonce}`).digest('base64');
+        if (sigs.some((s) => timingSafeCompare(expected, s))) return nonce;
+      }
+    }
+  }
+  return null;
+}
+
+/**
  * Clears the replay cache for automated test suites.
  */
 export function clearVobizReplayCacheForTesting(): void {
@@ -73,6 +128,10 @@ export const verifyVobizWebhook = (req: Request, res: Response, next: NextFuncti
   // 2. Extract Replay Key / Nonce
   cleanupExpiredNonces();
   const nonce = (
+    req.header('X-Vobiz-Signature-V3-Nonce') ||
+    req.header('X-Vobiz-Signature-V2-Nonce') ||
+    req.header('X-Vobiz-Signature-MA-V3-Nonce') ||
+    req.header('X-Vobiz-Signature-MA-V2-Nonce') ||
     req.header('X-Vobiz-Nonce') ||
     req.header('x-vobiz-nonce') ||
     req.header('X-Vobiz-Event-Id') ||
@@ -96,10 +155,11 @@ export const verifyVobizWebhook = (req: Request, res: Response, next: NextFuncti
     return;
   }
 
-  let authenticated = false;
+  // 4a. Documented voice-callback signatures (V3/V2, main or sub-account call).
+  let authenticated = verifyDocumentedSignature(req) !== null;
 
   // 4. Cryptographic HMAC-SHA256 Signature Verification
-  if (sig && secret) {
+  if (!authenticated && sig && secret) {
     const rawBody = (req as any).rawBody || (typeof req.body === 'string' ? req.body : JSON.stringify(req.body));
     const expected = crypto
       .createHmac('sha256', secret)
