@@ -17,6 +17,7 @@ async function newDemoContext(browser, { viewport = { width: 1440, height: 900 }
       user: { id: user.id, aud: 'authenticated', role: 'authenticated', email: user.email, email_confirmed_at: new Date().toISOString(), user_metadata: { full_name: user.fullName, has_consented_terms: true }, app_metadata: { provider: 'email' }, created_at: new Date().toISOString() } };
     localStorage.setItem('claritiy_voice_supabase_auth_token', JSON.stringify(session));
     localStorage.setItem('token', token);
+    localStorage.setItem(`cv_tour_seen_v1:${user.id}`, '1'); // screenshots show the screens, not the first-visit tour
   }, DEMO_USER);
   const blocked = new Set();
   await context.route((url) => !LOCAL.test(url.toString()), (route) => {
