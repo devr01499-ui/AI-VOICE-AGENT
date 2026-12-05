@@ -738,7 +738,7 @@ export class AudioStreamHandler {
               if (activeConn) {
                 activeConn.greetingResolved = true;
               }
-              callOrchestrator.triggerGreeting(callId, sessionId, resolved.text);
+              callOrchestrator.triggerGreeting(callId, sessionId, resolved.prompt);
               logger.info('AudioStreamHandler: agent_first greeting triggered immediately', { callId, sessionId });
             } else {
               // Mode is user_first: caller speaks first upon connection
@@ -757,7 +757,7 @@ export class AudioStreamHandler {
                       sessionId,
                       silenceSec,
                     });
-                    callOrchestrator.triggerGreeting(callId, sessionId, resolved.text);
+                    callOrchestrator.triggerGreeting(callId, sessionId, resolved.prompt);
                   }
                 }, silenceSec * 1000);
 

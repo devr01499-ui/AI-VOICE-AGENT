@@ -489,13 +489,16 @@ function normalizeGreetingConfig(inputConfig: any, body: any): { greeting: any; 
     : { ...(inputConfig || {}) };
 
   const mode = body.welcomeMessageMode || cfg?.greeting?.mode || (body.firstMessage ? 'agent_first' : 'user_first');
-  const text = (typeof body.customWelcomeText === 'string' && body.customWelcomeText.trim())
+  // The editor always sends customWelcomeText: an empty box means "open naturally from the prompt"
+  // and must clear older words (it used to fall back to them, or to the placeholder "Hello! Thank
+  // you for calling Claritiy Voice.", which outbound calls then read out). No placeholder is stored.
+  const text = typeof body.customWelcomeText === 'string'
     ? body.customWelcomeText.trim()
     : (typeof cfg?.greeting?.text === 'string' && cfg.greeting.text.trim())
     ? cfg.greeting.text.trim()
     : (typeof body.firstMessage === 'string' && body.firstMessage.trim())
     ? body.firstMessage.trim()
-    : (mode === 'agent_first' ? 'Hello! Thank you for calling Claritiy Voice.' : '');
+    : '';
 
   const silenceEnabled = body.silenceStartEnabled !== undefined
     ? Boolean(body.silenceStartEnabled)
