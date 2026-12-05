@@ -28,7 +28,24 @@ export class VobizPhoneNumberService extends VobizIntegrationService {
       where: { idempotencyKey: params.idempotencyKey }
     });
 
-    if (existingOrder) {
+    // A free bundled claim (no payment) that failed before the number was bought may be tried again
+    // on the same number: its key is fixed per user+number, so refusing it left the customer stuck
+    // behind a "contact support for a refund" message for a claim nobody paid for. The flip from
+    // 'failed' is atomic, so two retries at once cannot both run. Paid orders and numbers already
+    // bought but not assigned ('assignment_failed') are still refused below.
+    let retriedOrder: typeof existingOrder = null;
+    if (existingOrder && existingOrder.orderStatus === 'failed' && params.expectedPrice === 0 && params.idempotencyKey.startsWith('claim_')) {
+      const reopened = await prisma.phoneNumberOrder.updateMany({
+        where: { id: existingOrder.id, orderStatus: 'failed' },
+        data: { orderStatus: 'validating', failureReason: null, selectedNumber: 'pending' },
+      });
+      if (reopened.count === 1) {
+        retriedOrder = { ...existingOrder, orderStatus: 'validating' };
+        logger.info('Retrying a failed bundled number claim', { userId: params.userId, orderId: existingOrder.id });
+      }
+    }
+
+    if (existingOrder && !retriedOrder) {
       if (existingOrder.orderStatus === 'success') {
          const existingPhone = await prisma.phoneNumber.findFirst({
            where: { userId: params.userId, phoneNumber: existingOrder.selectedNumber }
@@ -47,7 +64,7 @@ export class VobizPhoneNumberService extends VobizIntegrationService {
       throw new Error('Purchase is already in progress. Please wait.');
     }
 
-    const order = await prisma.phoneNumberOrder.create({
+    const order = retriedOrder ?? await prisma.phoneNumberOrder.create({
       data: {
         userId: params.userId,
         internalOrganizationId: 'default',
