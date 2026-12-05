@@ -30,7 +30,7 @@ import {
   Eye, RefreshCw, Trash2,
   Edit3, Download, Send, PlayCircle, PauseCircle, StopCircle,
   CheckCircle2, AlertCircle, Info, 
-  Users, Key, Sliders, CreditCard, Sparkles, ShieldCheck,
+  Users, Key, Sliders, CreditCard, Sparkles, ShieldCheck, HelpCircle,
 } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from "./components/ui/popover";
 import Navbar from "./components/layout/Navbar";
@@ -45,6 +45,7 @@ import BrandSplash from "./components/common/BrandSplash";
 import { resolveRoute, pathForPage, type Page } from "./lib/routes";
 import { initialAuthRedirect } from "./lib/authRedirect";
 import SiteChatMount from "./components/siteChat/SiteChatMount";
+import { ProductTour, hasSeenTour } from "./components/onboarding/ProductTour";
 import { PUBLIC_PLANS, maxConcurrency, usePublicPlans } from './lib/plans';
 
 // ─── Dashboard parts load on demand (page speed, 2026-12-01) ───────────────────────────────────
@@ -5489,6 +5490,13 @@ function DashboardPage({ session }: { session: Session }) {
     } : undefined,
   });
   const [singlePromptStudioAgent, setSinglePromptStudioAgent] = useState<ApiAgent | any | null>(null);
+  // Short dashboard tour: opens once per user on this device, reopened from the header "Tour" button.
+  const [tourOpen, setTourOpen] = useState(false);
+  useEffect(() => {
+    if (!hasSeenTour(session.user.id)) setTourOpen(true);
+  }, [session.user.id]);
+  const closeTour = useCallback(() => setTourOpen(false), []);
+  const openSidebarForTour = useCallback(() => setSidebarOpen(true), []);
   const [profile, setProfile] = useState<ApiProfile | null>(() => {
     try {
       const cached = localStorage.getItem('cache_user_profile');
@@ -5790,6 +5798,7 @@ function DashboardPage({ session }: { session: Session }) {
                   return (
                     <button
                       key={item.id}
+                      data-tour={`nav-${item.id}`}
                       onClick={() => handleNavClick(item.id as DashSection)}
                       title={!sidebarOpen ? item.label : undefined}
                       className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all mb-1 ${
@@ -5839,6 +5848,17 @@ function DashboardPage({ session }: { session: Session }) {
             </p>
           </div>
           <div className="flex items-center gap-2 md:gap-4 flex-shrink-0">
+            <button
+              onClick={() => setTourOpen(true)}
+              data-testid="tour-launch"
+              className="nm-icon-btn flex items-center gap-1.5 px-3"
+              style={{ width: "auto", minWidth: 40 }}
+              aria-label="Take the dashboard tour"
+              title="Take the dashboard tour"
+            >
+              <HelpCircle className="w-4 h-4" />
+              <span className="hidden sm:inline text-xs font-semibold">Tour</span>
+            </button>
             <NotificationBellDropdown onNavigate={(sec) => setSection(toDashSection(sec))} />
           </div>
         </div>
@@ -5868,6 +5888,7 @@ function DashboardPage({ session }: { session: Session }) {
           </AnimatePresence>
         </div>
       </div>
+      <ProductTour open={tourOpen} userId={session.user.id} onClose={closeTour} onOpenSidebar={openSidebarForTour} />
     </div>
   );
 }

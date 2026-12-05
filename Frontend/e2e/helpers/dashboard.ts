@@ -26,6 +26,8 @@ export const ok = (route: Route, data: unknown) => json(route, 200, { success: t
 /** `once`: plant the session on the first page load only, so a sign-out by the app sticks. */
 export async function loginAsTestUser(page: Page, opts: { once?: boolean } = {}): Promise<void> {
   await page.addInitScript(({ user, once }) => {
+    // The first-visit dashboard tour would cover the page under test; tour.spec.ts covers it.
+    if (!(window as any).__e2eShowTour) window.localStorage.setItem(`cv_tour_seen_v1:${user.id}`, '1');
     if (once) {
       if (window.sessionStorage.getItem('e2e-session-planted')) return;
       window.sessionStorage.setItem('e2e-session-planted', '1');
