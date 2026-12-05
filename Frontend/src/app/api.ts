@@ -160,19 +160,53 @@ export interface CreateAgentPayload {
 
 // ─── Core Fetch Helper ────────────────────────────────────────────────────────
 
+/** Where the Supabase client keeps the current session (lib/supabaseClient.ts storageKey). */
+const SESSION_STORAGE_KEY = 'claritiy_voice_supabase_auth_token';
+
+/** True when a JWT's exp is at least 30 s away (an unreadable exp counts as usable). */
+function tokenIsFresh(token: string): boolean {
+  try {
+    const part = token.split('.')[1] || '';
+    const payload = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));
+    const exp = Number(payload?.exp);
+    return !Number.isFinite(exp) || exp * 1000 > Date.now() + 30_000;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * The current session's access token, or null (then callers ask the Supabase client, which
+ * refreshes). New-user bounce (2026-12-06): this used to prefer any leftover "sb-*-auth-token"
+ * entry (an older build's or another login's session) and never checked expiry, so a fresh account
+ * could send an old token, get a 401, be signed out and land on the home page.
+ */
 export function getAuthToken(): string | null {
   try {
-    const storageKey = Object.keys(localStorage).find(key => key.startsWith('sb-') && key.endsWith('-auth-token'));
-    if (storageKey) {
-      const sessionData = localStorage.getItem(storageKey);
-      if (sessionData) {
-        const parsed = JSON.parse(sessionData);
-        if (parsed?.access_token) return parsed.access_token;
-      }
+    const candidates: Array<string | null> = [];
+    const sessionData = localStorage.getItem(SESSION_STORAGE_KEY);
+    if (sessionData) {
+      try { candidates.push(JSON.parse(sessionData)?.access_token || null); } catch { /* malformed */ }
     }
-    return localStorage.getItem('sb-access-token') || localStorage.getItem('token');
+    candidates.push(localStorage.getItem('token'));
+    for (const t of candidates) {
+      if (t && t !== 'undefined' && t !== 'null' && !t.startsWith('{') && tokenIsFresh(t)) return t;
+    }
+    return null;
   } catch (error) {
     console.error("[getAuthToken Extraction Fault]:", error);
+    return null;
+  }
+}
+
+/** One refresh of the Supabase session after a 401; the new token, or null. */
+async function refreshedToken(): Promise<string | null> {
+  try {
+    const { data } = await supabase.auth.refreshSession();
+    const token = data?.session?.access_token || null;
+    if (token) localStorage.setItem('token', token);
+    return token;
+  } catch {
     return null;
   }
 }
@@ -252,8 +286,20 @@ async function apiFetchWithMeta<T>(
   }
 
   if (res.status === 401) {
-    await supabase.auth.signOut().catch(() => {});
-    throw new Error("UNAUTHORIZED_ACCESS");
+    // A token can be refused only because it went stale: refresh the session once and retry
+    // before signing the customer out (a real refusal, e.g. an admin sign-out, still signs out).
+    const fresh = await refreshedToken();
+    if (fresh && fresh !== token) {
+      try {
+        res = await fetch(url, { ...options, headers: { ...headers, Authorization: `Bearer ${fresh}` } });
+      } catch {
+        throw new Error(`Unable to connect to backend server at ${API_BASE}. Please retry in a few seconds.`);
+      }
+    }
+    if (res.status === 401) {
+      await supabase.auth.signOut().catch(() => {});
+      throw new Error("UNAUTHORIZED_ACCESS");
+    }
   }
 
   if (res.status === 429) {

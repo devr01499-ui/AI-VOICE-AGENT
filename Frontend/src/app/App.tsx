@@ -5493,7 +5493,8 @@ function DashboardPage({ session }: { session: Session }) {
   // Short dashboard tour: opens once per user on this device, reopened from the header "Tour" button.
   const [tourOpen, setTourOpen] = useState(false);
   useEffect(() => {
-    if (!hasSeenTour(session.user.id)) setTourOpen(true);
+    // Not over a checkout that opens right after sign-in (Billing); it shows on the next visit.
+    if (!hasSeenTour(session.user.id) && getInitialDashSection() !== "billing") setTourOpen(true);
   }, [session.user.id]);
   const closeTour = useCallback(() => setTourOpen(false), []);
   const openSidebarForTour = useCallback(() => setSidebarOpen(true), []);
@@ -5940,6 +5941,14 @@ export default function App() {
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
+  // A plan picked before signing in is paid for inside the dashboard (Billing), so a new customer
+  // is never sent out to the public website right after signing up (2026-12-06 report).
+  const openDashboardBilling = () => {
+    if (window.location.pathname !== "/dashboard/billing") window.history.pushState(null, "", "/dashboard/billing");
+    setPage("dashboard");
+    window.dispatchEvent(new CustomEvent("navigate_section", { detail: "billing" }));
+  };
+
   const handleNavigate = (p: Page, extraId?: string) => {
     setPage(p);
     if (p === "use-cases" || p === "industries") {
@@ -6166,7 +6175,7 @@ export default function App() {
         // A plan chosen while signed out opens checkout right at sign-in, never later on a token
         // refresh (audit #114).
         if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && readPendingPlan()) {
-          handleNavigate("pricing");
+          openDashboardBilling();
         }
       } else {
         localStorage.removeItem('token');
@@ -6199,7 +6208,7 @@ export default function App() {
         <ProtectedRoute
           session={session}
           authLoading={authLoading}
-          onSuccessRedirect={() => handleNavigate(readPendingPlan() ? "pricing" : "dashboard")}
+          onSuccessRedirect={() => (readPendingPlan() ? openDashboardBilling() : handleNavigate("dashboard"))}
         >
           <DashboardErrorBoundary>
             <PlatformBanner />
