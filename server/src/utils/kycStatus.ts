@@ -12,7 +12,7 @@ export type KycState = 'verified' | 'failed' | 'pending';
 
 export function normalizeKycStatus(raw: unknown): KycState {
   const s = String(raw ?? '').trim().toLowerCase();
-  if (s === 'verified' || s === 'approved') return 'verified';
+  if (s === 'verified' || s === 'approved' || s === 'completed' || s === 'kyc_completed') return 'verified';
   if (s === 'failed' || s === 'rejected') return 'failed';
   return 'pending';
 }
@@ -77,9 +77,14 @@ export function vobizKycVerdict(data: any) {
   const kycMode: string | null = typeof data?.kyc_mode === 'string' ? data.kyc_mode : null;
   const customerUse = kycMode === 'customer_use';
   const overall = normalizeKycStatus(data?.overall_status ?? data?.kyc_status);
+  // Vobiz docs (sub-accounts/kyc/kyc-status, onboarding-flow, read 2026-12-05): "gate customer's
+  // 'go live' on kyc_calls_blocked === false". That flag is the verdict; overall_status is only
+  // shown (Vobiz's pages name the finished state "verified" in one place and "completed" in
+  // another, and requiring one exact word left finished customers stuck on pending). A failed
+  // overall status is never treated as verified (conservative).
   const kycStatus: KycState = !customerUse ? 'pending'
     : overall === 'failed' ? 'failed'
-      : overall === 'verified' && data?.kyc_calls_blocked === false ? 'verified' : 'pending';
+      : data?.kyc_calls_blocked === false ? 'verified' : 'pending';
   const v = data?.verifications || {};
   const doc = (k: string) => String(v[k] || data?.[`${k}_status`] || 'not_started').toLowerCase();
   const verifications: KycVerifications = { pan: doc('pan'), gst: doc('gst'), aadhaar: doc('aadhaar'), cin: doc('cin') };
