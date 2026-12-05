@@ -88,14 +88,17 @@ async function main() {
     assert.deepStrictEqual({ turns: s.turns, p50: s.reply_p50_ms, max: s.reply_max_ms, over: s.over_1000ms }, { turns: 4, p50: 880, max: 1240, over: 1 });
   });
 
-  await test('new agents answer after 300 ms of silence (was 600 ms)', async () => {
+  // Owner report 2026-12-06: 300 ms cut callers off mid-sentence. 500 ms default, 400 ms floor
+  // (was 600 ms before Phase 11, then 300 ms). Costs up to ~0.2 s before the reply starts.
+  await test('new agents wait 500 ms of silence before answering (400 ms floor; was 300 ms)', async () => {
     const studio = fs.readFileSync(path.join(__dirname, '../../Frontend/src/app/components/agents/SinglePromptStudio.tsx'), 'utf8');
-    assert.ok(studio.includes('export const DEFAULT_RESPONSIVENESS_MS = 300;'));
-    assert.ok(studio.includes('initialSpeech.responsivenessMs ?? DEFAULT_RESPONSIVENESS_MS'));
+    assert.ok(studio.includes('export const DEFAULT_RESPONSIVENESS_MS = 500;'));
+    assert.ok(studio.includes('clampResponsiveness(initialSpeech.responsivenessMs)'));
     const flow = fs.readFileSync(path.join(__dirname, '../../Frontend/src/app/components/agents/VisualFlowCanvas.tsx'), 'utf8');
-    assert.ok(flow.includes("savedSpeech.responsivenessMs : 300)"));
+    assert.ok(flow.includes("savedSpeech.responsivenessMs : 500)"));
     const { resolveTurnTakingConfig } = require('../dist/providers/gemini/GeminiLiveProvider');
-    assert.strictEqual(resolveTurnTakingConfig({ responsivenessMs: 300 }).responsivenessMs, 300);
+    assert.strictEqual(resolveTurnTakingConfig({}).responsivenessMs, 500);
+    assert.strictEqual(resolveTurnTakingConfig({ responsivenessMs: 300 }).responsivenessMs, 400);
   });
 
   await test('no Google API key literal in the server source', async () => {

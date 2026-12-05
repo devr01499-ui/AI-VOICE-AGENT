@@ -190,18 +190,29 @@ export function validateSetupMessage(setupMessage: any): { valid: boolean; error
   return { valid: true };
 }
 
+export const DEFAULT_SILENCE_MS = 500;
+export const MIN_SILENCE_MS = 400;
+export const DEFAULT_SPEECH_START_MS = 200;
+
 export function resolveTurnTakingConfig(speechSettings?: any): {
   responsivenessMs: number;
   prefixPaddingMs: number;
   proactiveAudio: boolean;
 } {
+  // Owner report 2026-12-06 (desktop test: "cuts me off, can't ignore background noise"). Gemini's
+  // documented meaning (AutomaticActivityDetection): prefixPaddingMs = speech needed before
+  // "the caller started talking" is committed (lower = more false positives); silenceDurationMs =
+  // silence needed before "the caller finished" (larger = longer pauses allowed, more latency).
+  // The old 20 ms / 200 ms let a cough, a click or a TV interrupt the agent, and ended the caller's
+  // turn at any short pause mid-sentence. Now: 200 ms of speech, and a 500 ms pause (400 ms floor:
+  // the editor used to save 300 ms on every agent).
   const settings = speechSettings || {};
-  const responsivenessMs = typeof settings.responsivenessMs === 'number'
-    ? Math.max(100, Math.min(1000, settings.responsivenessMs))
-    : 200;
-  const prefixPaddingMs = typeof settings.prefixPaddingMs === 'number'
-    ? Math.max(0, Math.min(200, settings.prefixPaddingMs))
-    : 20;
+  const responsivenessMs = typeof settings.responsivenessMs === 'number' && Number.isFinite(settings.responsivenessMs)
+    ? Math.max(MIN_SILENCE_MS, Math.min(1500, settings.responsivenessMs))
+    : DEFAULT_SILENCE_MS;
+  const prefixPaddingMs = typeof settings.prefixPaddingMs === 'number' && Number.isFinite(settings.prefixPaddingMs)
+    ? Math.max(100, Math.min(400, settings.prefixPaddingMs))
+    : DEFAULT_SPEECH_START_MS;
   const proactiveAudio = typeof settings.proactiveAudio === 'boolean'
     ? settings.proactiveAudio
     : true;
@@ -692,7 +703,9 @@ export class GeminiLiveProvider implements IRealtimeProvider {
         proactiveAudio: proactiveAudioVal,
       });
 
-      const isInterruptionLow = speechSettings.interruptionSensitivity === 'LOW';
+      // Background noise is normal on Indian calls: without an explicit "HIGH" choice the agent
+      // ignores noise (LOW); it still stops when the caller really talks over it.
+      const isInterruptionLow = speechSettings.interruptionSensitivity !== 'HIGH';
       const startSensitivity = isInterruptionLow ? "START_SENSITIVITY_LOW" : "START_SENSITIVITY_HIGH";
       // Invert endSensitivity: when interruptionSensitivity is HIGH or default (not LOW), set endSensitivity to HIGH for fast turn handover
       const endSensitivity = isInterruptionLow ? "END_SENSITIVITY_LOW" : "END_SENSITIVITY_HIGH";

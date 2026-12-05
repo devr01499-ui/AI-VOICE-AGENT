@@ -114,7 +114,7 @@ async function runTestSuite() {
     systemPrompt: 'Aapko kewal shuddh Hindi me baat karni hai. Never use English.',
     languageMode: 'hi',
   }, { languageMode: 'hi' });
-  assert(conflictD.includes('[LANGUAGE SECURITY GATES]\nYou must listen, transcribe, and respond strictly in Hindi only.'), 'Language security gate takes precedence');
+  assert(conflictD.includes('[LANGUAGE SECURITY GATES]\nYou must respond strictly in Hindi only.'), 'Language security gate takes precedence');
 
   // ── TEST 4: Industry Auto-Detection & BFSI Strict Gate ───
   console.log('\n--- 4. INDUSTRY DETECTION & STRICT BFSI SAFETY ---');
