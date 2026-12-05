@@ -149,6 +149,19 @@ function toDashSection(value: string): DashSection {
   return (DASH_SECTIONS as readonly string[]).includes(value) ? (value as DashSection) : "agents";
 }
 
+/**
+ * The dashboard section for an address. Any "/compliance" address (including /dashboard/compliance,
+ * where the carrier's hosted KYC page sends the customer back) opens Settings, whose KYC tab reads the
+ * same path. An unknown /dashboard/<x> opens Agents instead of an empty page.
+ */
+function dashSectionFromPath(path: string, search = ""): DashSection {
+  if (path.includes("/compliance") || search.includes("tab=kyc")) return "settings";
+  const sub = path.startsWith("/dashboard") ? path.replace(/^\/dashboard\/?/, "").replace(/\/+$/, "").trim() : "";
+  if (!sub || sub === "overview") return "agents";
+  if (sub === "chat_history" && !FEATURE_FLAGS.chatHistory) return "agents";
+  return toDashSection(sub);
+}
+
 const FEATURE_FLAGS = {
   chatHistory: false, // hidden until feature is complete
 } as const;
@@ -5413,18 +5426,7 @@ class DashboardErrorBoundary extends React.Component<{ children: React.ReactNode
 function DashboardPage({ session }: { session: Session }) {
   const getInitialDashSection = (): DashSection => {
     if (typeof window !== "undefined") {
-      const path = window.location.pathname;
-      const search = window.location.search;
-      if (path === "/compliance" || path.startsWith("/compliance") || search.includes("tab=kyc")) {
-        return "settings";
-      }
-      if (path.startsWith("/dashboard/")) {
-        const sub = path.replace("/dashboard/", "").trim() as DashSection;
-        if (sub && (sub as string) !== "overview") {
-        if ((sub as string) === "chat_history" && !FEATURE_FLAGS.chatHistory) return "agents";
-        return sub;
-      }
-      }
+      return dashSectionFromPath(window.location.pathname, window.location.search);
     }
     return "agents";
   };
@@ -5446,9 +5448,7 @@ function DashboardPage({ session }: { session: Session }) {
       if (typeof window !== "undefined") {
         const path = window.location.pathname;
         if (path.startsWith("/dashboard")) {
-          const sub = path.replace(/^\/dashboard\/?/, "").trim() as DashSection;
-          const resolvedSection: DashSection = (sub && (sub as string) !== "overview") ? (sub as DashSection) : "agents";
-          setSectionState((resolvedSection === "chat_history" && !FEATURE_FLAGS.chatHistory) ? "agents" : resolvedSection);
+          setSectionState(dashSectionFromPath(path, window.location.search));
         }
       }
     };
