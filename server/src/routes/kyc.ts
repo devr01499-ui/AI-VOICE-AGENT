@@ -1114,7 +1114,23 @@ router.post(['/digilocker/verify', '/verify-aadhaar'], requireAuth, requireRole(
 });
 
 /**
- * @deprecated Use on-platform KYC endpoints (POST /verify-document, POST /verify-aadhaar) instead.
+ * Body of Vobiz's hosted KYC session (docs sub-accounts/kyc/kyc-session, read 2026-12-05).
+ * webhook_url: "Omit it and no callbacks are sent." It was omitted, so Vobiz never told us when a
+ * customer finished (kyc.completed / kyc.failed) and the page stayed "pending" until the 5-minute
+ * poll. Vobiz requires an https endpoint, so it is sent only when PUBLIC_URL is https.
+ */
+export function hostedKycSessionBody(subAuthId: string) {
+  const publicUrl = String(env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
+  return {
+    account_auth_id: subAuthId,
+    flow_type: 'redirect',
+    redirect_url: `${env.FRONTEND_URL || 'https://www.claritiy.com'}/dashboard/compliance`,
+    ...(/^https:\/\//i.test(publicUrl) ? { webhook_url: `${publicUrl}/api/v2/kyc/webhook/vobiz` } : {}),
+  };
+}
+
+/**
+ * Hosted verification on the carrier's secure page (also the fallback when a document check errors).
  * POST /api/v2/kyc/initiate-session
  */
 router.post(['/initiate-session', '/start'], requireAuth, requireRole(['admin']), requireActivePlan, sensitiveOperationsLimiter, async (req, res, next) => {
@@ -1148,11 +1164,7 @@ router.post(['/initiate-session', '/start'], requireAuth, requireRole(['admin'])
             'X-Auth-ID': masterAuthId,
             'X-Auth-Token': masterAuthToken,
           },
-          body: JSON.stringify({
-            account_auth_id: subAccount.authId,
-            flow_type: 'redirect',
-            redirect_url: `${env.FRONTEND_URL || 'https://www.claritiy.com'}/dashboard/compliance`,
-          }),
+          body: JSON.stringify(hostedKycSessionBody(subAccount.authId)),
         });
 
         if (sessionRes.ok) {
@@ -1216,7 +1228,7 @@ router.post(['/initiate-session', '/start'], requireAuth, requireRole(['admin'])
 /**
  * POST /api/v2/kyc/webhook/vobiz
  */
-router.post('/webhook/vobiz', verifyVobizWebhook, async (req, res, next) => {
+router.post('/webhook/vobiz', verifyVobizWebhook, async (req, res) => {
   try {
     // Documented KYC events (kyc.initiated/submitted/completed/failed/session_expired/session_revoked)
     // name the sub-account in account_auth_id; older payloads used sub_account_auth_id / phoneNumber.
@@ -1240,8 +1252,11 @@ router.post('/webhook/vobiz', verifyVobizWebhook, async (req, res, next) => {
 
     res.json({ success: true, message: 'KYC status processed successfully' });
   } catch (err) {
-    logger.error('KYC Webhook: Error processing webhook', { error: String(err) });
-    next(err);
+    // Vobiz retries non-2xx deliveries, but a retry repeats the same signed body, which the replay
+    // guard refuses, so an error answer only lost the event. The event is a trigger: the status
+    // job re-reads Vobiz within 5 minutes, so the delivery is acknowledged and the error logged.
+    logger.error('KYC Webhook: could not apply now; the KYC status job re-checks within 5 minutes', { error: String(err) });
+    res.json({ success: true, message: 'Received; status will be re-checked' });
   }
 });
 
