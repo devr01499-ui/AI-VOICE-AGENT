@@ -329,7 +329,7 @@ export default function VisualFlowCanvas({
       id: 'node-1',
       type: 'conversation',
       position: { x: 300, y: 120 },
-      data: { label: 'Welcome Node', text: 'Hello! Thank you for calling Claritiy Voice. How can I help you today?' },
+      data: { label: 'Welcome Node', text: 'Hello! Thank you for calling. How can I help you today?' },
     },
     {
       id: 'node-2',
@@ -347,7 +347,7 @@ export default function VisualFlowCanvas({
       id: 'node-4',
       type: 'ending',
       position: { x: 300, y: 550 },
-      data: { label: 'Ending', text: 'Thank you for calling Claritiy Voice. Have a wonderful day!' },
+      data: { label: 'Ending', text: 'Thank you for calling. Have a wonderful day!' },
     },
   ];
 
@@ -1583,7 +1583,7 @@ export default function VisualFlowCanvas({
                               type="text"
                               value={nodeData.text || ''}
                               onChange={(e) => updateSelectedNodeData({ text: e.target.value })}
-                              placeholder="Thank you for calling Claritiy Voice. Have a great day!"
+                              placeholder="Thank you for calling. Have a great day!"
                               className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono"
                             />
                           </div>

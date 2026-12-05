@@ -9,7 +9,7 @@ import { ADMIN_EMAIL } from '../config/constants';
 import { CalendarService } from '../core/orchestrator/CalendarService';
 import { extractToolsFromFlowGraph } from '../core/orchestrator/CallOrchestrator';
 import { resolveLiveModel } from '../utils/modelResolver';
-import { buildGreetingText, formatGreetingTurnPrompt } from '../utils/greetingUtils';
+import { resolveGreeting } from '../utils/greetingUtils';
 import { buildFinalSystemInstruction } from '../utils/systemInstructionBuilder';
 import { filterActiveTools } from '../utils/capabilities';
 import { hasCallableBalance } from '../utils/balanceUtils';
@@ -408,15 +408,11 @@ export class SandboxStreamHandler {
 
       logger.info('SandboxStreamHandler: Session handshake confirmed. Sending greeting.', { connectionId });
       
-      // Trigger dynamic greeting turn
-      const greetingText = buildGreetingText({
-        languageMode: agent.languageMode,
-        direction: 'inbound',
-        agentName: agent.name,
-        businessName: 'Claritiy Voice',
-        firstMessage: (agent as any).firstMessage,
-      });
-      this.provider.triggerGreeting(result.sessionId, formatGreetingTurnPrompt(greetingText));
+      // The same opening a real call gets (resolveGreeting): the agent's own words when the customer
+      // typed some, otherwise a natural opening in the agent's language for its direction. The desktop
+      // test used to always say "Thank you for calling ... Claritiy Voice" in English.
+      const opening = resolveGreeting(agent, (agent as any).direction || 'inbound', false);
+      this.provider.triggerGreeting(result.sessionId, opening.prompt);
 
       // Max Call Duration Enforcement
       try {

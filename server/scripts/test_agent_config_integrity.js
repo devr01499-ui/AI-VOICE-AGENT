@@ -133,6 +133,21 @@ async function main() {
     assert.strictEqual(row.name, 'Renamed');
   });
 
+  await test('call openings: an empty opening box clears older words and never stores the platform placeholder', async () => {
+    let r = await put.run(reqFor(A, { agentId: agent.id }, { welcomeMessageMode: 'agent_first', customWelcomeText: 'Namaste, Lotus Dental se Priya.' }));
+    assert.strictEqual(r.statusCode, 200, JSON.stringify(r.body));
+    let stored = JSON.parse((await prisma.agent.findUnique({ where: { id: agent.id } })).agentConfig);
+    assert.strictEqual(stored.greeting.text, 'Namaste, Lotus Dental se Priya.');
+    r = await put.run(reqFor(A, { agentId: agent.id }, { welcomeMessageMode: 'agent_first', customWelcomeText: '' }));
+    assert.strictEqual(r.statusCode, 200, JSON.stringify(r.body));
+    const row = await prisma.agent.findUnique({ where: { id: agent.id } });
+    stored = JSON.parse(row.agentConfig);
+    assert.strictEqual(stored.greeting.mode, 'agent_first');
+    assert.strictEqual(stored.greeting.text, '', 'empty box = natural opening');
+    assert.ok(!/Claritiy Voice/i.test(row.agentConfig) && !/Claritiy Voice/i.test(row.firstMessage || ''), 'no placeholder stored');
+    assert.strictEqual(stored.webhooks.url, 'https://hooks.example.org/x', 'other sections kept');
+  });
+
   await test('another workspace cannot update the agent', async () => {
     const r = await put.run(reqFor(B, { agentId: agent.id }, { name: 'Stolen' }));
     assert.strictEqual(r.statusCode, 404);

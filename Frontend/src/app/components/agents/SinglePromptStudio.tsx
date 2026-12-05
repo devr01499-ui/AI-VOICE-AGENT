@@ -304,9 +304,11 @@ export default function SinglePromptStudio({
         silenceStartSeconds: 4,
       };
     }
+    // New agent: the agent opens the call naturally from its prompt (empty text). The old default
+    // text "Hello! Thank you for calling Claritiy Voice." was read out on outbound calls.
     return {
-      mode: 'user_first' as const,
-      text: 'Hello! Thank you for calling Claritiy Voice.',
+      mode: 'agent_first' as const,
+      text: '',
       silenceStartEnabled: false,
       silenceStartSeconds: 4,
     };
@@ -1686,9 +1688,6 @@ export default function SinglePromptStudio({
     if (!systemPrompt.trim()) {
       return 'Universal prompt cannot be empty. Please provide instructions for your agent.';
     }
-    if (welcomeMessageMode === 'agent_first' && !customWelcomeText.trim()) {
-      return 'Welcome message text cannot be empty when Agent speaks first.';
-    }
     if (silenceStartEnabled && (silenceStartSeconds < 2 || silenceStartSeconds > 15)) {
       return 'Silence duration must be between 2 and 15 seconds.';
     }
@@ -2244,7 +2243,7 @@ export default function SinglePromptStudio({
                   <span>Welcome Message & Call Turn Mode</span>
                 </label>
                 <span className="text-[10px] text-slate-400 font-medium">
-                  {welcomeMessageMode === 'agent_first' ? 'Verbatim AI spoken greeting' : 'Caller initiates conversation'}
+                  {welcomeMessageMode === 'agent_first' ? (customWelcomeText.trim() ? 'Your exact words' : 'Natural opening from your prompt') : 'Caller initiates conversation'}
                 </span>
               </div>
               <select
@@ -2253,7 +2252,7 @@ export default function SinglePromptStudio({
                 className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-indigo-500"
               >
                 <option value="user_first">User speaks first (AI listens upon answer)</option>
-                <option value="agent_first">Agent speaks custom message first (Verbatim greeting)</option>
+                <option value="agent_first">Agent speaks first (natural opening, or your exact words)</option>
               </select>
             </div>
 
@@ -2272,10 +2271,12 @@ export default function SinglePromptStudio({
                   value={customWelcomeText}
                   onChange={(e) => setCustomWelcomeText(e.target.value)}
                   className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium focus:outline-none focus:ring-1 focus:ring-indigo-500 leading-relaxed resize-none"
-                  placeholder="Enter verbatim greeting spoken by the agent upon call connection..."
+                  placeholder="Leave empty and the agent opens naturally: greets, gives its name and your business from the prompt, and (outbound) says why it is calling, in the agent's language. Or type the exact words to say."
                 />
                 <p className="text-[10px] text-slate-400">
-                  ⚡ Spoken verbatim without LLM improvisation. Automatically adapts to selected language.
+                  {customWelcomeText.trim()
+                    ? 'These words are spoken exactly as typed: write them in the language your callers speak.'
+                    : 'Empty: natural opening in the agent\'s language (recommended).'}
                 </p>
               </div>
             ) : (

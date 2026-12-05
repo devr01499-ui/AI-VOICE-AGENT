@@ -22,7 +22,7 @@ import { CalendarService } from './CalendarService';
 import { bookFollowUpCallTool, executeBookFollowUpCall } from '../../lib/calendar/bookingTool';
 import { resolveLiveModel } from '../../utils/modelResolver';
 import { callTimingTracker } from '../../utils/CallTimingTracker';
-import { formatGreetingTurnPrompt } from '../../utils/greetingUtils';
+import { buildNaturalOpeningPrompt } from '../../utils/greetingUtils';
 import { buildFinalSystemInstruction } from '../../utils/systemInstructionBuilder';
 import { buildCapabilitiesBlock, filterActiveTools, TELEPHONY_CAPABILITIES } from '../../utils/capabilities';
 import { getCallableSecondsRemaining } from '../../utils/balanceUtils';
@@ -1139,11 +1139,12 @@ export class CallOrchestrator extends EventEmitter {
     session.pipecatRunner.handleInboundAudio(audioBase64, format);
   }
 
-  triggerGreeting(callId: string, sessionId: string, greetingText?: string): void {
+  /** turnPrompt: the opening turn from resolveGreeting (verbatim or natural), sent to the model as is. */
+  triggerGreeting(callId: string, sessionId: string, turnPrompt?: string): void {
     const session = this.activeCalls.get(callId);
     if (session?.pipecatRunner) {
       callTimingTracker.mark(callId, 'greeting_requested');
-      const finalPrompt = formatGreetingTurnPrompt(greetingText || 'Thank you for calling. How can I help you today?');
+      const finalPrompt = turnPrompt || buildNaturalOpeningPrompt({ direction: 'inbound' });
       session.pipecatRunner.triggerGreeting(finalPrompt);
     }
 
