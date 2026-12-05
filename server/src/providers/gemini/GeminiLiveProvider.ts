@@ -24,6 +24,7 @@ import { buildFinalSystemInstruction } from '../../utils/systemInstructionBuilde
 import { getCallableSecondsRemaining } from '../../utils/balanceUtils';
 import { EncryptionService } from '../../utils/EncryptionService';
 import { resolveVoiceName } from '../../config/geminiVoices';
+import { buildInputTranscriptionConfig } from '../../config/transcriptionLanguages';
 import { GoogleUsageMetadata, LiveUsageTally, recordLiveUsage } from '../../services/usage/GeminiUsageMeter';
 
 /** Sampling temperature for every live call (audit #143). */
@@ -665,6 +666,7 @@ export class GeminiLiveProvider implements IRealtimeProvider {
       const geminiVoice = resolveVoiceName(agentVoiceMapping);
 
       let speechSettings: any = {};
+      let boostedKeywords: unknown = undefined;
       if (callData.agent && callData.agent.agentConfig) {
         try {
           const parsedCfg = typeof callData.agent.agentConfig === 'string'
@@ -673,6 +675,7 @@ export class GeminiLiveProvider implements IRealtimeProvider {
           if (parsedCfg?.speechSettings) {
             speechSettings = parsedCfg.speechSettings;
           }
+          boostedKeywords = parsedCfg?.transcriptionSettings?.boostedKeywords;
         } catch {}
       }
 
@@ -731,6 +734,13 @@ export class GeminiLiveProvider implements IRealtimeProvider {
           systemInstruction: {
             parts: [{ text: systemInstructionString }]
           },
+          // Caller transcript in the language actually spoken (owner report 2026-12-05: Hindi speech
+          // was sometimes written in English). Documented for Gemini 3.8 Live; the fallback model keeps
+          // its earlier behaviour.
+          ...(isLive38 && !isSafeTier && {
+            inputAudioTranscription: buildInputTranscriptionConfig(languageModeVal, boostedKeywords),
+            outputAudioTranscription: {},
+          }),
           ...(!isSafeTier && {
             realtimeInputConfig: {
               automaticActivityDetection: {
