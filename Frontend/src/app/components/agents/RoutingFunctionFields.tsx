@@ -110,7 +110,11 @@ export function WhatsAppFields(props: {
       {data && !data.connected ? (
         <div className={`${note} bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800`}>
           <Info className="w-4 h-4 flex-shrink-0 mt-0.5" />
-          <span>Connect your WhatsApp Business number in Integrations first. You can save this now; it starts working once a template is chosen.</span>
+          <span>
+            Connect your WhatsApp Business number in Integrations first. You can save this now; it starts working once a template is chosen.{' '}
+            {/* New tab: leaving the editor here would lose unsaved changes. */}
+            <a href="/dashboard/integrations" target="_blank" rel="noopener noreferrer" data-testid="whatsapp-open-integrations" className="font-semibold underline">Open Integrations</a>
+          </span>
         </div>
       ) : (
         <div>

@@ -85,6 +85,60 @@ test('editor: transfer, agent hand-off and WhatsApp are real options; a bad numb
   }, { timeout: 15_000 }).toBe('send_whatsapp:,transfer_call:98765 43210');
 });
 
+// Owner report 2026-12-06: "I can't find WhatsApp in the prompt editor" (it was only an option
+// inside Add Function's type list, under a collapsed section that said "API tools & webhooks").
+test('editor: WhatsApp is named on the closed Functions section and added in one click', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginAsTestUser(page);
+  const agent = { ...AGENT, agentConfig: '{}' };
+  const seen = await stubBackend(page, {
+    '/api/v2/whatsapp/templates': (route) => ok(route, TEMPLATES),
+    [`/api/v2/agents/${AGENT.id}`]: (route) => ok(route, agent),
+    '/api/v2/agents': (route) => ok(route, [agent, BILLING_AGENT]),
+  });
+  await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'Edit Studio' }).first().click({ timeout: 30_000 });
+  const section = page.getByRole('button', { name: /Functions \(0\)/ });
+  await expect(section).toContainText('WhatsApp');
+  await section.click();
+  await expect(page.getByTestId('quick-add-whatsapp')).toBeVisible();
+  await page.screenshot({ path: 'test-results/whatsapp-functions-section-1440.png' });
+  await page.getByTestId('quick-add-whatsapp').click();
+  await expect(page.getByTestId('whatsapp-fields')).toBeVisible();
+  await expect(page.getByPlaceholder('e.g. check_inventory, end_call')).toHaveValue('send_details_on_whatsapp');
+  await page.getByTestId('whatsapp-fields').locator('select').selectOption('booking_confirmed|en');
+  await page.screenshot({ path: 'test-results/whatsapp-quick-add-1440.png' });
+  await page.getByRole('button', { name: 'Save Function' }).click();
+  await expect(page.getByText('send_details_on_whatsapp')).toBeVisible();
+
+  await page.getByRole('button', { name: /^Save$/ }).click();
+  await expect.poll(() => {
+    const put = seen.find((r) => r.method === 'PUT' && r.url.includes(`/api/v2/agents/${AGENT.id}`));
+    const cfg = put?.body?.agentConfig;
+    const fns = (typeof cfg === 'string' ? JSON.parse(cfg) : cfg)?.functions || [];
+    return fns.map((f: any) => `${f.type}:${f.name}:${f.whatsappTemplate || ''}`).join(',');
+  }, { timeout: 15_000 }).toBe('send_whatsapp:send_details_on_whatsapp:booking_confirmed');
+});
+
+test('editor: without a connected WhatsApp number the step links to Integrations (new tab)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginAsTestUser(page);
+  await stubBackend(page, {
+    '/api/v2/whatsapp/templates': (route) => ok(route, { connected: false, businessName: null, templates: [] }),
+    [`/api/v2/agents/${AGENT.id}`]: (route) => ok(route, { ...AGENT, agentConfig: '{}' }),
+    '/api/v2/agents': (route) => ok(route, [{ ...AGENT, agentConfig: '{}' }]),
+  });
+  await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'Edit Studio' }).first().click({ timeout: 30_000 });
+  await page.getByRole('button', { name: /Settings & Tools/ }).click();
+  await page.getByRole('button', { name: /Functions \(0\)/ }).click();
+  await page.getByTestId('quick-add-whatsapp').click();
+  const link = page.getByTestId('whatsapp-open-integrations');
+  await expect(link).toHaveAttribute('href', '/dashboard/integrations');
+  await expect(link).toHaveAttribute('target', '_blank');
+  await page.screenshot({ path: 'test-results/whatsapp-not-connected-390.png' });
+});
+
 test('flow builder: transfer, agent and WhatsApp nodes can be added; an old SMS node becomes WhatsApp', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginAsTestUser(page);

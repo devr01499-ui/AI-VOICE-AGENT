@@ -42,6 +42,8 @@ import {
   Wand2,
   CheckCircle2,
   Calendar,
+  MessageCircle,
+  PhoneForwarded,
 } from 'lucide-react';
 import {
   apiClient,
@@ -436,11 +438,19 @@ export default function SinglePromptStudio({
   const [fnWaVariables, setFnWaVariables] = useState<WhatsAppVariableSetting[]>([]);
   const [fnFormError, setFnFormError] = useState<string | null>(null);
 
-  const openAddFunctionModal = () => {
+  // Quick-add presets (2026-12-06 report: "I can't find WhatsApp in the prompt editor"; it was only
+  // an option inside Add Function's type list). Name and description are starting points to edit.
+  const FUNCTION_PRESETS: Partial<Record<AgentFunction['type'], { name: string; description: string }>> = {
+    send_whatsapp: { name: 'send_details_on_whatsapp', description: 'The caller wants the details (address, prices, booking confirmation) on WhatsApp.' },
+    transfer_call: { name: 'transfer_to_team', description: 'The caller asks for a person, or needs something the agent cannot handle.' },
+  };
+
+  const openAddFunctionModal = (type: AgentFunction['type'] = 'custom_api') => {
+    const preset = FUNCTION_PRESETS[type];
     setEditingFunction(null);
-    setFnName('');
-    setFnDesc('');
-    setFnType('custom_api');
+    setFnName(preset?.name || '');
+    setFnDesc(preset?.description || '');
+    setFnType(type);
     setFnUrl('');
     setFnMethod('POST');
     setFnHeaders('{\n  "Content-Type": "application/json"\n}');
@@ -2212,14 +2222,33 @@ export default function SinglePromptStudio({
               onClick={() => toggleAccordion('functions')}
               className="w-full flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
             >
-              <span className="flex items-center gap-2">
-                <Wrench className="w-4 h-4 text-indigo-500" /> Functions ({functions.length})
+              <span className="flex items-center gap-2 min-w-0">
+                <Wrench className="w-4 h-4 text-indigo-500 shrink-0" /> Functions ({functions.length})
+                <span className="font-medium text-[10px] text-slate-400 truncate">WhatsApp, transfers, calendar, your API</span>
               </span>
-              {accordionState.functions ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+              {accordionState.functions ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />}
             </button>
             {accordionState.functions && (
               <div className="mt-3 space-y-2 text-xs text-slate-500">
-                <p>Define API tools & webhooks the agent can invoke during calls.</p>
+                <p>Actions the agent can take during a call: send a WhatsApp message, transfer the call, check or book your calendar, or call your own API.</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    data-testid="quick-add-whatsapp"
+                    onClick={() => openAddFunctionModal('send_whatsapp')}
+                    className="py-1.5 px-2 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-semibold hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors flex items-center justify-center gap-1 min-w-0"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">WhatsApp message</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="quick-add-transfer"
+                    onClick={() => openAddFunctionModal('transfer_call')}
+                    className="py-1.5 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-colors flex items-center justify-center gap-1 min-w-0"
+                  >
+                    <PhoneForwarded className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">Transfer to a person</span>
+                  </button>
+                </div>
                 {functions.length === 0 ? (
                   <div className="p-2.5 bg-slate-50 dark:bg-slate-800/50 rounded-lg text-center text-slate-400 italic">
                     No functions configured yet.
@@ -2269,7 +2298,7 @@ export default function SinglePromptStudio({
                 )}
                 <button
                   type="button"
-                  onClick={openAddFunctionModal}
+                  onClick={() => openAddFunctionModal()}
                   className="w-full py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-colors flex items-center justify-center gap-1"
                 >
                   <Plus className="w-3.5 h-3.5" /> Add Function
