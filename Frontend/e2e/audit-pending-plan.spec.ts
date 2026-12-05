@@ -63,6 +63,9 @@ test('a plan picked while signed out opens checkout right after sign-in', async 
   await expect.poll(() => seen.filter((r) => r.url.includes('/api/v2/billing/create-plan-order')).length, { timeout: 20_000 }).toBe(1);
   await expect.poll(() => page.evaluate(() => (window as any).__checkoutOpened?.order_id || null)).toBe('order_e2e_1');
   expect(await page.evaluate(() => localStorage.getItem('pending_plan_purchase'))).toBeNull();
+  // Checkout opens inside the dashboard (Billing), never on the public website (2026-12-06 report).
+  expect(new URL(page.url()).pathname).toBe('/dashboard/billing');
+  await expect(page.getByTestId('tour-launch')).toBeVisible();
 });
 
 test('an old leftover plan choice never opens checkout on a later visit', async ({ page }) => {
