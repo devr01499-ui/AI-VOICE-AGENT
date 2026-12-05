@@ -838,6 +838,12 @@ async function bootstrap(): Promise<void> {
       .then(({ startVobizKycStatusPoll }) => startVobizKycStatusPoll())
       .catch((err) => logger.warn('KYC: Vobiz status poll not started', { error: err instanceof Error ? err.message : String(err) }));
 
+    // Inbound calls on Vobiz numbers: every 30 min, attach customer numbers that are not yet attached
+    // to Claritiy's inbound application (new numbers whose first attempt failed, older numbers).
+    import('./services/VobizInboundLinkService')
+      .then(({ startVobizInboundLinkJob }) => startVobizInboundLinkJob())
+      .catch((err) => logger.warn('Inbound: Vobiz number link job not started', { error: err instanceof Error ? err.message : String(err) }));
+
     // Data retention (DPDP): purge expired calls and recordings every hour. It was never started before.
     DataRetentionJob.startBackgroundWorker();
 

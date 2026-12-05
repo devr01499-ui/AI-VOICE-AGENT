@@ -192,6 +192,11 @@ export class VobizPhoneNumberService extends VobizIntegrationService {
 
       const { PhoneNumberActivationService } = await import('./PhoneNumberActivationService');
       await PhoneNumberActivationService.evaluateAndActivateUserNumbers(params.userId, 'purchase');
+
+      // Inbound calls reach the agent only once the number is attached to our inbound application.
+      // Never fails the purchase: a refusal is an admin alert and the background job retries.
+      const { linkVobizNumberForInbound } = await import('./VobizInboundLinkService');
+      await linkVobizNumberForInbound(newPhone.id);
       const activePhone = (await prisma.phoneNumber.findUnique({ where: { id: newPhone.id } })) || newPhone;
 
       // 8. Mark Order Success
