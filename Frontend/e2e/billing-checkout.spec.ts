@@ -44,6 +44,48 @@ test('success is shown only after the server confirms the payment; no price is s
   expect(verify?.body).toMatchObject({ orderId: 'order_test_1', paymentId: 'pay_test_1', signature: 'sig_from_widget' });
 });
 
+// Owner 2026-12-06: no EMI at checkout; a temporary Rs 1,000 / 100-minute test plan in the dashboard only.
+const PLATFORM = { plans: [
+  { key: 'startup', name: 'Startup', price: 3799, minutes: 750, maxConcurrentCalls: 1, kbDocuments: 25, calendars: 3, bookingsPerMonth: 500, purchasable: true },
+  { key: 'test', name: 'Test', price: 1000, minutes: 100, maxConcurrentCalls: 1, kbDocuments: 1000, calendars: 20, bookingsPerMonth: 10000, purchasable: true },
+], banner: null, signupsPaused: false, signupsPausedMessage: null, callingPaused: false, callingPausedMessage: null };
+
+test('dashboard: the test plan is bought by name (server price) and checkout hides EMI', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginAsTestUser(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('token', 'test-session-token');
+    (window as any).Razorpay = function (opts: any) {
+      return { on() {}, open() { (window as any).__checkoutOptions = { amount: opts.amount, config: opts.config }; } };
+    };
+  });
+  const seen = await stubBackend(page, {
+    '/api/v2/public/platform': (route) => ok(route, PLATFORM),
+    '/api/v2/billing/create-plan-order': (route) => ok(route, { id: 'order_test_2', orderId: 'order_test_2', amount: 100000, currency: 'INR', keyId: 'rzp_test_public' }),
+  });
+  await page.goto('/dashboard/billing');
+  const card = page.getByTestId('plan-card-test');
+  await expect(card).toContainText('₹1,000', { timeout: 30_000 });
+  await expect(card).toContainText('100 minutes');
+  await expect(card).toContainText('Enterprise');
+  await page.screenshot({ path: 'test-results/billing-test-plan-1440.png' });
+  await card.getByRole('button', { name: 'Purchase Test Plan' }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).__checkoutOptions)).toBeTruthy();
+  expect(seen.find((r) => r.url.includes('/create-plan-order'))?.body).toEqual({ planName: 'Test' });
+  const options = await page.evaluate(() => (window as any).__checkoutOptions);
+  expect(options.amount).toBe(100000);
+  expect(options.config.display.hide).toEqual([{ method: 'emi' }, { method: 'cardless_emi' }]);
+});
+
+test('the public pricing page never shows the test plan', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await stubBackend(page, { '/api/v2/public/platform': (route) => ok(route, PLATFORM) });
+  await page.goto('/pricing');
+  await expect(page.getByTestId('plan-card-startup')).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(1500); // the live plan list has arrived
+  await expect(page.getByTestId('plan-card-test')).toHaveCount(0);
+});
+
 test('a rejected payment never shows success', async ({ page }) => {
   const { dialogs } = await openBilling(page, (route) => json(route, 400, { success: false, error: 'Invalid payment signature', code: 'PAYMENT_SIGNATURE_INVALID' }));
   await expect.poll(() => dialogs.length).toBeGreaterThan(0);

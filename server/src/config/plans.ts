@@ -141,6 +141,29 @@ export const PLAN_CONFIG: Record<string, PlanDetails> = {
       apiCallsPerMinute: 300,
     },
   },
+  // TEMPORARY (owner 2026-12-06): a client test today. Rs 1,000 for 100 minutes with every premium
+  // (Enterprise) feature and limit. Shown only in the dashboard Billing page, never on the website.
+  // Remove after the test (this entry + DASHBOARD_TEST_PLAN in Frontend/src/app/lib/plans.ts), or
+  // switch "can be bought" off for "test" in Admin > Control Panel to hide it at once.
+  test: {
+    maxConcurrentCalls: 1, // same as every plan (owner decision 2026-11-26)
+    name: 'Test',
+    price: 1000,
+    minutes: 100,
+    accountType: 'enterprise',
+    kbLimits: {
+      maxDocuments: 1000,
+      maxStorageMb: 5000,
+      maxFileSizeMb: 100,
+      maxChunksPerWorkspace: 200000,
+      maxKbAttachedPerAgent: 50,
+    },
+    calendarLimits: {
+      maxCalendarsPerWorkspace: 20,
+      maxBookingsPerMonth: 10000,
+      apiCallsPerMinute: 300,
+    },
+  },
 };
 
 /**
