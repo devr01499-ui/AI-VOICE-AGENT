@@ -1127,10 +1127,15 @@ function DashAgents({ session, profile, setApiAgents, setStudioAgent, setSingleP
       }
     } catch (err: any) {
       const msg = String(err?.message || err || '');
+      // Old test agents left by early scripts have non-standard ids (e.g. "latency-test-agent") and
+      // cannot be opened; they can be deleted with the agent's delete button (owner report 2026-12-06).
+      const oldTestAgent = !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(a.id || ''));
       setStudioOpenError(
         msg === 'UNAUTHORIZED_ACCESS'
           ? 'Your session has ended. Please sign in again to open this agent.'
-          : `We could not open "${a.name}". ${msg || 'Please try again in a few seconds.'}`
+          : oldTestAgent
+            ? `"${a.name}" is an old test agent that cannot be opened. Delete it with its delete (bin) button.`
+            : `We could not open "${a.name}". ${msg || 'Please try again in a few seconds.'}`
       );
     } finally {
       setOpeningStudioId(null);
@@ -1320,8 +1325,7 @@ function DashAgents({ session, profile, setApiAgents, setStudioAgent, setSingleP
   const [deleteModal, setDeleteModal] = useState<{ open: boolean, id: string }>({ open: false, id: '' });
 
   async function performDelete(agentId: string) {
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(agentId);
-    if (!isUuid) {
+    const removeFromScreen = () => {
       setAgents(prev => {
         const updated = prev.filter(x => x.id !== agentId);
         localStorage.setItem('cache_agent_rows', JSON.stringify(updated));
@@ -1334,28 +1338,21 @@ function DashAgents({ session, profile, setApiAgents, setStudioAgent, setSingleP
           return updated;
         });
       }
-      return;
-    }
+    };
 
+    // Every row here comes from the server. Agents with non-standard ids (old test agents such as
+    // "latency-test-agent") used to be removed from the screen only, so they came back on the next
+    // load (owner report 2026-12-06); the server now deletes them too.
     try {
-      const response = await apiClient.delete(`/api/v2/agents/${agentId}`);
+      const response = await apiClient.delete(`/api/v2/agents/${encodeURIComponent(agentId)}`);
       if (response.data?.success) {
-        setAgents(prev => {
-          const updated = prev.filter(x => x.id !== agentId);
-          localStorage.setItem('cache_agent_rows', JSON.stringify(updated));
-          return updated;
-        });
-        if (setApiAgents) {
-          setApiAgents(p => {
-            const updated = p.filter(a => a.id !== agentId);
-            localStorage.setItem('cache_api_agents', JSON.stringify(updated));
-            return updated;
-          });
-        }
+        removeFromScreen();
       } else {
         alert((response.data as any)?.error || `Failed to delete agent`);
       }
     } catch (err: any) {
+      // Already gone on the server: drop the stale row.
+      if (/not found/i.test(String(err?.message || ''))) { removeFromScreen(); return; }
       alert(`Failed to delete agent: ${err?.message}`);
     }
   }
