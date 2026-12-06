@@ -19,6 +19,7 @@
 import { logger } from './logger';
 import { injectVoicePersonaDirective, ResponseStyle } from './personaPrompt';
 import { deduplicateSystemPrompt } from './promptOptimizer';
+import { HUMAN_CONVERSATION_RULES, conversationStyleBlock } from './conversationStyle';
 
 export const CORE_SKILLS_VERSION = '1.1.0';
 export const SYSTEM_INSTRUCTION_MARKER = '<!-- CLARITIY_SYSTEM_INSTRUCTION_V1 -->';
@@ -446,6 +447,10 @@ export function buildFinalSystemInstruction(
   sections.push(AI_IDENTITY_RULE);
   sections.push(LIVE_VOICE_CONVERSATION_RULES);
   sections.push(CONVERSATION_MEMORY_RULES);
+  // How a person in this role talks (pushback, near misses, varied reactions) and the agent's chosen
+  // style (agentConfig.conversationStyle; unknown values fall back to "auto").
+  sections.push(HUMAN_CONVERSATION_RULES);
+  sections.push(conversationStyleBlock(agentCfg?.conversationStyle));
 
   // Knowledge Base Retrieval Gates
   if (callContext.hasKbDocs) {
