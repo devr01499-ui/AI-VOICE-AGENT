@@ -4,6 +4,7 @@ import { DIRECTION_TEXTS, DIRECTION_HEADER, HANDBOOK_HEADER, stripGeneratedPromp
 import { TransferCallFields, AgentTransferFields, WhatsAppFields, transferNumberProblem, type WhatsAppVariableSetting } from './RoutingFunctionFields';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { MicStream, PcmPlayer, whenPlaybackDone } from '../../lib/voiceAudio';
+import { CONVERSATION_STYLE_OPTIONS, normalizeConversationStyle, type ConversationStyleId } from '../../lib/conversationStyles';
 
 /** 40 ms of 16 kHz audio per message to the voice model (was 8 ms fragments). */
 const TEST_CALL_CHUNK_SAMPLES = 640;
@@ -723,6 +724,9 @@ export default function SinglePromptStudio({
 
   const [responseStyle, setResponseStyle] = useState<'concise' | 'balanced' | 'consultative'>(
     initialAgentCfg.responseStyle || 'balanced'
+  );
+  const [conversationStyle, setConversationStyle] = useState<ConversationStyleId>(
+    normalizeConversationStyle(initialAgentCfg.conversationStyle)
   );
   const [intelligenceMode, setIntelligenceMode] = useState<'fast' | 'smart'>(
     initialAgentCfg.intelligenceMode || 'fast'
@@ -1508,6 +1512,7 @@ export default function SinglePromptStudio({
         ...initialConfig,
         industry: industry || 'other',
         responseStyle,
+        conversationStyle,
         intelligenceMode,
         greeting: {
           mode: welcomeMessageMode,
@@ -2635,6 +2640,32 @@ export default function SinglePromptStudio({
                       >
                         <div className="text-[11px] font-bold">{s.label}</div>
                         <div className="text-[9px] text-slate-400 font-normal leading-tight">{s.desc}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div data-testid="conversation-style">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="font-semibold text-slate-700 dark:text-slate-300">Conversation Style</span>
+                    <span className="text-[10px] font-mono text-amber-600 font-bold">{CONVERSATION_STYLE_OPTIONS.find(s => s.id === conversationStyle)?.label}</span>
+                  </div>
+                  <p className="text-[10px] text-slate-500 mb-2">How the agent sounds on calls. Every style handles questions and pushback like a person and stays polite.</p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {CONVERSATION_STYLE_OPTIONS.map(s => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        aria-pressed={conversationStyle === s.id}
+                        onClick={() => setConversationStyle(s.id)}
+                        className={`p-2 rounded-lg text-left transition-all border min-w-0 ${
+                          conversationStyle === s.id
+                            ? 'bg-amber-500/10 border-amber-500/30 text-amber-600 font-bold'
+                            : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        <div className="text-[11px] font-bold">{s.label}</div>
+                        <div className="text-[9px] text-slate-400 font-normal leading-tight break-words">{s.summary}</div>
                       </button>
                     ))}
                   </div>
