@@ -55,6 +55,17 @@ const agentIdParamSchema = z.object({
   agentId: z.guid('agentId must be a valid UUID'),
 });
 
+/**
+ * Delete only: agents created by old test scripts that were run against the live database before
+ * the test-database guard existed have non-UUID ids ('latency-test-agent', 'dummy-agent-id-1234').
+ * Every other route refuses those ids, so the owner could neither open nor delete them (owner report
+ * 2026-12-06). Deleting is still limited to the caller's own agents ({ id, userId }).
+ */
+export const LEGACY_AGENT_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const agentDeleteParamSchema = z.object({
+  agentId: z.union([z.guid(), z.string().regex(LEGACY_AGENT_ID)], { error: 'agentId is not a valid agent id' }),
+});
+
 const listQuerySchema = z.object({
   status: z.enum(['active', 'inactive', 'draft']).optional(),
   limit: z.string().regex(/^\d+$/).transform(Number).optional(),
@@ -883,7 +894,7 @@ router.delete(
   requireAuth,
   requireEditor,
   agentWriteLimiter,
-  validateParams(agentIdParamSchema),
+  validateParams(agentDeleteParamSchema),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const userId = (req as any).effectiveWorkspaceId || (req as any).user?.id || (req as any).userId;

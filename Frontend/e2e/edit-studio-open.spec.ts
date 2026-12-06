@@ -34,6 +34,32 @@ test('Edit Studio: a failed agent load shows a clear message instead of doing no
   await expect(alert).toBeHidden();
 });
 
+// Owner report 2026-12-06: "We could not open 'Latency Test Agent'. Request validation failed" (and
+// "Dummy Agent"): agents left by early test scripts with non-standard ids. They now say what they
+// are, and the delete button removes them.
+test('an old test agent explains itself and can be deleted', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginAsTestUser(page);
+  const OLD = { ...AGENT, id: 'latency-test-agent', name: 'Latency Test Agent' };
+  let deleted = false;
+  const seen = await stubBackend(page, {
+    '/api/v2/agents/latency-test-agent': (route) => (route.request().method() === 'DELETE'
+      ? (deleted = true, ok(route, { message: 'Agent deleted' }))
+      : json(route, 400, { success: false, error: 'Request validation failed' })),
+    '/api/v2/agents': (route) => ok(route, deleted ? [] : [OLD]),
+  });
+  await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'Edit Studio' }).click({ timeout: 30_000 });
+  const alert = page.getByTestId('studio-open-error');
+  await expect(alert).toContainText('"Latency Test Agent" is an old test agent that cannot be opened. Delete it');
+  await expect(alert).not.toContainText('Request validation failed');
+  await page.screenshot({ path: 'test-results/old-test-agent-1440.png' });
+  await page.getByRole('button', { name: 'Delete agent Latency Test Agent' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect.poll(() => seen.some((r) => r.method === 'DELETE' && r.url.endsWith('/api/v2/agents/latency-test-agent'))).toBe(true);
+  await expect(page.getByRole('button', { name: 'Delete agent Latency Test Agent' })).toHaveCount(0);
+});
+
 test('Edit Studio: a working load still opens the editor (and the error does not linger)', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await loginAsTestUser(page);
