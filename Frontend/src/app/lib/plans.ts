@@ -87,6 +87,15 @@ export interface PublicPlatformState {
   callingPausedMessage: string | null;
 }
 
+/**
+ * TEMPORARY (owner 2026-12-06): plan for a client test, shown only in the dashboard Billing page.
+ * Server: PLAN_CONFIG.test (Rs 1,000, 100 minutes, Enterprise features). It appears only once the
+ * live server lists it as on sale, so switching it off in Admin > Control Panel hides it at once.
+ * Remove this block and the server entry after the test.
+ */
+export interface DashboardTestPlan { key: 'test'; name: string; price: number; minutes: number }
+let dashboardTestPlan: DashboardTestPlan | null = null;
+
 let visiblePlans: PublicPlan[] = PUBLIC_PLANS;
 let platformState: PublicPlatformState = { banner: null, signupsPaused: false, signupsPausedMessage: null, callingPaused: false, callingPausedMessage: null };
 const listeners = new Set<() => void>();
@@ -121,6 +130,11 @@ export function loadLivePlatform(apiBase: string): Promise<void> {
         plan.bookingsPerMonth = num(p.bookingsPerMonth, plan.bookingsPerMonth);
       }
       visiblePlans = PUBLIC_PLANS.filter((plan) => live.get(plan.key)?.purchasable !== false);
+      const test = live.get('test');
+      dashboardTestPlan = test && test.purchasable !== false && typeof test.price === 'number' && test.price > 0
+        && typeof test.minutes === 'number' && test.minutes > 0
+        ? { key: 'test', name: String(test.name || 'Test'), price: test.price, minutes: test.minutes }
+        : null;
       platformState = {
         banner: data.banner && typeof data.banner.message === 'string' && data.banner.message.trim()
           ? { message: data.banner.message, level: ['info', 'warning', 'critical'].includes(data.banner.level) ? data.banner.level : 'info' }
@@ -149,6 +163,11 @@ function subscribe(listener: () => void) {
 /** Plans that can be bought right now, with live prices and limits. */
 export function usePublicPlans(): PublicPlan[] {
   return useSyncExternalStore(subscribe, () => visiblePlans, () => PUBLIC_PLANS);
+}
+
+/** The temporary client-test plan when the server has it on sale, else null (dashboard Billing only). */
+export function useDashboardTestPlan(): DashboardTestPlan | null {
+  return useSyncExternalStore(subscribe, () => dashboardTestPlan, () => null);
 }
 
 /** Latest known switches (for code outside React components). */

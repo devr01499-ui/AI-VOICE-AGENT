@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { motion } from "motion/react";
 import { Check, Loader2 } from "lucide-react";
 import { API_BASE } from "../api";
-import { formatInr, effectiveRate, PLAN_VALIDITY_DAYS, NUMBER_RELEASE_GRACE_DAYS, usePublicPlans } from '../lib/plans';
+import { formatInr, effectiveRate, PLAN_VALIDITY_DAYS, NUMBER_RELEASE_GRACE_DAYS, usePublicPlans, useDashboardTestPlan } from '../lib/plans';
 import { supabase } from "../lib/supabaseClient";
 import { loadRazorpay, prefetchRazorpay } from "../lib/razorpay";
 
@@ -23,6 +23,9 @@ interface PricingProps {
 export default function Pricing({ setPage, isDashboard }: PricingProps) {
   // Live prices and limits from the server (set in the admin Control Panel); plans taken off sale are hidden.
   const livePlans = usePublicPlans();
+  // TEMPORARY client-test plan (owner 2026-12-06): dashboard only, never on the public page.
+  const liveTestPlan = useDashboardTestPlan();
+  const testPlan = isDashboard ? liveTestPlan : null;
   const [purchasingPlan, setPurchasingPlan] = useState<string | null>(null);
 
   // Checkout code loads in the background on this page only (it used to load on every page).
@@ -105,6 +108,14 @@ export default function Pricing({ setPage, isDashboard }: PricingProps) {
         },
         theme: {
           color: '#121212',
+        },
+        // Owner 2026-12-06: no EMI at checkout (card EMI and cardless EMI hidden; every other
+        // method stays). Razorpay Checkout "Configure payment methods": config.display.hide.
+        config: {
+          display: {
+            hide: [{ method: 'emi' }, { method: 'cardless_emi' }],
+            preferences: { show_default_blocks: true },
+          },
         },
         handler: async function (response: any) {
           try {
@@ -215,6 +226,28 @@ export default function Pricing({ setPage, isDashboard }: PricingProps) {
             Choose The Capacity That Fits Your Operations
           </h2>
         </div>
+
+        {testPlan && (
+          <div data-testid="plan-card-test" className="mb-6 bg-[#EBE9E2] border-2 border-dashed border-[#121212] rounded-[2px] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 text-[#121212]">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 mb-1 flex-wrap">
+                <h3 className="font-medium text-xl font-sans">{testPlan.name} Plan</h3>
+                <span className="text-[10px] font-mono uppercase tracking-wider bg-[#121212] text-white px-2 py-0.5 rounded-[1px]">Limited test offer</span>
+              </div>
+              <p className="text-sm font-sans">
+                <span className="font-mono font-bold text-2xl mr-2">{formatInr(testPlan.price)}</span>
+                one-time · {testPlan.minutes.toLocaleString('en-IN')} minutes, valid {PLAN_VALIDITY_DAYS} days · all premium (Enterprise) features and limits · 1 local +91 number (after KYC)
+              </p>
+            </div>
+            <button
+              onClick={() => handlePurchase(testPlan.name, testPlan.price)}
+              disabled={purchasingPlan === testPlan.name}
+              className="py-3 px-6 bg-[#121212] hover:bg-black text-white font-mono uppercase tracking-wider text-xs rounded-[2px] transition-colors whitespace-nowrap flex items-center justify-center gap-2 cursor-pointer font-medium"
+            >
+              {purchasingPlan === testPlan.name ? <Loader2 className="w-4 h-4 animate-spin" /> : `Purchase ${testPlan.name} Plan`}
+            </button>
+          </div>
+        )}
 
         {/* Plan cards: every number comes from lib/plans.ts, which mirrors the server's PLAN_CONFIG. */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
