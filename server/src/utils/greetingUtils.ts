@@ -195,7 +195,7 @@ export function resolveGreeting(
   // The editor offers {{name}} and {{company}} in the opening text: the model fills them from the
   // call details and its instructions instead of reading the braces out.
   const placeholderHint = /\{\{\s*\w+\s*\}\}/.test(text)
-    ? ' Replace each {{...}} placeholder with the real value from the call details or your instructions (for example the person\'s name, your business name); if you do not know a value, leave that word out. Never say the braces.'
+    ? ' Replace each {{...}} placeholder with the real value from the call details or your instructions (for example the person\'s name, your business name); if you do not know a value, say the sentence naturally without it and never put a role word such as "the candidate" or "the customer" in its place. Never say the braces.'
     : '';
   const prompt = text
     ? `${formatGreetingTurnPrompt(text)}${placeholderHint}`

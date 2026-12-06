@@ -91,6 +91,8 @@ test('the old placeholder as a legacy first message is never spoken either', () 
 test('{{name}} / {{company}} in typed words are filled in by the model, never read out', () => {
   const g = resolveGreeting({ languageMode: 'en', agentConfig: { greeting: { mode: 'agent_first', text: 'Hi {{name}}, this is Priya from {{company}}.' } } }, 'outbound', false);
   assert.ok(/Replace each \{\{\.\.\.\}\} placeholder/.test(g.prompt) && /Never say the braces/.test(g.prompt));
+  // Recruiter test call opened with "Am I speaking with the candidate?" (no name known).
+  assert.ok(/never put a role word such as "the candidate"/.test(g.prompt));
   const plain = resolveGreeting({ languageMode: 'en', firstMessage: 'Hello there.' }, 'outbound', false);
   assert.ok(!/placeholder/i.test(plain.prompt));
 });
