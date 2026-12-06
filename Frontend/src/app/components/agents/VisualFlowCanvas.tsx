@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { MicStream, PcmPlayer } from '../../lib/voiceAudio';
+import { MicStream, PcmPlayer, whenPlaybackDone } from '../../lib/voiceAudio';
 import {
   ReactFlow,
   MiniMap,
@@ -571,6 +571,11 @@ export default function VisualFlowCanvas({
                 return [...prev, { speaker, text: deltaText, finalized: isFinal }];
               });
             }
+          } else if (msg.event === 'call_ended') {
+            // The agent ended the call: stop listening now, hang up once its goodbye has played.
+            micRef.current?.stop();
+            micRef.current = null;
+            void whenPlaybackDone(playerRef.current).then(() => { if (wsRef.current === ws) stopTestCall(); });
           } else if (msg.event === 'error' && msg.message) {
             const rawMsg: string = msg.message;
             const friendlyMsg = rawMsg === 'INSUFFICIENT_FUNDS_OR_MISSING_KEY' || rawMsg === 'INSUFFICIENT_BALANCE'
@@ -583,7 +588,17 @@ export default function VisualFlowCanvas({
       };
 
       ws.onerror = () => { setTestStatus('error'); setTestError('WebSocket connection error.'); };
-      ws.onclose = () => { setTestStatus('idle'); };
+      ws.onclose = () => {
+        // Closed by the server too: never leave the microphone open; let queued audio finish.
+        if (wsRef.current === ws) {
+          micRef.current?.stop();
+          micRef.current = null;
+          const player = playerRef.current;
+          void whenPlaybackDone(player).then(() => { player?.close(); if (playerRef.current === player) playerRef.current = null; });
+          wsRef.current = null;
+        }
+        setTestStatus('idle');
+      };
     } catch (err: any) {
       setTestStatus('error');
       setTestError(err?.message || 'Failed to start test call.');

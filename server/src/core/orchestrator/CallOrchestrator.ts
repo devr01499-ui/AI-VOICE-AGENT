@@ -9,7 +9,7 @@ import { ProviderManager } from '../../providers/ProviderManager';
 import { AgentRepository } from '../../repositories/AgentRepository';
 import { CallRepository } from '../../repositories/CallRepository';
 import { ToolExecutor } from '../../runtime/ToolExecutor';
-import { buildAgentTools, toModelDeclaration, isReservedToolName } from '../../runtime/agentTools';
+import { buildAgentTools, toModelDeclaration, isReservedToolName, endCallToolDeclarations } from '../../runtime/agentTools';
 import { McpService, type DiscoveredMcpTool } from '../../services/McpService';
 import { WebhookDispatcher } from '../../utils/WebhookDispatcher';
 import type { ToolDefinition } from '../../types';
@@ -710,25 +710,7 @@ export class CallOrchestrator extends EventEmitter {
             description: t.description,
             parameters: t.parameters,
           })) || []),
-          ...(shouldAddEndCallTools ? [
-            {
-              type: 'function' as const,
-              name: 'hang_up',
-              description: 'Alias of end_call. Ends the call after you have said goodbye.',
-              parameters: { type: 'OBJECT', properties: {} }
-            },
-            {
-              type: 'function' as const,
-              name: 'end_call',
-              description: 'Ends the phone call. Call this immediately AFTER you have spoken your final goodbye, when the conversation is finished or the caller wants to stop. Never call it while the caller still has a question. Include reason (e.g. "completed", "opt_out", "caller_requested") when relevant.',
-              parameters: {
-                type: 'OBJECT',
-                properties: {
-                  reason: { type: 'STRING', description: 'Reason for terminating call (e.g. opt_out, dnc, caller_requested)' }
-                }
-              }
-            },
-          ] : []),
+          ...(shouldAddEndCallTools ? endCallToolDeclarations() : []),
         ], callCapabilities),
       },
       (audioBase64: string) => {

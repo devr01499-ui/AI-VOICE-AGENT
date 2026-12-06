@@ -13,7 +13,10 @@ import { resolveGreeting } from '../utils/greetingUtils';
 import { buildFinalSystemInstruction } from '../utils/systemInstructionBuilder';
 import { filterActiveTools } from '../utils/capabilities';
 import { hasCallableBalance } from '../utils/balanceUtils';
-import { buildAgentTools } from '../runtime/agentTools';
+import { buildAgentTools, endCallToolDeclarations } from '../runtime/agentTools';
+
+/** After the agent ends a test call: the browser hangs up once the goodbye has played; this is the backstop. */
+export const SANDBOX_END_CLOSE_MS = 20_000;
 import { ToolExecutor } from '../runtime/ToolExecutor';
 
 interface ActiveSandboxSession {
@@ -236,7 +239,14 @@ export class SandboxStreamHandler {
         }
       }
 
-      const activeTools = filterActiveTools(tools);
+      // The same built-in "end the call" tools as a phone call (the instructions tell the agent to
+      // use them; without them a test never ended and the agent said goodbye twice).
+      const sandboxCfg = (() => { try { return typeof agent.agentConfig === 'string' ? JSON.parse(agent.agentConfig) : (agent.agentConfig || {}); } catch { return {}; } })();
+      const sandboxCallSettings = (agent as any)?.callSettings || sandboxCfg?.callSettings || {};
+      const endCallBuiltins = sandboxCallSettings.endCallToolEnabled === false
+        ? []
+        : endCallToolDeclarations().filter((b) => !tools.some((t: any) => t?.name === b.name));
+      const activeTools = filterActiveTools([...tools, ...endCallBuiltins]);
 
       const finalInstruction = buildFinalSystemInstruction(
         { ...agent, systemPrompt: sandboxInstructions },
@@ -254,13 +264,16 @@ export class SandboxStreamHandler {
         agent: { ...agent, systemPrompt: finalInstruction },
       };
 
+      let endingCall = false;
       const callbacks = {
         onAudioDelta: (_sessId: string, audioBase64: string) => {
+          if (endingCall) return; // the goodbye was said; nothing after it is played
           if (ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify({ event: 'audio', data: audioBase64 }));
           }
         },
         onTranscriptDelta: (_sessId: string, delta: string, isFinal: boolean, isUser?: boolean) => {
+          if (endingCall) return;
           if (ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify({ event: 'transcript', text: delta, isFinal, isUser }));
           }
@@ -287,6 +300,28 @@ export class SandboxStreamHandler {
                 functionDef = parsedCfg.functions.find((f: any) => f.name === name);
               }
             } catch {}
+          }
+
+          // Ending the call, as on a phone call (CallOrchestrator.endCallGracefully + markClosing):
+          // nothing the model says after its goodbye is played, the browser hears that the call
+          // ended and hangs up once the goodbye has finished playing. Before, the test answered the
+          // tool and stayed open, so the agent said goodbye a second time (owner report 2026-12-06).
+          if (name === 'end_call' || name === 'hang_up' || (functionDef && functionDef.type === 'end_call')) {
+            const reason = String((args as any)?.reason || '').toLowerCase();
+            const isOptOut = reason.includes('opt_out') || reason.includes('optout') || reason.includes('dnc') || reason.includes('do_not_call');
+            endingCall = true;
+            const targetSessionId = session.providerSessionId || connectionId;
+            this.provider.sendFunctionResult(targetSessionId, callId, JSON.stringify({
+              status: 'call_ended',
+              message: 'The call has ended. Do not say anything more.',
+            }));
+            if (ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ event: 'transcript', text: isOptOut ? '[Caller opted out — registered on Do Not Call list]' : '[Call ended by the agent]', isFinal: true }));
+              ws.send(JSON.stringify({ event: 'call_ended', reason: isOptOut ? 'opted_out' : 'agent_ended' }));
+              // The browser closes after playing the goodbye; close here too if it does not.
+              setTimeout(() => { if (ws.readyState === WebSocket.OPEN) ws.close(1000, 'Call ended by agent'); }, SANDBOX_END_CLOSE_MS).unref?.();
+            }
+            return;
           }
 
           let resultOutput: any = { status: 'success', message: `Tool ${name} executed successfully.` };
@@ -365,13 +400,6 @@ export class SandboxStreamHandler {
               resultOutput = avail;
             } catch (err: any) {
               resultOutput = { status: 'calendar_processed', calendarId: 'primary', details: args };
-            }
-          } else if (functionDef && functionDef.type === 'end_call') {
-            const reason = String((args as any)?.reason || '').toLowerCase();
-            const isOptOut = reason.includes('opt_out') || reason.includes('optout') || reason.includes('dnc') || reason.includes('do_not_call');
-            resultOutput = { status: 'call_ended', message: isOptOut ? 'Call ended and caller registered on Do Not Call list.' : 'Call ended by agent tool request.' };
-            if (ws.readyState === WebSocket.OPEN) {
-              ws.send(JSON.stringify({ event: 'transcript', text: isOptOut ? '[Caller opted out — registered on Do Not Call list]' : '[Agent triggered End Call tool]', isFinal: true }));
             }
           } else if (functionDef && functionDef.type === 'transfer_call') {
             resultOutput = { success: false, error: 'Call transfer capability is currently unavailable on this system.' };

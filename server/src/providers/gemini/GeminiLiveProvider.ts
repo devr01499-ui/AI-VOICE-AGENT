@@ -190,6 +190,59 @@ export function validateSetupMessage(setupMessage: any): { valid: boolean; error
   return { valid: true };
 }
 
+/** A knowledge base up to this size goes into the instructions whole (no search on the call). */
+export const INLINE_KB_MAX_CHARS = 8000;
+export const INLINE_KB_MAX_CHUNKS = 60;
+
+/**
+ * What an agent knows from its knowledge base at the start of a call (owner report 2026-12-06,
+ * "issue with RAG"). Before, the call read the first 12 pieces of the documents in no fixed order
+ * and, if those 12 were short, put only them into the instructions and offered no search: everything
+ * after piece 12 was invisible on the call. Now either the whole knowledge base fits and is inlined
+ * in document order, or nothing is inlined and the agent searches all of it (with the document names).
+ * Only the caller's own knowledge bases linked to this agent are read.
+ */
+export async function loadKnowledgeForCall(
+  db: any,
+  agentId: string,
+  ownerId?: string | null,
+): Promise<{ inlinedKbFacts?: string; hasKbDocs: boolean; documentNames: string[]; chunkCount: number; totalChars: number }> {
+  const chunks: Array<{ content: string | null; kbId: string; metadata: string | null; kb: { name: string } }> = await db.knowledgeBaseChunk.findMany({
+    where: { kb: { agentLinks: { some: { agentId } }, ...(ownerId ? { userId: ownerId } : {}) } },
+    select: { content: true, kbId: true, metadata: true, kb: { select: { name: true } } },
+    orderBy: [{ kbId: 'asc' }, { id: 'asc' }],
+    take: INLINE_KB_MAX_CHUNKS + 1,
+  });
+  // A document's pieces are saved in one statement (same created_at): their order is chunkIndex.
+  const indexOf = (m: string | null) => { try { const i = JSON.parse(m || '{}')?.chunkIndex; return typeof i === 'number' ? i : Number.MAX_SAFE_INTEGER; } catch { return Number.MAX_SAFE_INTEGER; } };
+  const usable = chunks
+    .filter((c) => (c.content || '').trim().length > 0)
+    .sort((a, b) => (a.kbId === b.kbId ? indexOf(a.metadata) - indexOf(b.metadata) : a.kbId < b.kbId ? -1 : 1));
+  if (usable.length === 0) return { hasKbDocs: false, documentNames: [], chunkCount: 0, totalChars: 0 };
+  const totalChars = usable.reduce((sum, c) => sum + (c.content || '').trim().length, 0);
+  const documentNames = Array.from(new Set(usable.map((c) => c.kb?.name).filter(Boolean)));
+  if (chunks.length > INLINE_KB_MAX_CHUNKS || totalChars > INLINE_KB_MAX_CHARS) {
+    // Too large to inline: search covers every document (names of those seen so far, for guidance).
+    const all = await db.knowledgeBase.findMany({
+      where: { agentLinks: { some: { agentId } }, ...(ownerId ? { userId: ownerId } : {}) },
+      select: { name: true },
+      take: 20,
+    }).catch(() => [] as Array<{ name: string }>);
+    const names = Array.from(new Set([...all.map((k: { name: string }) => k.name), ...documentNames].filter(Boolean))) as string[];
+    return { hasKbDocs: true, documentNames: names, chunkCount: chunks.length, totalChars };
+  }
+  const byDoc = new Map<string, { name: string; parts: string[] }>();
+  for (const c of usable) {
+    const entry = byDoc.get(c.kbId) || { name: c.kb?.name || 'Document', parts: [] };
+    entry.parts.push((c.content || '').trim());
+    byDoc.set(c.kbId, entry);
+  }
+  const inlinedKbFacts = Array.from(byDoc.values())
+    .map((d) => `From "${d.name}":\n${d.parts.join('\n\n')}`)
+    .join('\n\n');
+  return { inlinedKbFacts, hasKbDocs: false, documentNames, chunkCount: usable.length, totalChars };
+}
+
 export const DEFAULT_SILENCE_MS = 500;
 export const MIN_SILENCE_MS = 400;
 export const DEFAULT_SPEECH_START_MS = 200;
@@ -598,36 +651,19 @@ export class GeminiLiveProvider implements IRealtimeProvider {
 
       let inlinedKbFacts: string | undefined;
       let hasKbDocs = false;
+      let kbDocumentNames: string[] = [];
       if (callData.agent && callData.agent.kbLinks && callData.agent.kbLinks.length > 0 && resolvedAgentId) {
         try {
           const prismaInst = (await import('../../lib/prisma')).prisma;
-          const chunks = await prismaInst.knowledgeBaseChunk.findMany({
-            where: {
-              kb: {
-                agentLinks: {
-                  some: { agentId: resolvedAgentId }
-                }
-              }
-            },
-            select: { content: true },
-            take: 12
+          const plan = await loadKnowledgeForCall(prismaInst, resolvedAgentId, callData.userId || config.userId);
+          inlinedKbFacts = plan.inlinedKbFacts;
+          hasKbDocs = plan.hasKbDocs;
+          kbDocumentNames = plan.documentNames;
+          logger.info(plan.inlinedKbFacts
+            ? 'GeminiLiveProvider: whole knowledge base inlined into the instructions (no search latency)'
+            : 'GeminiLiveProvider: knowledge base too large to inline; search tool exposed', {
+            agentId: resolvedAgentId, chunkCount: plan.chunkCount, totalChars: plan.totalChars,
           });
-
-          if (chunks.length > 0) {
-            const totalChars = chunks.reduce((sum, c) => sum + (c.content?.length || 0), 0);
-            if (totalChars <= 4000) {
-              inlinedKbFacts = chunks
-                .map((c, i) => `${i + 1}. ${c.content.trim()}`)
-                .join('\n\n');
-              logger.info('GeminiLiveProvider: Small KB facts inlined into prompt (0ms tool latency)', {
-                agentId: resolvedAgentId,
-                chunkCount: chunks.length,
-                totalChars,
-              });
-            } else {
-              hasKbDocs = true;
-            }
-          }
         } catch (kbErr) {
           logger.warn('GeminiLiveProvider: Error inlining KB facts, defaulting to tool search', { error: String(kbErr) });
           hasKbDocs = true;
@@ -724,6 +760,7 @@ export class GeminiLiveProvider implements IRealtimeProvider {
         languageMode: languageModeVal,
         inlinedKbFacts,
         hasKbDocs,
+        kbDocumentNames,
         tools: config.tools,
       });
 

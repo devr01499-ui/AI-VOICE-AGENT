@@ -27,6 +27,33 @@ const ALLOWED_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 /** Headers a customer may not set on outbound tool requests. */
 const BLOCKED_HEADERS = new Set(['host', 'content-length', 'connection', 'transfer-encoding', 'cookie', 'proxy-authorization', 'upgrade', 'te', 'trailer']);
 
+/**
+ * The built-in "end the call" tools every call offers unless the agent switched them off
+ * (callSettings.endCallToolEnabled === false). Shared by phone calls (CallOrchestrator) and the
+ * dashboard test call (SandboxStreamHandler), so a test ends exactly like a real call.
+ */
+export function endCallToolDeclarations() {
+  return [
+    {
+      type: 'function' as const,
+      name: 'hang_up',
+      description: 'Alias of end_call. Ends the call after you have said goodbye.',
+      parameters: { type: 'OBJECT', properties: {} },
+    },
+    {
+      type: 'function' as const,
+      name: 'end_call',
+      description: 'Ends the phone call. Call this immediately AFTER you have spoken your final goodbye, when the conversation is finished or the caller wants to stop. Never call it while the caller still has a question. Include reason (e.g. "completed", "opt_out", "caller_requested") when relevant.',
+      parameters: {
+        type: 'OBJECT',
+        properties: {
+          reason: { type: 'STRING', description: 'Reason for terminating call (e.g. opt_out, dnc, caller_requested)' },
+        },
+      },
+    },
+  ];
+}
+
 export function isReservedToolName(name: string): boolean {
   return RESERVED_TOOL_NAMES.has(name) || name.startsWith('code_');
 }

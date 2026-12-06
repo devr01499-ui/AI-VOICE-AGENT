@@ -93,3 +93,39 @@ test('desktop test call: 40 ms microphone blocks, and an interruption silences t
   await page.getByRole('button', { name: 'End Test Call' }).click();
   await expect(page.getByRole('button', { name: 'Run Test', exact: true })).toBeVisible();
 });
+
+/**
+ * Owner report 2026-12-06 (recruiter test call): the closing goodbye was spoken twice and the call
+ * never ended. Now the server sends "call_ended" when the agent ends the call: the microphone stops
+ * at once, the goodbye already queued plays to the end (not cut), then the test call hangs up.
+ */
+test('desktop test call: when the agent ends the call, the mic stops and the call hangs up after the goodbye', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginAsTestUser(page);
+  await fakeSandboxSocket(page);
+  await stubBackend(page, {
+    [`/api/v2/agents/${AGENT.id}`]: (route) => ok(route, AGENT),
+    '/api/v2/agents': (route) => ok(route, [AGENT]),
+  });
+  await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'Edit Studio' }).click({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Run Test', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'End Test Call' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as any).__sent.length), { timeout: 15_000 }).toBeGreaterThan(5);
+
+  // The goodbye (two pieces, one second) is queued, then the agent ends the call.
+  await page.evaluate((data) => { for (let i = 0; i < 2; i++) (window as any).__serverSays({ event: 'audio', data }); }, AGENT_AUDIO);
+  await page.evaluate(() => (window as any).__serverSays({ event: 'transcript', text: 'Thank you for your time, goodbye.', isUser: false, isFinal: true }));
+  await page.evaluate(() => (window as any).__serverSays({ event: 'call_ended', reason: 'completed' }));
+
+  // Microphone: nothing more is sent after the call ended.
+  const sentAtEnd: number = await page.evaluate(() => (window as any).__sent.length);
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => (window as any).__sent.length)).toBe(sentAtEnd);
+
+  // The goodbye is not cut off, and the call hangs up by itself once it has played.
+  await expect(page.getByRole('button', { name: 'Run Test', exact: true })).toBeVisible({ timeout: 10_000 });
+  expect(await page.evaluate(() => (window as any).__audioStops)).toBe(0);
+  await expect(page.getByText('Thank you for your time, goodbye.')).toBeVisible();
+  await page.screenshot({ path: 'test-results/desktop-test-call-agent-ended-1440.png' });
+});

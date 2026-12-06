@@ -173,3 +173,15 @@ export class PcmPlayer {
     this.ctx = null;
   }
 }
+
+/** Resolves once everything queued on the player has played (at most maxMs), e.g. the agent's goodbye. */
+export function whenPlaybackDone(player: PcmPlayer | null, maxMs = 15_000): Promise<void> {
+  const started = Date.now();
+  return new Promise((resolve) => {
+    const check = () => {
+      if (!player || !player.speaking || Date.now() - started >= maxMs) resolve();
+      else setTimeout(check, 150);
+    };
+    check();
+  });
+}

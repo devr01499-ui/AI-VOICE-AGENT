@@ -3,7 +3,7 @@ import { formatDateTime, formatTime } from '../../lib/dateFormat';
 import { DIRECTION_TEXTS, DIRECTION_HEADER, HANDBOOK_HEADER, stripGeneratedPromptBlocks } from './promptBlocks';
 import { TransferCallFields, AgentTransferFields, WhatsAppFields, transferNumberProblem, type WhatsAppVariableSetting } from './RoutingFunctionFields';
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { MicStream, PcmPlayer } from '../../lib/voiceAudio';
+import { MicStream, PcmPlayer, whenPlaybackDone } from '../../lib/voiceAudio';
 
 /** 40 ms of 16 kHz audio per message to the voice model (was 8 ms fragments). */
 const TEST_CALL_CHUNK_SAMPLES = 640;
@@ -1362,6 +1362,12 @@ export default function SinglePromptStudio({
               }
               return prev;
             });
+          } else if (msg.event === 'call_ended') {
+            // The agent ended the call (as on a phone call): stop listening now, hang up once its
+            // goodbye has finished playing.
+            micRef.current?.stop();
+            micRef.current = null;
+            void whenPlaybackDone(playerRef.current).then(() => { if (wsRef.current === ws) stopWebsocketsTestCall(); });
           } else if (msg.event === 'error' && msg.message) {
             const rawMsg: string = msg.message;
             const friendlyMsg = rawMsg === 'INSUFFICIENT_FUNDS_OR_MISSING_KEY' || rawMsg === 'INSUFFICIENT_BALANCE'
@@ -1382,6 +1388,14 @@ export default function SinglePromptStudio({
       };
 
       ws.onclose = () => {
+        // Closed by the server too: never leave the microphone open; let queued audio finish.
+        if (wsRef.current === ws) {
+          micRef.current?.stop();
+          micRef.current = null;
+          const player = playerRef.current;
+          void whenPlaybackDone(player).then(() => { player?.close(); if (playerRef.current === player) playerRef.current = null; });
+          wsRef.current = null;
+        }
         setTestStatus('idle');
         setIsTestActive(false);
       };
