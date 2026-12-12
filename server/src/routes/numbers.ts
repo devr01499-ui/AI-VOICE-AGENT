@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request, type Response, type NextFunction } from 'express';
 import { requireAuth, requireEditor } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
@@ -15,6 +15,7 @@ import { sensitiveOperationsLimiter } from '../middleware/rateLimiter';
 import { requirePaidPlan } from '../middleware/planValidation';
 import { reserveNumberSlot, releaseNumberSlot, NUMBER_SLOT_TAKEN_MESSAGE } from '../services/NumberEntitlementService';
 import { checkRequiredKycDocumentsVerified, checkNumberPurchaseKyc } from '../services/KycVerificationService';
+import { PlatformConfigService, BUSINESS_CARRIER_PAUSED_MESSAGE } from '../services/PlatformConfigService';
 import { PlivoService } from '../core/telephony/PlivoService';
 import { NotificationService } from '../services/NotificationService';
 import { reportPaymentIssue } from '../services/PaymentIssueService';
@@ -23,6 +24,17 @@ import { AppError } from '../types/errors';
 export { checkRequiredKycDocumentsVerified };
 
 const router = Router();
+
+/**
+ * New numbers on the second (business) carrier are behind an admin switch (Control Panel), off by
+ * default: owner 2026-12-12, "let users use Vobiz only for now to avoid confusion". Reading the
+ * verification status stays open; numbers a customer already has are never touched by this.
+ */
+async function requireBusinessCarrierOpen(_req: Request, res: Response, next: NextFunction) {
+  await PlatformConfigService.ensureLoaded().catch(() => {});
+  if (PlatformConfigService.getSwitches().businessCarrierNumbers) { next(); return; }
+  res.status(403).json({ success: false, code: 'BUSINESS_CARRIER_PAUSED', error: BUSINESS_CARRIER_PAUSED_MESSAGE });
+}
 
 /**
  * GET /api/v2/numbers
@@ -1005,7 +1017,7 @@ router.get('/plivo/compliance', requireAuth, async (req, res, next) => {
  * Submits business KYC (GST certificate + Certificate of Incorporation or Udyam, as base64 PDF/PNG/JPEG
  * up to 3 MB each) for review by the carrier. Paid plan required.
  */
-router.post('/plivo/compliance', requireAuth, requireEditor, requirePaidPlan, sensitiveOperationsLimiter, async (req, res, next) => {
+router.post('/plivo/compliance', requireAuth, requireBusinessCarrierOpen, requireEditor, requirePaidPlan, sensitiveOperationsLimiter, async (req, res, next) => {
   try {
     const userId = (req as any).effectiveWorkspaceId || (req as any).userId;
     const app = await new PlivoComplianceService().submit(userId, req.body || {});
@@ -1027,7 +1039,7 @@ router.post('/plivo/compliance', requireAuth, requireEditor, requirePaidPlan, se
  * first initiates Plivo onboarding. Retry-safe & idempotent.
  * Never exposes tokens to the browser.
  */
-router.post('/plivo/onboard', requireAuth, requireEditor, requirePaidPlan, sensitiveOperationsLimiter, async (req, res, next) => {
+router.post('/plivo/onboard', requireAuth, requireBusinessCarrierOpen, requireEditor, requirePaidPlan, sensitiveOperationsLimiter, async (req, res, next) => {
   try {
     const userId = (req as any).effectiveWorkspaceId || (req as any).userId;
     const user = await prisma.user.findUnique({ where: { id: userId } });
@@ -1058,7 +1070,7 @@ router.post('/plivo/onboard', requireAuth, requireEditor, requirePaidPlan, sensi
  * Browses available Indian local numbers (+91).
  * Gated strictly to Indian local numbers (no US or unsupported toll-free).
  */
-router.get('/plivo/search', requireAuth, async (req, res, next) => {
+router.get('/plivo/search', requireAuth, requireBusinessCarrierOpen, async (req, res, next) => {
   try {
     const { pattern, region, page = '1', per_page = '15' } = req.query;
     const pageNum = parseInt(page as string, 10) || 1;
@@ -1095,7 +1107,7 @@ router.get('/plivo/search', requireAuth, async (req, res, next) => {
  * Claims an Indian local Plivo number as the 1 free bundled number included with plan.
  * Body: { number, region?, agentId? }
  */
-router.post('/plivo/claim', requireAuth, requireEditor, requirePaidPlan, sensitiveOperationsLimiter, async (req, res, next) => {
+router.post('/plivo/claim', requireAuth, requireBusinessCarrierOpen, requireEditor, requirePaidPlan, sensitiveOperationsLimiter, async (req, res, next) => {
   const userId = (req as any).effectiveWorkspaceId || (req as any).userId;
   const { number, region, agentId } = req.body;
 

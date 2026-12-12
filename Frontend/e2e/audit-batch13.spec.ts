@@ -85,6 +85,7 @@ test('#105 switching carrier searches once; #106 no carrier rental price on an i
   await stubBackend(page, {
     '/api/v2/numbers/search': (route) => { standard++; return ok(route, { results: [{ id: 'inv-1', e164: '+918045670001', region: 'Bengaluru', country: 'IN', capabilities: { voice: true, sms: false }, aadhaar_verification_required: false }], total: 1, hasMore: false }); },
     '/api/v2/numbers/plivo/search': (route) => { business++; return ok(route, { results: [{ id: 'pl-1', number: '+912240000001', region: 'Mumbai', monthlyRental: 450, taxes: 81 }], total: 1, page: 1, per_page: 15, hasMore: false }); },
+    '/api/v2/public/platform': (route) => ok(route, { plans: [], businessCarrierNumbers: true }),
     '/api/v2/numbers/plivo/onboard': (route) => ok(route, { subaccountMapped: true }),
     '/api/v2/numbers/plivo/compliance': (route) => ok(route, { status: 'accepted' }),
     '/api/v2/agents/me/profile': (route) => ok(route, { id: 'u', accountType: 'professional', callingBalanceMinutes: 500 }),

@@ -83,6 +83,8 @@ export interface PublicPlatformState {
   signupsPausedMessage: string | null;
   callingPaused: boolean;
   callingPausedMessage: string | null;
+  /** Second (business) carrier offered for new numbers (admin Control Panel switch; off by default). */
+  businessCarrierNumbers: boolean;
 }
 
 /**
@@ -95,7 +97,7 @@ export interface DashboardTestPlan { key: 'test'; name: string; price: number; m
 let dashboardTestPlan: DashboardTestPlan | null = null;
 
 let visiblePlans: PublicPlan[] = PUBLIC_PLANS;
-let platformState: PublicPlatformState = { signupsPaused: false, signupsPausedMessage: null, callingPaused: false, callingPausedMessage: null };
+let platformState: PublicPlatformState = { signupsPaused: false, signupsPausedMessage: null, callingPaused: false, callingPausedMessage: null, businessCarrierNumbers: false };
 const listeners = new Set<() => void>();
 let loadPromise: Promise<void> | null = null;
 let lastLoadAt = 0;
@@ -138,6 +140,7 @@ export function loadLivePlatform(apiBase: string): Promise<void> {
         signupsPausedMessage: typeof data.signupsPausedMessage === 'string' ? data.signupsPausedMessage : null,
         callingPaused: data.callingPaused === true,
         callingPausedMessage: typeof data.callingPausedMessage === 'string' ? data.callingPausedMessage : null,
+        businessCarrierNumbers: data.businessCarrierNumbers === true,
       };
       lastLoadAt = Date.now();
       emit();

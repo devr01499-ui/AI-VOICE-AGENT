@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { API_BASE, getAuthToken } from '../../api';
 import BusinessVerificationPanel, { type BusinessVerificationStatus } from './BusinessVerificationPanel';
+import { usePlatformState } from '../../lib/plans';
 
 const COUNTRIES = [
   { code: 'IN', name: 'India', flag: '🇮🇳' },
@@ -292,8 +293,22 @@ export function NumberSearchAndPurchase({ onBack, onNavigateToKyc }: NumberSearc
     }
   }, [provider, plivoRegion]);
 
+  // The second (business) carrier is offered only while the admin Control Panel switch is on
+  // (owner 2026-12-12: standard network only for now). The server refuses it as well.
+  const { businessCarrierNumbers } = usePlatformState();
+  useEffect(() => {
+    if (!businessCarrierNumbers && provider === 'plivo') {
+      setProvider('vobiz');
+      setSelectedNumber(null);
+      setConfirmedWarning(false);
+      setResults([]);
+      setPage(1);
+    }
+  }, [businessCarrierNumbers, provider]);
+
   const handleProviderChange = (newProvider: 'vobiz' | 'plivo') => {
     if (newProvider === provider) return;
+    if (newProvider === 'plivo' && !businessCarrierNumbers) return;
     setProvider(newProvider);
     setSelectedNumber(null);
     setConfirmedWarning(false);
@@ -764,8 +779,9 @@ export function NumberSearchAndPurchase({ onBack, onNavigateToKyc }: NumberSearc
           </div>
         </div>
 
-        {/* Provider Selection Tabs */}
+        {/* Provider Selection Tabs (the choice appears only while the business carrier is offered) */}
         <div className="bg-white p-4 md:p-6 rounded-[28px] border border-gray-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+          {businessCarrierNumbers && (
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-2">Telephony Provider</span>
             <div className="flex items-center gap-2 p-1.5 bg-gray-100 rounded-2xl border border-gray-200/80 w-fit">
@@ -799,6 +815,7 @@ export function NumberSearchAndPurchase({ onBack, onNavigateToKyc }: NumberSearc
               </button>
             </div>
           </div>
+          )}
 
           <div className="text-xs text-gray-500 flex items-center gap-2 bg-gray-50 p-3.5 rounded-2xl border border-gray-100 max-w-md">
             <Info className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -810,7 +827,7 @@ export function NumberSearchAndPurchase({ onBack, onNavigateToKyc }: NumberSearc
           </div>
         </div>
 
-        {provider === 'plivo' && <BusinessVerificationPanel onStatus={setBusinessStatus} />}
+        {businessCarrierNumbers && provider === 'plivo' && <BusinessVerificationPanel onStatus={setBusinessStatus} />}
 
         {/* KYC Account Verification Prompt Banner (standard network; business numbers use the panel above) */}
         {!isKycVerified && provider !== 'plivo' && (
