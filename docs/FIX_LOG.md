@@ -1491,3 +1491,17 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
   - Supabase login removal against the live project. This needs `SUPABASE_SERVICE_ROLE_KEY` on Render; without it the page says so and deletes nothing.
   - Real number release at Vobiz.
   - Deleting sub-accounts in the Vobiz console (manual).
+
+## Delete user button on a customer's page (owner request 2026-12-12, feat/customer-delete-button)
+- **Request:** "in admin console give me delete user button in customers, once admin clicks on delete user, the data will be deleted completely".
+- **Change:**
+  - Customer page header: **Delete user** (owner and admin, new permission `customers:delete`).
+  - Dialog: a preview of what goes, a reason, the customer's email typed to confirm, and an extra tick when the account has payments. On success it lists the carrier sub-account to delete by hand, then goes back to Customers.
+  - Server: `customerDeletePreview` and `deleteCustomerAccount` in `server/src/admin/testCleanup.ts` reuse the cleanup page's complete deletion. The audit action is `customers:delete`. Errors: 400 for a wrong email, a missing reason or no payments tick; 404 when not found; 409 for a protected account or a number in cool-off; 502 when the login could not be removed.
+  - Routes: `GET/POST /api/v2/admin/customers/:id/delete-preview|delete` (`adminCustomerDeleteRouter`).
+- **Files:** `server/src/admin/{testCleanup,permissions}.ts`, `server/src/routes/{adminCleanup,adminRoutes}.ts`, `Admin/src/components/DeleteCustomer.tsx`, `Admin/src/pages/CustomerDetail.tsx`, `Admin/src/types/admin.ts`, docs.
+- **Tests:**
+  - `test_test_data_cleanup.js` 10/10. T9: preview; a wrong email, a short reason or a missing payments tick is refused; bad and unknown ids give 404; the platform owner and a staff login are refused; cool-off is refused with its date; then the account, agents, payments and invoices are gone, the payment is remembered, the login is removed, the sub-account is listed and the action is audited. T10: owner and admin allowed, other roles not; routes, envelope and guards.
+  - Admin e2e `customer-delete.spec.ts` 3/3.
+  - Proof: `docs/proof/cleanup/customer-delete-*.png`.
+- **Not verifiable here:** a real deletion against production (Supabase login removal needs `SUPABASE_SERVICE_ROLE_KEY` on Render), and real number release at Vobiz.

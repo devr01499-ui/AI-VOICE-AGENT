@@ -6,7 +6,7 @@
 import { Router, Response } from 'express';
 import { requireStaff, StaffAuthenticatedRequest } from '../middleware/requireStaff';
 import { logger } from '../utils/logger';
-import { CleanupCtx, CleanupError, deleteTestAccounts, deleteTestPayments, listCleanupAccounts, listCleanupPayments } from '../admin/testCleanup';
+import { CleanupCtx, CleanupError, customerDeletePreview, deleteCustomerAccount, deleteTestAccounts, deleteTestPayments, listCleanupAccounts, listCleanupPayments } from '../admin/testCleanup';
 
 export const adminCleanupRouter = Router();
 
@@ -41,4 +41,21 @@ adminCleanupRouter.get('/payments', requireStaff('data:test_cleanup'), async (re
 
 adminCleanupRouter.post('/payments/delete', requireStaff('data:test_cleanup'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
   try { res.status(200).json({ success: true, data: await deleteTestPayments(req.body || {}, ctxOf(req)) }); } catch (err) { fail(res, err, 'delete the payments'); }
+});
+
+/**
+ * Delete one customer from the Customers page, mounted on the admin router:
+ *   GET  /api/v2/admin/customers/:id/delete-preview
+ *   POST /api/v2/admin/customers/:id/delete  { confirmEmail, reason, deletePayments }
+ * Owner and admin (customers:delete). Same complete deletion as the cleanup tool; audited as customers:delete.
+ */
+export const adminCustomerDeleteRouter = Router();
+const idOf = (req: StaffAuthenticatedRequest) => String(req.params.id || '');
+
+adminCustomerDeleteRouter.get('/customers/:id/delete-preview', requireStaff('customers:delete'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  try { res.status(200).json({ success: true, data: await customerDeletePreview(idOf(req)) }); } catch (err) { fail(res, err, 'load the customer'); }
+});
+
+adminCustomerDeleteRouter.post('/customers/:id/delete', requireStaff('customers:delete'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  try { res.status(200).json({ success: true, data: await deleteCustomerAccount(idOf(req), req.body || {}, ctxOf(req)) }); } catch (err) { fail(res, err, 'delete the customer'); }
 });

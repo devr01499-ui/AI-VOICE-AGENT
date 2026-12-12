@@ -46,6 +46,16 @@ Admin console → **Test data cleanup** (`/cleanup`). Only the owner sees it: th
 ## Invoice numbers
 The next tax invoice number is now the highest number issued this financial year + 1. It used to be a count, which after a deletion would have handed out a number that is still in use. Deleted invoices leave gaps in the series (see COMPLIANCE_NOTES).
 
+## Delete user on a customer's page
+Owner request (2026-12-12): "in admin console give me delete user button in customers, once admin clicks on delete user, the data will be deleted completely".
+- Customers → open a customer → **Delete user** (red outline button in the header). Owner and admin roles only (permission `customers:delete`); finance, sales and support do not see it.
+- The dialog shows what goes: agents, calls (with recordings and transcripts), numbers, contacts, campaigns, knowledge base, KYC documents, minutes, payments and invoices.
+- To enable the button you must give a reason (5–300 characters) and type the customer's email. If the account has payments, you must also tick that its payments and invoices are deleted too; the dialog warns that real invoices must be kept for 8 years.
+- The deletion is exactly the one the cleanup page does (numbers released first, login removed, KYC files removed, every row in one transaction, payments remembered so they never come back). The audit action is `customers:delete`, with the reason and a snapshot.
+- The platform owner account and staff logins are refused. A number in its 15-day cool-off refuses the whole delete and shows the date. Nothing is deleted in either case.
+- After deleting, the carrier sub-account ID is listed so you can delete it by hand in the Vobiz console. "Back to customers" closes the dialog.
+- API: `GET /api/v2/admin/customers/:id/delete-preview`, `POST /api/v2/admin/customers/:id/delete` `{ confirmEmail, reason, deletePayments }` (`server/src/routes/adminCleanup.ts`, `adminCustomerDeleteRouter`).
+
 ## Tests
-- `server/scripts/test_test_data_cleanup.js` (T1–T8, in `test:security`).
-- `Frontend/e2e-admin/test-cleanup.spec.ts`.
+- `server/scripts/test_test_data_cleanup.js` (T1–T10, in `test:security`). T9–T10 cover Delete user.
+- `Frontend/e2e-admin/test-cleanup.spec.ts`, `Frontend/e2e-admin/customer-delete.spec.ts`.
