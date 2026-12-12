@@ -57,6 +57,23 @@ export function carrierCostForOwner(item: Record<string, unknown> | null | undef
   };
 }
 
+/**
+ * The rate of a number as every customer sees it (owner 2026-12-12: "display each number's cost per
+ * month clearly to everyone"; owner chose "Rate + setup, included"): the carrier's monthly and
+ * one-time setup fee, with no carrier name. The plan includes the number, so the screen says the
+ * customer pays nothing for it. Same reading rules as carrierCostForOwner (null = not shown).
+ */
+export interface PublicNumberRate {
+  monthlyFee: number;
+  setupFee: number;
+  currency: string;
+}
+
+export function publicNumberRate(item: Record<string, unknown> | null | undefined): PublicNumberRate | null {
+  const c = carrierCostForOwner(item);
+  return c ? { monthlyFee: c.monthlyFee, setupFee: c.setupFee, currency: c.currency } : null;
+}
+
 export interface VobizInventoryResult {
   items: VobizInventoryNumber[];
   total: number;
