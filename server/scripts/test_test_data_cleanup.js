@@ -15,6 +15,9 @@ require('./lib/testDbGuard.cjs'); // MUST stay first: blocks any non-test databa
  *  T7  Delete trial payments of a real account: payment, invoice, proforma, review case gone; account,
  *      plan and minutes kept; revenue total drops; next invoice number never reuses one
  *  T8  Routes: owner only; answers in the json.data envelope
+ *  T9  Delete one customer (Customers page): preview, typed email, reason, payments tick, protected,
+ *      cool-off; then everything gone, payments remembered, audited as customers:delete
+ *  T10 Customer delete routes: owner and admin only; json.data envelope; errors mapped
  *
  * Run: npm run test:test-data-cleanup   (part of npm run test:security)
  */
@@ -25,7 +28,7 @@ const assert = require('assert');
 const crypto = require('crypto');
 const { prisma } = require('../dist/lib/prisma');
 const cleanup = require('../dist/admin/testCleanup');
-const { adminCleanupRouter } = require('../dist/routes/adminCleanup');
+const { adminCleanupRouter, adminCustomerDeleteRouter } = require('../dist/routes/adminCleanup');
 const { hasPermission } = require('../dist/admin/permissions');
 const { fulfillPlanPurchase } = require('../dist/services/PlanFulfillmentService');
 const { BillingService } = require('../dist/services/BillingService');
@@ -46,12 +49,12 @@ function handlerOf(router, method, p) {
   if (!layer) throw new Error(`route ${method.toUpperCase()} ${p} not found`);
   return layer.route.stack[layer.route.stack.length - 1].handle;
 }
-function call(fn, { query = {}, body = {}, staff } = {}) {
+function call(fn, { params = {}, query = {}, body = {}, staff } = {}) {
   return new Promise((resolve) => {
     const res = { statusCode: 200 };
     res.status = (c) => { res.statusCode = c; return res; };
     res.json = (b) => { res.body = b; resolve(res); return res; };
-    Promise.resolve(fn({ params: {}, query, body, headers: {}, ip: '127.0.0.1', get: () => 'test-agent', staff }, res, (e) => resolve({ statusCode: 'next', body: String(e) })))
+    Promise.resolve(fn({ params, query, body, headers: {}, ip: '127.0.0.1', get: () => 'test-agent', staff }, res, (e) => resolve({ statusCode: 'next', body: String(e) })))
       .catch((e) => resolve({ statusCode: 'threw', body: String(e && e.stack || e) }));
   });
 }
@@ -279,6 +282,76 @@ async function main() {
       assert.strictEqual(bad.body.error, 'CONFIRM_REQUIRED');
       const layer = adminCleanupRouter.stack.find((l) => l.route && l.route.path === '/accounts/delete');
       assert.ok(layer.route.stack.length >= 2, 'requireStaff guards the route');
+    });
+    await test('T9 delete one customer: typed email, reason, payments tick; protected and cool-off refused; then everything gone', async () => {
+      const pv = await cleanup.customerDeletePreview(realB);
+      assert.strictEqual(pv.email, `asha.rao.${RUN}@gmail.com`);
+      assert.strictEqual(pv.payments.count, 2, 'two trial payments left from T7');
+      assert.ok(pv.payments.amountInr > 0);
+      assert.strictEqual(pv.protected, null);
+      const rej = async (id, input, status, code) => {
+        try { await cleanup.deleteCustomerAccount(id, input, ctx); } catch (e) { assert.strictEqual(e.code, code, e.message); assert.strictEqual(e.status, status); return e; }
+        throw new Error(`expected ${code}`);
+      };
+      const good = { confirmEmail: pv.email.toUpperCase(), reason: 'customer asked to close the account', deletePayments: true };
+      await rej(realB, { ...good, confirmEmail: 'someone@else.com' }, 400, 'CONFIRM_REQUIRED');
+      await rej(realB, { ...good, reason: 'no' }, 400, 'REASON_REQUIRED');
+      await rej(realB, { ...good, deletePayments: false }, 400, 'PAYMENTS_ACK_REQUIRED');
+      await rej('../etc', good, 404, 'NOT_FOUND');
+      await rej(crypto.randomUUID(), good, 404, 'NOT_FOUND');
+      const pp = await cleanup.customerDeletePreview(platform);
+      assert.ok(/platform owner/.test(pp.protected));
+      await rej(platform, { ...good, confirmEmail: pp.email }, 409, 'PROTECTED_ACCOUNT');
+      await rej(staffLogin, { ...good, confirmEmail: ownerStaff.email }, 409, 'PROTECTED_ACCOUNT');
+      assert.strictEqual(await prisma.user.count({ where: { id: { in: [realB, platform, staffLogin] } } }), 3, 'nothing deleted by a refusal');
+      // A number in cool-off: refused with the date, nothing deleted.
+      const c = await newUser(`priya.${RUN}@acme.in`);
+      const num = `+9182${RUN.replace(/\D/g, '').padEnd(8, '3').slice(0, 8)}`;
+      await prisma.phoneNumber.create({ data: { phoneNumber: num, userId: c, countryCode: 'IN', telephonyProvider: 'vobiz' } });
+      coolOff = new Set([num]);
+      const e = await rej(c, { confirmEmail: `priya.${RUN}@acme.in`, reason: 'closing the account' }, 409, 'NOT_DELETED');
+      coolOff = new Set();
+      assert.ok(/cool-off/.test(e.message) && /2026-12-27/.test(e.message), e.message);
+      assert.strictEqual(await prisma.user.count({ where: { id: c } }), 1);
+      // The real delete.
+      const agent = await prisma.agent.create({ data: { userId: realB, name: 'Agent' } });
+      await prisma.vobizSubAccount.create({ data: { userId: realB, authId: `SA_T9_${RUN}`, authToken: 'x' } });
+      const out = await cleanup.deleteCustomerAccount(realB, good, ctx);
+      assert.strictEqual(out.outcome, 'deleted');
+      assert.deepStrictEqual(out.carrierSubAccounts, [{ carrier: 'Vobiz', id: `SA_T9_${RUN}` }], 'sub-account listed for manual delete');
+      assert.strictEqual(await prisma.user.count({ where: { id: realB } }), 0, 'account gone');
+      assert.strictEqual(await prisma.agent.count({ where: { id: agent.id } }), 0, 'agents gone');
+      assert.strictEqual(await prisma.paymentTransaction.count({ where: { userId: realB } }), 0, 'payments gone');
+      assert.strictEqual(await prisma.invoice.count({ where: { userId: realB } }), 0, 'invoices gone');
+      assert.ok(await prisma.voidedPayment.findUnique({ where: { paymentId: `pay_t7a_${RUN}` } }), 'payment remembered so it never comes back');
+      assert.ok(loginsDeleted.includes(realB), 'login removed');
+      const audit = await prisma.adminAuditLog.findFirst({ where: { action: 'customers:delete', targetId: realB } });
+      assert.ok(audit, 'audited as customers:delete');
+      assert.strictEqual(audit.reason, good.reason);
+      await rej(realB, good, 404, 'NOT_FOUND');
+    });
+
+    await test('T10 customer delete routes: owner and admin only; json.data envelope; errors mapped', async () => {
+      for (const role of ['owner', 'admin']) assert.strictEqual(hasPermission(role, 'customers:delete'), true, role);
+      for (const role of ['finance', 'sales', 'support']) assert.strictEqual(hasPermission(role, 'customers:delete'), false, role);
+      const u = await newUser(`ravi.${RUN}@acme.in`);
+      const pv = await call(handlerOf(adminCustomerDeleteRouter, 'get', '/:id/delete-preview'), { params: { id: u }, staff: OWNER });
+      assert.strictEqual(pv.statusCode, 200);
+      assert.strictEqual(pv.body.data.email, `ravi.${RUN}@acme.in`);
+      const del = handlerOf(adminCustomerDeleteRouter, 'post', '/:id/delete');
+      const bad = await call(del, { params: { id: u }, body: { confirmEmail: 'x@y.z', reason: 'closing it' }, staff: OWNER });
+      assert.strictEqual(bad.statusCode, 400);
+      assert.strictEqual(bad.body.error, 'CONFIRM_REQUIRED');
+      const missing = await call(del, { params: { id: crypto.randomUUID() }, body: {}, staff: OWNER });
+      assert.strictEqual(missing.statusCode, 404);
+      const okRes = await call(del, { params: { id: u }, body: { confirmEmail: `ravi.${RUN}@acme.in`, reason: 'closing it' }, staff: OWNER });
+      assert.strictEqual(okRes.statusCode, 200, JSON.stringify(okRes.body));
+      assert.strictEqual(okRes.body.data.outcome, 'deleted');
+      assert.strictEqual(await prisma.user.count({ where: { id: u } }), 0);
+      for (const p of ['/:id/delete-preview', '/:id/delete']) {
+        const layer = adminCustomerDeleteRouter.stack.find((l) => l.route && l.route.path === p);
+        assert.ok(layer.route.stack.length >= 2, `requireStaff guards ${p}`);
+      }
     });
   } finally {
     cleanup.setCleanupSeamsForTests({ release: null, deleteLogin: null, deleteFiles: null });

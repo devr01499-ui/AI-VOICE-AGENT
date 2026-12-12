@@ -222,7 +222,7 @@ export type AccountOutcome = {
   kycFilesRemoved?: number;
 };
 
-async function deleteOneAccount(userId: string, reason: string, ctx: CleanupCtx, staff: Set<string>): Promise<AccountOutcome> {
+async function deleteOneAccount(userId: string, reason: string, ctx: CleanupCtx, staff: Set<string>, action = 'data:test_account_delete'): Promise<AccountOutcome> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {
@@ -289,7 +289,7 @@ async function deleteOneAccount(userId: string, reason: string, ctx: CleanupCtx,
       await tx.adminAuditLog.create({
         data: {
           staffId: ctx.staff.id, staffEmail: ctx.staff.email, staffRole: ctx.staff.role,
-          action: 'data:test_account_delete', targetType: 'User', targetId: userId, customerId: userId, reason,
+          action, targetType: 'User', targetId: userId, customerId: userId, reason,
           before: { email: user.email, name: user.fullName, accountType: user.accountType, createdAt: user.createdAt.toISOString(), payments: payments.length, amountInr, numbersReleased: base.numbersReleased, carrierSubAccounts: base.carrierSubAccounts } as Prisma.InputJsonValue,
           after: Prisma.JsonNull,
           ip: ctx.ip || null, userAgent: ctx.userAgent || null, requestId: ctx.requestId || null,
@@ -297,7 +297,7 @@ async function deleteOneAccount(userId: string, reason: string, ctx: CleanupCtx,
       });
       return { payments: payments.length };
     }, { timeout: 60_000, maxWait: 10_000 });
-    logger.warn('[ADMIN][TEST_CLEANUP] test account deleted', { userId, payments: summary.payments, staffId: ctx.staff.id });
+    logger.warn(action === 'customers:delete' ? '[ADMIN] customer account deleted' : '[ADMIN][TEST_CLEANUP] test account deleted', { userId, payments: summary.payments, staffId: ctx.staff.id });
     return {
       ...base, outcome: 'deleted', kycFilesRemoved: files.removed,
       ...(files.error ? { detail: `KYC files could not all be removed (${files.error}); delete the folder ${userId} in Supabase storage "kyc-documents".` } : {}),
@@ -351,4 +351,48 @@ export async function deleteTestPayments(input: any, ctx: CleanupCtx) {
     logger.warn('[ADMIN][TEST_CLEANUP] test payments deleted', { count: payments.length, amountInr, staffId: ctx.staff.id });
     return { deleted: payments.length, amountInr };
   }, { timeout: 60_000, maxWait: 10_000 });
+}
+
+// ── Delete one customer from the Customers page (owner request 2026-12-12) ──────────────────────
+// "In admin console give me a delete user button in customers; once admin clicks it, the data is
+// deleted completely." Same complete deletion as above; owner and admin (customers:delete); the
+// account's email must be typed to confirm; an account with payments needs an explicit tick.
+
+export async function customerDeletePreview(userId: string) {
+  if (!UUID_RE.test(userId)) throw new CleanupError(404, 'NOT_FOUND', 'Customer not found.');
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, fullName: true, accountType: true } });
+  if (!user) throw new CleanupError(404, 'NOT_FOUND', 'Customer not found.');
+  const [pay, numbers, calls, agents, staff, vobiz, plivo] = await Promise.all([
+    prisma.paymentTransaction.aggregate({ where: { userId }, _count: { _all: true }, _sum: { amount: true } }),
+    prisma.phoneNumber.count({ where: { userId } }),
+    prisma.call.count({ where: { userId } }),
+    prisma.agent.count({ where: { userId } }),
+    staffEmails(),
+    prisma.vobizSubAccount.findUnique({ where: { userId }, select: { authId: true } }),
+    prisma.plivoSubAccount.findUnique({ where: { userId }, select: { authId: true } }),
+  ]);
+  return {
+    id: user.id, email: user.email, name: user.fullName,
+    payments: { count: pay._count._all, amountInr: Number(pay._sum.amount) || 0 },
+    numbers, calls, agents,
+    carrierSubAccounts: [...(vobiz ? [{ carrier: 'Vobiz', id: vobiz.authId }] : []), ...(plivo ? [{ carrier: 'Plivo', id: plivo.authId }] : [])],
+    protected: protectedReason(user, staff),
+  };
+}
+
+export async function deleteCustomerAccount(userId: string, input: any, ctx: CleanupCtx): Promise<AccountOutcome> {
+  const preview = await customerDeletePreview(userId);
+  if (preview.protected) throw new CleanupError(409, 'PROTECTED_ACCOUNT', preview.protected);
+  const typed = typeof input?.confirmEmail === 'string' ? input.confirmEmail.trim().toLowerCase() : '';
+  if (typed !== preview.email.trim().toLowerCase()) throw new CleanupError(400, 'CONFIRM_REQUIRED', "Type the customer's email exactly to confirm.");
+  const reason = typeof input?.reason === 'string' ? input.reason.trim() : '';
+  if (reason.length < 5 || reason.length > 300) throw new CleanupError(400, 'REASON_REQUIRED', 'Give a short reason (5-300 characters).');
+  if (preview.payments.count > 0 && input?.deletePayments !== true) {
+    throw new CleanupError(400, 'PAYMENTS_ACK_REQUIRED', `This account has ${preview.payments.count} payment(s). Tick that its payments and invoices are deleted too.`);
+  }
+  const out = await deleteOneAccount(userId, reason, ctx, await staffEmails(), 'customers:delete');
+  // A number in cool-off, or a protected account: nothing was deleted; say why.
+  if (out.outcome === 'skipped') throw new CleanupError(409, 'NOT_DELETED', out.detail || 'The account was not deleted.');
+  if (out.outcome === 'failed') throw new CleanupError(502, 'DELETE_FAILED', out.detail || 'The account could not be deleted.');
+  return out;
 }

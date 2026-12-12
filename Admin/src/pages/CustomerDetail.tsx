@@ -6,6 +6,7 @@ import { CustomerPlanControls } from '../components/CustomerPlanControls';
 import { AccountDetailsDialog } from '../components/AccountDetailsDialog';
 import { RefundDialog, RefundTarget } from '../components/RefundDialog';
 import { OpenAsCustomer } from '../components/OpenAsCustomer';
+import { DeleteCustomer } from '../components/DeleteCustomer';
 import { Dialog, ErrorNote, ReasonField, reasonOk, fieldClass, labelClass, primaryBtn, secondaryBtn } from '../components/Dialog';
 
 /** Must match SUSPENSION_CATEGORIES on the server (routes/adminRoutes.ts). */
@@ -535,6 +536,10 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
               >
                 <Key className="h-4 w-4" />
               </button>
+            )}
+
+            {hasPermission('customers:delete') && (
+              <DeleteCustomer customerId={customer.id} onDeleted={onBack} />
             )}
           </div>
         </div>

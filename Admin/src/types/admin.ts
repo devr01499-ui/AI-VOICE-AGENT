@@ -9,6 +9,7 @@ export type PermissionName =
   | 'customers:restrict'
   | 'customers:restore'
   | 'customers:open_dashboard'
+  | 'customers:delete'
   | 'metrics:view'
   | 'payments:view'
   | 'payments:analytics'

@@ -28,7 +28,7 @@ import { parsePaymentFilter, paymentSummary, paymentWhere } from '../admin/payme
 import { computedDiscountPercent, createPlanPaymentLink, resolveSellablePlan } from '../admin/planLinks';
 import { adminCrmRouter } from './adminCrm';
 import { adminInvoicingRouter } from './adminInvoicing';
-import { adminCleanupRouter } from './adminCleanup';
+import { adminCleanupRouter, adminCustomerDeleteRouter } from './adminCleanup';
 import { carrierBalanceView, saveLowBalanceThreshold } from '../services/CarrierBalanceService';
 import { createSupportLink, SupportViewError, SUPPORT_LINK_TTL_MS } from '../services/SupportViewService';
 import { env } from '../config/env';
@@ -59,6 +59,7 @@ adminRouter.use(adminIpLimiter);
 adminRouter.use('/crm', adminCrmRouter);
 adminRouter.use('/invoicing', adminInvoicingRouter);
 adminRouter.use('/cleanup', adminCleanupRouter);
+adminRouter.use('/customers', adminCustomerDeleteRouter);
 
 // ─── Shared input rules ─────────────────────────
 /** Largest number of minutes one admin action may add or remove. */
