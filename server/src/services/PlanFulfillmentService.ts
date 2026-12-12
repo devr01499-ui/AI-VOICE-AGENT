@@ -4,6 +4,7 @@ import { logger } from '../utils/logger';
 import { MinutesService } from './MinutesService';
 import { InvoiceService } from './InvoiceService';
 import { emailInvoiceInBackground } from './InvoiceEmailService';
+import { isVoidedPayment } from './VoidedPaymentService';
 import { PLAN_CONFIG, PLAN_VALIDITY_DAYS } from '../config/plans';
 
 export interface FulfillPlanPurchaseParams {
@@ -43,6 +44,12 @@ export async function fulfillPlanPurchase(params: FulfillPlanPurchaseParams) {
   const minutesOverride = typeof params.minutesOverride === 'number' && Number.isFinite(params.minutesOverride) && params.minutesOverride > 0
     ? params.minutesOverride
     : undefined;
+
+  // 0. A payment the owner deleted as test data is never recorded again (webhook retry, reconcile).
+  if (await isVoidedPayment({ paymentId, orderId })) {
+    logger.warn('[PLAN_FULFILLMENT] payment was deleted as test data; not recorded again', { orderId, paymentId });
+    return { success: true, paymentTransaction: null, isIdempotent: true, voided: true };
+  }
 
   // 1. Resolve the plan. Built-in plans always come from PLAN_CONFIG (the server's price list). A
   // staff catalog row applies only when it is active, uses its own key, and, when it is made for one

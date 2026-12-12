@@ -1927,3 +1927,20 @@ model CrmInvoiceRequest {
   @@index([dealId])
   @@map("crm_invoice_requests")
 }
+
+/// Payments the owner deleted as test/trial data (owner request 2026-12-12, docs/TEST_DATA_CLEANUP.md).
+/// Kept so a late Razorpay webhook retry or the reconcile job can never record them again.
+model VoidedPayment {
+  id        String   @id @default(uuid())
+  paymentId String?  @unique @map("payment_id")
+  orderId   String?  @map("order_id")
+  userId    String?  @map("user_id")
+  amountInr Float?   @map("amount_inr")
+  planName  String?  @map("plan_name")
+  reason    String
+  staffId   String   @map("staff_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([orderId])
+  @@map("voided_payments")
+}

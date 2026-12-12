@@ -63,6 +63,9 @@ export async function openIssuesForPayment(paymentId: string) {
  * open changes nothing (and the customer is told once).
  */
 export async function reportPaymentIssue(input: PaymentIssueInput): Promise<{ alertId: string; created: boolean }> {
+  // 0. Deleted by the owner as test data: never recorded or raised again (docs/TEST_DATA_CLEANUP.md).
+  const { isVoidedPayment } = await import('./VoidedPaymentService');
+  if (await isVoidedPayment({ paymentId: input.paymentId, orderId: input.orderId })) return { alertId: '', created: false };
   // 1. The payment is on record (the number purchase route records it before provisioning; a
   //    payment found only by reconciliation is recorded here).
   let tx = await prisma.paymentTransaction.findFirst({ where: { paymentId: input.paymentId } });

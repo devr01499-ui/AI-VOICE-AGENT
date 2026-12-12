@@ -8,6 +8,7 @@ import { reportPaymentIssue } from './PaymentIssueService';
 import { reconcileProformas } from '../admin/invoicing/proforma';
 import { reconcilePlanLinks } from '../admin/planLinks';
 import { emailPendingInvoices } from './InvoiceEmailService';
+import { isVoidedPayment } from './VoidedPaymentService';
 
 /**
  * A paid number with no number after the grace period becomes a case on the admin Payments page
@@ -112,6 +113,8 @@ export async function runPaymentReconciliation(opts: { lookbackHours?: number; n
   for (const pay of payments) {
     report.checked++;
     try {
+      // Deleted by the owner as test data (docs/TEST_DATA_CLEANUP.md): never recorded again.
+      if (await isVoidedPayment({ paymentId: pay.id, orderId: pay.order_id })) { report.alreadyRecorded++; continue; }
       const recorded = await prisma.paymentTransaction.findFirst({
         where: { OR: [{ paymentId: pay.id }, { orderId: pay.order_id || '__none__' }] },
         select: { id: true, planName: true, status: true, userId: true, orderId: true },

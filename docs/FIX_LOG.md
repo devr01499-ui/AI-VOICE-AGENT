@@ -1460,3 +1460,34 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
 - **Files:** `server/src/services/VobizInventoryService.ts`, `server/src/routes/numbers.ts`, `Frontend/src/app/components/numbers/NumberSearchAndPurchase.tsx`; tests `server/scripts/test_owner_number_cost.js` (C3), `Frontend/e2e/owner-number-cost.spec.ts`.
 - **Proof:** `docs/proof/number-rate-customer-1440.png`, `docs/proof/number-rate-customer-390.png`.
 - **Log review (deploy 0b0d970):** healthy (carrier connected in 2.3 s, Gemini ready, event loop p99 11 ms). `CRITICAL ... VOBIZ_WEBHOOK_SECRET is not set` has been printed at every boot since e5d1d64. Nothing breaks: without it, internal signatures (audio-stream tokens, recording links, calendar sign-in state, transfer and site-chat tokens) use `ENCRYPTION_KEY`, which is set and stable across restarts. Vobiz's own webhook signatures are checked with `VOBIZ_AUTH_TOKEN`, not this value. Setting a dedicated value only separates signing from encryption. See PROGRESS step 70.
+
+## Test data cleanup: owner deletes test accounts and trial payments from the admin console (owner request 2026-12-12)
+- **Request:** "there are many test accounts created at claritiy, delete them, real email ids and accounts keep the same"; "there is no real payment so delete those fake or trial payments"; "remove them from Vobiz".
+- **Found:**
+  - Nothing could delete an account. There is no admin route, no customer self-erasure and no `user.delete` anywhere.
+  - Our code cannot delete a Vobiz sub-account (the Vobiz service has no such call).
+  - Revenue is computed correctly. It is not ₹0 by a bug: it sums every recorded payment, and those are test/trial payments.
+  - Latent bug: the next tax invoice number was "count this year + 1", so deleting any invoice would have reissued a number still in use.
+- **Change:**
+  - Owner-only console page **Test data cleanup** (`/cleanup`, permission `data:test_cleanup`).
+    - Accounts: "looks like a test" hints, nothing pre-ticked; the platform owner and staff logins cannot be selected; typed DELETE and a reason; at most 25 per run.
+    - Each account: numbers released at the carrier first (cool-off keeps the account), login removed, KYC files removed, every row deleted in one transaction (including the tables without a database link), and an audit entry.
+    - The carrier sub-account IDs are listed for manual deletion in the Vobiz console.
+    - Payments: delete the payment, its invoice, a proforma it paid and its review case; the account keeps its plan and minutes; at most 100 per run; audited.
+  - Additive migration `20261212170000_voided_payments`. Deleted payment and order ids are remembered, and plan fulfilment, number redeem, payment review and reconcile all refuse to record them again.
+  - `nextTaxInvoiceNumber` now uses the highest number this year + 1.
+- **Files:**
+  - Server: `server/src/admin/testCleanup.ts`, `server/src/routes/adminCleanup.ts`, `server/src/routes/adminRoutes.ts` (mount), `server/src/admin/permissions.ts`, `server/src/services/{VoidedPaymentService,PlanFulfillmentService,BillingService,PaymentIssueService,PaymentReconciliationService,InvoiceService}.ts`, `server/prisma/schema.prisma` and the migration.
+  - Admin: `Admin/src/pages/TestDataCleanup.tsx`, `Admin/src/App.tsx`, `Admin/src/components/Layout/AdminLayout.tsx`, `Admin/src/types/admin.ts`.
+  - Docs: `docs/TEST_DATA_CLEANUP.md`, `docs/COMPLIANCE_NOTES.md`.
+- **Tests:**
+  - `server/scripts/test_test_data_cleanup.js` (`npm run test:test-data-cleanup`, in `test:security`): 8/8. It builds a fully used test account (agent, call, number, both sub-accounts, team link, plan purchase and invoice, proforma, payment link, custom plan, notes, follow-up, notifications, KYC mail, support session, number order, usage, review case) and checks that every row is gone and the real account is untouched.
+  - Refusals; cool-off; login failure; deleted payment not revived by fulfilment, redeem, review or reconcile; revenue drops by exactly the deleted amount; no invoice number reused; owner-only routes.
+  - Admin e2e `Frontend/e2e-admin/test-cleanup.spec.ts`: 3/3.
+  - Proof: `docs/proof/cleanup/`.
+  - `prisma migrate diff` is empty.
+- **Not verifiable here:**
+  - The real deletion of production accounts. The owner does it from the console (owner step).
+  - Supabase login removal against the live project. This needs `SUPABASE_SERVICE_ROLE_KEY` on Render; without it the page says so and deletes nothing.
+  - Real number release at Vobiz.
+  - Deleting sub-accounts in the Vobiz console (manual).

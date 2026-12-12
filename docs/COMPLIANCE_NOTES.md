@@ -233,3 +233,11 @@ Owner decisions:
 - Individuals (no company, no GST) may rent a number after PAN + Aadhaar verified by the carrier (Aadhaar only through DigiLocker; we never store the Aadhaar number or an image). This matches the carrier's documented rule for individual, proprietorship and HUF.
 - We tell the carrier a customer is an individual or HUF only when their carrier-verified PAN says so (4th character P or H). We never state a company's legal form (private/public limited, LLP, partnership) from the PAN, because the PAN cannot tell them apart. That is left to the customer in the carrier's hosted KYC, or to the admin on the carrier dashboard.
 - Conservative gate: no number can be paid for or claimed until the carrier itself clears the account (`kyc_calls_blocked` false), so nobody pays for a number they are not allowed to call from.
+
+## Deleting test accounts, payments and invoices (2026-12-12, feat/test-data-cleanup)
+- **Owner decision:** delete test accounts completely, including their payments and invoices, and delete trial payments. The owner states that no real money has been received yet.
+- **Tax law:** Indian tax rules (CGST rule 56, Income-tax) require keeping real sales records and invoices for 8 years. Deleting is only correct for test or trial entries that were never real sales.
+  - The cleanup page is owner only, needs a typed confirmation and a reason, and keeps an audit entry with the amount and payment id of every deletion.
+  - Claritiy is not GST registered yet (owner 2026-12-02).
+- **Invoice number gaps:** deleted invoices leave gaps in the CLR- invoice series. If a CA asks, the audit log (`data:test_payment_delete` / `data:test_account_delete`) shows which numbers were test entries and when they were removed.
+- **Deleting real customers:** once real customers pay, their payments must not be deleted here. Use refunds (which keep the record) instead.
