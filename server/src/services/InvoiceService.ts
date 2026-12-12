@@ -10,6 +10,10 @@ export interface GenerateInvoiceParams {
   planKey: string;
   planName: string;
   minutesCredited: number;
+  /** Razorpay payment id, printed on the invoice as the payment reference. */
+  paymentReference?: string | null;
+  /** Line printed on the invoice instead of "<plan> plan" (e.g. a phone number). */
+  lineDescription?: string;
 }
 
 /** Escapes text for HTML (customer names and plan names are user/admin controlled). */
@@ -77,7 +81,8 @@ export class InvoiceService {
       // The company's own GSTIN: the owner's seller details (admin console), else COMPANY_GSTIN.
       // (A hard-coded fallback used to print a GSTIN that is not ours on every invoice.) Without it
       // the document is a receipt, not a tax invoice.
-      const sellerGstin = (await getSellerProfile(prismaTx)).gstin;
+      const seller = await getSellerProfile(prismaTx);
+      const sellerGstin = seller.gstin;
       if (!sellerGstin) logger.info('[INVOICE] seller is not GST-registered (no GSTIN): invoice issued without GST');
 
       const invoiceNumber = await nextTaxInvoiceNumber(prismaTx);
@@ -105,6 +110,18 @@ export class InvoiceService {
           planName,
           minutesCredited,
           status: 'paid',
+          // Printed as issued, whatever the seller details become later.
+          sellerSnapshot: seller as unknown as Prisma.InputJsonValue,
+          paymentMethod: 'razorpay',
+          paymentReference: params.paymentReference || null,
+          ...(params.lineDescription ? {
+            lines: [{
+              kind: 'custom', description: params.lineDescription, sac: seller.defaultSac, quantity: 1,
+              unitPaise: Math.round(amountInr * 100), discountPercent: 0, amountPaise: Math.round(amountInr * 100),
+            }] as unknown as Prisma.InputJsonValue,
+          } : {}),
+          // Emailed to the buyer after the payment's transaction commits (InvoiceEmailService).
+          emailStatus: 'pending',
         },
       });
 

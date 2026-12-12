@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Building2, ChevronLeft, ChevronRight, Download, FileText, Plus, Search } from 'lucide-react';
+import { Building2, ChevronLeft, ChevronRight, Download, FileText, Mail, Plus, Search } from 'lucide-react';
 import { adminDownload, adminFetch } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { fmtDate } from '../lib/format';
@@ -7,7 +7,9 @@ import { ErrorNote, SuccessNote } from '../components/Dialog';
 import { ProformaEditor } from '../components/invoicing/ProformaEditor';
 import { ProformaDetail } from '../components/invoicing/ProformaDetail';
 import { SellerDialog } from '../components/invoicing/SellerDialog';
-import { FormOptions, Proforma, ProformaStatus, STATUS_CLASS, STATUS_LABEL, TaxInvoiceRow, rupees } from '../lib/invoicing';
+import { FormOptions, Proforma, ProformaStatus, STATUS_CLASS, STATUS_LABEL, TaxInvoiceRow, invoiceEmailLabel, rupees } from '../lib/invoicing';
+
+const MAIL_CLASS = { ok: 'bg-green-50 text-green-800 border-green-200', wait: 'bg-amber-50 text-amber-900 border-amber-200', bad: 'bg-red-50 text-red-800 border-red-200', none: 'bg-zinc-50 text-zinc-600 border-zinc-200' } as const;
 
 const FILTERS: [string, string][] = [['all', 'All'], ['draft', 'Drafts'], ['sent', 'Awaiting payment'], ['paid', 'Paid'], ['expired', 'Link expired'], ['cancelled', 'Cancelled']];
 
@@ -67,7 +69,22 @@ export const InvoicesPage: React.FC = () => {
     catch (err: any) { setError(err.message || 'Could not make the PDF.'); }
   };
 
-  const countOf = (s: string) => (s === 'all' ? data?.byStatus.reduce((a, b) => a + b.count, 0) : data?.byStatus.find((b) => b.status === s)?.count) || 0;
+  const [mailing, setMailing] = useState<string | null>(null);
+  const resend = async (row: TaxInvoiceRow) => {
+    if (!window.confirm(`Email invoice ${row.invoiceNumber} to ${row.buyerEmail}?`)) return;
+    setMailing(row.id); setError(null); setNotice(null);
+    try {
+      await adminFetch(`/api/v2/admin/invoicing/tax-invoices/${row.id}/email`, { method: 'POST', body: JSON.stringify({}) });
+      setNotice(`Invoice ${row.invoiceNumber} emailed to ${row.buyerEmail}.`);
+    } catch (err: any) {
+      setError(err.message || 'Could not email the invoice.');
+    } finally {
+      setMailing(null);
+      load();
+    }
+  };
+
+  const countOf =(s: string) => (s === 'all' ? data?.byStatus.reduce((a, b) => a + b.count, 0) : data?.byStatus.find((b) => b.status === s)?.count) || 0;
   const awaiting = data?.byStatus.find((b) => b.status === 'sent');
   const pageCount = (n?: number, size?: number) => Math.max(1, Math.ceil((n || 0) / (size || 25)));
   const pages = tab === 'proformas' ? pageCount(data?.total, data?.pageSize) : pageCount(tax?.total, tax?.pageSize);
@@ -150,23 +167,34 @@ export const InvoicesPage: React.FC = () => {
               </tbody>
             </table>
           ) : (
-            <table className="w-full min-w-[720px] text-xs">
+            <table className="w-full min-w-[900px] text-xs">
               <thead><tr className="text-left text-[11px] uppercase font-mono text-zinc-500 border-b border-zinc-200 bg-zinc-50">
-                <th className="p-3">Number</th><th className="p-3">Buyer</th><th className="p-3 text-right">Amount</th><th className="p-3 text-right">GST</th><th className="p-3">Type</th><th className="p-3">Date</th><th className="p-3"><span className="sr-only">PDF</span></th>
+                <th className="p-3">Number</th><th className="p-3">Buyer</th><th className="p-3 text-right">Amount</th><th className="p-3 text-right">GST</th><th className="p-3">Type</th><th className="p-3">Date</th><th className="p-3">Emailed</th><th className="p-3"><span className="sr-only">Actions</span></th>
               </tr></thead>
               <tbody>
-                {(tax?.rows || []).map((r) => (
+                {(tax?.rows || []).map((r) => {
+                  const mail = invoiceEmailLabel(r);
+                  return (
                   <tr key={r.id} className="border-b border-zinc-100 last:border-0">
                     <td className="p-3 font-mono font-semibold">{r.invoiceNumber}</td>
                     <td className="p-3"><span className="font-semibold text-black block truncate max-w-[220px]">{r.buyerCompany || r.buyerName}</span><span className="text-zinc-500 block truncate max-w-[220px]">{r.buyerGstin ? `GSTIN ${r.buyerGstin}` : r.buyerEmail}</span></td>
                     <td className="p-3 text-right font-mono">{rupees(Math.round(r.amountInr * 100))}</td>
                     <td className="p-3 text-right font-mono">{r.sellerGstin ? rupees(Math.round(r.gstAmountInr * 100)) : '—'}</td>
-                    <td className="p-3">{r.sellerGstin ? 'Tax invoice' : 'Invoice (no GST)'}{r.status === 'refunded' ? ' · refunded' : ''}<span className="block text-[11px] text-zinc-500">{r.proforma ? `From ${r.proforma.number}` : 'Website purchase'}</span></td>
+                    <td className="p-3">{r.sellerGstin ? 'Tax invoice' : 'Invoice (no GST)'}{r.status === 'refunded' ? ' · refunded' : ''}<span className="block text-[11px] text-zinc-500">{r.proforma ? `From ${r.proforma.number}` : r.planKey === 'phone_number' ? 'Website · phone number' : r.planName ? `Website · ${r.planName} plan` : 'Website purchase'}</span></td>
                     <td className="p-3 whitespace-nowrap">{fmtDate(r.createdAt)}</td>
-                    <td className="p-3"><button type="button" onClick={() => download(r)} aria-label={`Download ${r.invoiceNumber}`} className="px-2.5 py-1.5 bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 rounded-lg cursor-pointer flex items-center gap-1"><Download className="h-3.5 w-3.5" />PDF</button></td>
+                    <td className="p-3" data-testid={`email-status-${r.invoiceNumber}`}>
+                      <span className={`px-2 py-0.5 rounded-lg border text-[11px] font-semibold whitespace-nowrap ${MAIL_CLASS[mail.tone]}`}>{mail.label}</span>
+                      {r.emailedAt && <span className="block text-[11px] text-zinc-500 mt-1 whitespace-nowrap">{fmtDate(r.emailedAt)}</span>}
+                      {!r.emailedAt && r.emailError && <span className="block text-[11px] text-red-700 mt-1 max-w-[200px]">{r.emailError}</span>}
+                    </td>
+                    <td className="p-3"><div className="flex gap-1.5">
+                      <button type="button" onClick={() => download(r)} aria-label={`Download ${r.invoiceNumber}`} className="px-2.5 py-1.5 bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 rounded-lg cursor-pointer flex items-center gap-1"><Download className="h-3.5 w-3.5" />PDF</button>
+                      {canCreate && <button type="button" disabled={mailing === r.id} onClick={() => resend(r)} aria-label={`Email ${r.invoiceNumber} to the buyer`} className="px-2.5 py-1.5 bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 rounded-lg cursor-pointer flex items-center gap-1 whitespace-nowrap disabled:opacity-50"><Mail className="h-3.5 w-3.5" />{mailing === r.id ? 'Sending…' : r.emailedAt ? 'Resend' : 'Email'}</button>}
+                    </div></td>
                   </tr>
-                ))}
-                {!loading && tax && tax.rows.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-zinc-600">{q ? 'No invoices match this search.' : 'No invoices issued yet.'}</td></tr>}
+                  );
+                })}
+                {!loading && tax && tax.rows.length === 0 && <tr><td colSpan={8} className="p-6 text-center text-zinc-600">{q ? 'No invoices match this search.' : 'No invoices issued yet.'}</td></tr>}
               </tbody>
             </table>
           )}

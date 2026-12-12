@@ -5,6 +5,8 @@ import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { getPlanConfig, PLAN_CONFIG } from '../config/plans';
 import { PlatformConfigService } from './PlatformConfigService';
+import { InvoiceService } from './InvoiceService';
+import { emailInvoiceInBackground } from './InvoiceEmailService';
 
 /**
  * Payments (Razorpay). Every decision about money is made here, on the server:
@@ -355,18 +357,27 @@ export class BillingService {
       throw new PaymentVerificationError(409, 'Payment has already been redeemed.', 'PAYMENT_ALREADY_REDEEMED');
     }
     try {
-      await prisma.paymentTransaction.create({
-        data: {
-          userId: params.userId,
-          orderId: params.orderId,
-          paymentId: params.paymentId,
-          planName: 'phone_number',
-          amount: amountInr,
-          currency: 'INR',
-          status: 'completed',
-          source: 'self_serve',
-        },
+      // The payment record and its invoice are written together: every rupee received has an invoice.
+      const invoice = await prisma.$transaction(async (tx) => {
+        const paymentTx = await tx.paymentTransaction.create({
+          data: {
+            userId: params.userId,
+            orderId: params.orderId,
+            paymentId: params.paymentId,
+            planName: 'phone_number',
+            amount: amountInr,
+            currency: 'INR',
+            status: 'completed',
+            source: 'self_serve',
+          },
+        });
+        return InvoiceService.generateInvoice({
+          userId: params.userId, paymentTransactionId: paymentTx.id, amountInr,
+          planKey: 'phone_number', planName: 'Phone number', minutesCredited: 0,
+          paymentReference: params.paymentId, lineDescription: 'Phone number',
+        }, tx);
       });
+      emailInvoiceInBackground(invoice.id);
       return { amountInr, amountPaise: verified.amountPaise, alreadyRedeemed: false };
     } catch (err: any) {
       if (err?.code !== 'P2002') throw err;

@@ -14,7 +14,10 @@ export interface EmailResult { sent: boolean; error?: string }
 let transport: ((msg: { from: string; to: string; subject: string; html: string; text: string; replyTo?: string; attachments: { filename: string; content: Buffer }[] }) => Promise<void>) | null = null;
 export function setInvoiceEmailTransportForTests(t: typeof transport): void { transport = t; }
 
-const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+/** True when an email can actually go out (provider key set, or a test transport). */
+export function invoiceEmailConfigured(): boolean { return Boolean(transport || process.env.RESEND_API_KEY); }
+
+const esc =(v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 
 export async function sendInvoiceEmail(p: {
   to: string;

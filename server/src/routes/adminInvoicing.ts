@@ -8,7 +8,7 @@ import { requireStaff, StaffAuthenticatedRequest } from '../middleware/requireSt
 import { logger } from '../utils/logger';
 import {
   InvCtx, InvoicingError, attachProformaToAccount, cancelProforma, createProforma, formOptions, getProforma, listProformas,
-  listTaxInvoices, previewProforma, proformaPdf, recordOfflinePayment, sendProforma, taxInvoicePdf, updateDraftProforma,
+  listTaxInvoices, previewProforma, proformaPdf, recordOfflinePayment, resendTaxInvoiceEmail, sendProforma, taxInvoicePdf, updateDraftProforma,
 } from '../admin/invoicing/proforma';
 import { SellerError, getSellerProfile, hasInvoiceDetails, isTaxInvoiceReady, updateSellerProfile } from '../admin/invoicing/seller';
 import { prisma } from '../lib/prisma';
@@ -155,4 +155,10 @@ adminInvoicingRouter.get('/tax-invoices/:id/pdf', requireStaff('invoices:view'),
     if (!built) { res.status(404).json({ error: 'NOT_FOUND', message: 'Invoice not found.' }); return; }
     sendPdf(res, `${built.number}.pdf`, built.pdf, req.query.download === '1');
   } catch (err) { fail(res, err, 'make the PDF'); }
+});
+
+/** Email the invoice (again) to the buyer, or to another address in { email }. Audited. */
+adminInvoicingRouter.post('/tax-invoices/:id/email', requireStaff('invoices:create'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  const id = idParam(req, res); if (!id) return;
+  try { res.status(200).json({ success: true, data: await resendTaxInvoiceEmail(id, req.body || {}, ctxOf(req)) }); } catch (err) { fail(res, err, 'email the invoice'); }
 });

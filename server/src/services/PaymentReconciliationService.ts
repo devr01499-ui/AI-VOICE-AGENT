@@ -7,6 +7,7 @@ import { logAuditEvent } from '../utils/auditLogger';
 import { reportPaymentIssue } from './PaymentIssueService';
 import { reconcileProformas } from '../admin/invoicing/proforma';
 import { reconcilePlanLinks } from '../admin/planLinks';
+import { emailPendingInvoices } from './InvoiceEmailService';
 
 /**
  * A paid number with no number after the grace period becomes a case on the admin Payments page
@@ -178,6 +179,7 @@ export function startPaymentReconciliation(intervalMs = 15 * 60 * 1000): void {
     runPaymentReconciliation().catch((err) => logger.error('[PAYMENTS] reconciliation run failed', { error: err?.message }));
     reconcileProformas().catch((err) => logger.error('[INVOICING] proforma reconcile run failed', { error: err?.message }));
     reconcilePlanLinks().catch((err) => logger.error('[PAYMENTS] plan link reconcile run failed', { error: err?.message }));
+    emailPendingInvoices().catch((err) => logger.error('[INVOICING] invoice email retry run failed', { error: err?.message }));
   };
   setTimeout(tick, 2 * 60 * 1000).unref?.();
   timer = setInterval(tick, intervalMs);

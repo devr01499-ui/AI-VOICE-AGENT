@@ -50,6 +50,18 @@ const COMPANION_DATA = [
     column: 'lead_source',
     sql: `UPDATE "crm_deals" SET "lead_source" = 'website' WHERE "source" = 'website_lead' AND "lead_source" IS NULL`,
   },
+  {
+    // 20261212150000_invoice_email_status: proforma invoices already emailed keep that fact...
+    table: 'invoices',
+    column: 'email_status',
+    sql: `UPDATE "invoices" i SET "email_status" = 'sent', "emailed_at" = p."tax_invoice_emailed_at" FROM "proforma_invoices" p WHERE i."proforma_id" = p."id" AND p."tax_invoice_emailed_at" IS NOT NULL AND i."email_status" IS NULL`,
+  },
+  {
+    // ...and every other invoice issued before automatic emailing is not emailed now (staff can resend).
+    table: 'invoices',
+    column: 'email_status',
+    sql: `UPDATE "invoices" SET "email_status" = 'not_sent' WHERE "email_status" IS NULL`,
+  },
 ];
 
 /** Supabase: schema changes need a session connection. Transaction pooler 6543 -> session 5432. */
