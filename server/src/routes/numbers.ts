@@ -4,7 +4,7 @@ import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { BillingService, PaymentVerificationError } from '../services/BillingService';
 import { UsageSyncService } from '../services/UsageSyncService';
-import { VobizInventoryService } from '../services/VobizInventoryService';
+import { VobizInventoryService, carrierCostForOwner } from '../services/VobizInventoryService';
 import { VobizPhoneNumberService } from '../services/VobizPhoneNumberService';
 import { PlivoComplianceService, ComplianceInputError } from '../services/PlivoComplianceService';
 import { ADMIN_EMAIL } from '../config/constants';
@@ -16,6 +16,7 @@ import { requirePaidPlan } from '../middleware/planValidation';
 import { reserveNumberSlot, releaseNumberSlot, NUMBER_SLOT_TAKEN_MESSAGE } from '../services/NumberEntitlementService';
 import { checkRequiredKycDocumentsVerified, checkNumberPurchaseKyc } from '../services/KycVerificationService';
 import { PlatformConfigService, BUSINESS_CARRIER_PAUSED_MESSAGE } from '../services/PlatformConfigService';
+import { isPlatformAccount } from '../utils/kycStatus';
 import { PlivoService } from '../core/telephony/PlivoService';
 import { NotificationService } from '../services/NotificationService';
 import { reportPaymentIssue } from '../services/PaymentIssueService';
@@ -149,10 +150,19 @@ router.get('/search', requireAuth, async (req, res, next) => {
 
     logger.info('[NUMBERS_SEARCH] Inventory fetched successfully', { userId, count: inventoryResult.items.length, total: inventoryResult.total });
 
+    // TEMPORARY (owner 2026-12-12, "it's for me, will remove it later"): the platform owner also
+    // sees what each number costs at the carrier. Decided here from the signed-in account; nobody
+    // else ever receives ownerCost. Remove this block and the panel in NumberSearchAndPurchase.tsx.
+    const viewer = (req as any).user;
+    const ownerView = !(req as any).supportSession && isPlatformAccount(viewer);
+    const results = ownerView
+      ? inventoryResult.items.map((item) => ({ ...item, ownerCost: carrierCostForOwner(item as unknown as Record<string, unknown>) }))
+      : inventoryResult.items;
+
     res.json({
       success: true,
       data: {
-        results: inventoryResult.items,
+        results,
         total: inventoryResult.total,
         page: inventoryResult.page,
         per_page: inventoryResult.per_page,
