@@ -19,13 +19,13 @@ export const InvoiceApprovals: React.FC<{ items: InvoiceRequest[]; myStaffId?: s
     try {
       setBusy(true);
       setError(null);
-      const res = await adminFetch<{ data: { testMode?: boolean } }>(`/api/v2/admin/crm/invoice-requests/${target.req.id}/decision`, {
+      const res = await adminFetch<{ data: { testMode?: boolean; emailed?: boolean; proforma?: { id: string; number: string } } }>(`/api/v2/admin/crm/invoice-requests/${target.req.id}/decision`, {
         method: 'POST',
         body: JSON.stringify({ decision: target.decision, note: note.trim() || undefined, expiresInDays: Number(days) }),
       });
       setTarget(null);
       onChanged(target.decision === 'approve'
-        ? `Approved: the payment link was created and sent to the customer by Razorpay${res.data?.testMode ? ' (test mode)' : ''}.`
+        ? `Approved: proforma ${res.data?.proforma?.number || ''} with a payment link ${res.data?.emailed ? 'was emailed to the customer' : 'was created but NOT emailed: download the PDF from Invoices and send it'}${res.data?.testMode ? ' (test mode)' : ''}.`
         : 'Invoice request rejected.');
     } catch (err: any) {
       setError(err?.message || 'Could not record the decision');
@@ -67,9 +67,9 @@ export const InvoiceApprovals: React.FC<{ items: InvoiceRequest[]; myStaffId?: s
       <Dialog
         open={target !== null}
         onClose={() => { if (!busy) setTarget(null); }}
-        title={target?.decision === 'approve' ? 'Approve and send the payment link?' : 'Reject this invoice request?'}
+        title={target?.decision === 'approve' ? 'Approve and send the proforma invoice?' : 'Reject this invoice request?'}
         description={target?.decision === 'approve'
-          ? `Razorpay sends ${target ? (target.req.amountInr != null ? inr(target.req.amountInr) : '') : ''} for ${target?.req.planName} to the customer. The GST invoice is issued automatically when it is paid. Your discount limit applies.`
+          ? `A proforma invoice for ${target ? (target.req.amountInr != null ? inr(target.req.amountInr) : '') : ''} (${target?.req.planName}) with a payment link is created and emailed to the customer. The GST tax invoice is issued automatically when it is paid. Your discount limit applies.`
           : 'The salesperson sees your reason on the card.'}
       >
         <ErrorNote message={error} />
@@ -87,7 +87,7 @@ export const InvoiceApprovals: React.FC<{ items: InvoiceRequest[]; myStaffId?: s
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setTarget(null)} className={secondaryBtn} disabled={busy}>Cancel</button>
             <button type="submit" className={target?.decision === 'approve' ? primaryBtn : dangerBtn} disabled={busy || (target?.decision === 'reject' && note.trim().length < 3)}>
-              {busy ? 'Working…' : target?.decision === 'approve' ? 'Approve & send link' : 'Reject'}
+              {busy ? 'Working…' : target?.decision === 'approve' ? 'Approve & send proforma' : 'Reject'}
             </button>
           </div>
         </form>
