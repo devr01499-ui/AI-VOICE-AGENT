@@ -6,8 +6,10 @@ require('./lib/testDbGuard.cjs'); // MUST stay first: blocks any non-test databa
  * "setup_fee + monthly_fee will be debited immediately" at purchase.
  *  C1 the cost is read exactly from the carrier fields (numbers or numeric strings); a missing,
  *     negative or unreadable value or currency is "not provided", never zero or a guess
- *  C2 GET /numbers/search adds ownerCost only for the platform owner's own account; a customer's
- *     answer is unchanged (no ownerCost key); a support view acts as the customer, so it never gets it
+ *  C2 GET /numbers/search adds ownerCost only for the platform owner's own account; a support view
+ *     acts as the customer, so it never gets it
+ *  C3 every account gets numberRate (monthly + setup, no carrier name; owner 2026-12-12 "display each
+ *     number's cost per month clearly to everyone", chose "Rate + setup, included")
  * Production code: dist/services/VobizInventoryService, dist/routes/numbers against the TEST database;
  * the carrier inventory call is replaced by fixed carrier-shaped items.
  * Run: npm run test:owner-number-cost   (part of npm run test:security)
@@ -33,7 +35,7 @@ const ITEMS = [
 
 async function main() {
   const { prisma } = require('../dist/lib/prisma');
-  const { carrierCostForOwner, VobizInventoryService } = require('../dist/services/VobizInventoryService');
+  const { carrierCostForOwner, publicNumberRate, VobizInventoryService } = require('../dist/services/VobizInventoryService');
   const { supabaseClient } = require('../dist/utils/supabase');
   console.log('\n--- OWNER NUMBER COST (carrier price view) ---');
 
@@ -80,7 +82,7 @@ async function main() {
   };
 
   try {
-    await test('C2 only the platform owner receives ownerCost; customers get the carrier list unchanged', async () => {
+    await test('C2 only the platform owner receives ownerCost; customers never do', async () => {
       const owner = await newUser({ accountType: 'admin' });
       const o = await search(owner);
       assert.strictEqual(o.status, 200, JSON.stringify(o.body));
@@ -94,8 +96,23 @@ async function main() {
       const customer = await newUser();
       const c = await search(customer);
       assert.strictEqual(c.status, 200);
-      assert.deepStrictEqual(c.body.data.results, ITEMS, 'customer answer identical to before');
       assert.ok(c.body.data.results.every((r) => !('ownerCost' in r)), 'no ownerCost for customers');
+    });
+
+    await test('C3 every account gets the monthly rate and setup fee, read exactly, with no carrier name', async () => {
+      assert.deepStrictEqual(publicNumberRate(ITEMS[1]), { monthlyFee: 500, setupFee: 600, currency: 'INR' });
+      assert.strictEqual(publicNumberRate(ITEMS[2]), null, 'unknown monthly fee: no rate shown');
+      const expected = [{ monthlyFee: 500, setupFee: 100, currency: 'INR' }, { monthlyFee: 500, setupFee: 600, currency: 'INR' }, null];
+      for (const token of [await newUser(), await newUser({ accountType: 'admin' })]) {
+        const r = await search(token);
+        assert.deepStrictEqual(r.body.data.results.map((x) => x.numberRate), expected);
+        r.body.data.results.forEach((x, i) => {
+          const { numberRate: _rate, ownerCost: _cost, ...rest } = x;
+          void _rate; void _cost;
+          assert.deepStrictEqual(rest, ITEMS[i], 'the rest of each item is unchanged');
+        });
+        assert.ok(!/vobiz/i.test(JSON.stringify(r.body.data.results.map((x) => x.numberRate))), 'no carrier name in the rate');
+      }
     });
   } finally {
     supabaseClient.auth.getUser = origGetUser;

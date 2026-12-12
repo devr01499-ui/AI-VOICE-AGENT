@@ -39,6 +39,8 @@ interface CarrierPhoneNumber {
    * carrier did not give a usable price. Remove with OwnerCarrierCost below and the server block.
    */
   ownerCost?: { setupFee: number; monthlyFee: number; firstCharge: number; currency: string; minimumCommitmentMonths: number } | null;
+  /** Monthly rate and setup fee shown to everyone (server-read; null when not known). Included in the plan. */
+  numberRate?: { monthlyFee: number; setupFee: number; currency: string } | null;
 }
 
 function formatCarrierMoney(amount: number, currency: string): string {
@@ -46,6 +48,32 @@ function formatCarrierMoney(amount: number, currency: string): string {
     return `₹${amount.toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 })}`;
   }
   return `${currency} ${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/**
+ * The number's rate as every customer sees it (owner 2026-12-12, "Rate + setup, included"): the
+ * plan includes one number, so the customer pays nothing for it. Without a known rate the plain
+ * "Included in Plan" text is shown, as before.
+ */
+function NumberRate({ num, large = false }: { num: CarrierPhoneNumber; large?: boolean }) {
+  const r = num.numberRate;
+  if (!r) {
+    return (
+      <div>
+        <div className="text-xs font-extrabold text-emerald-600">Included in Plan</div>
+        <div className="text-[10px] text-gray-400">₹0 additional charge</div>
+      </div>
+    );
+  }
+  return (
+    <div data-testid="number-rate" className="whitespace-normal">
+      <div className={`font-black text-gray-900 ${large ? 'text-lg' : 'text-sm'}`}>
+        {formatCarrierMoney(r.monthlyFee, r.currency)}<span className="font-semibold text-gray-500">/month</span>
+      </div>
+      <div className={`text-gray-500 ${large ? 'text-xs' : 'text-[10px]'}`}>{formatCarrierMoney(r.setupFee, r.currency)} one-time setup</div>
+      <div className={`font-bold text-emerald-700 ${large ? 'text-xs mt-1' : 'text-[10px] mt-0.5'}`}>Included in your plan · you pay ₹0</div>
+    </div>
+  );
 }
 
 /** Carrier cost of one number, shown only when the server sent it (platform owner). */
@@ -675,6 +703,9 @@ export function NumberSearchAndPurchase({ onBack, onNavigateToKyc }: NumberSearc
               </span>
             </div>
 
+            {selectedNumber.provider !== 'plivo' && selectedNumber.numberRate && (
+              <div className="mt-3"><NumberRate num={selectedNumber} large /></div>
+            )}
             <OwnerCarrierCost num={selectedNumber} />
 
             {/* Provider-Specific Transparency Breakdown */}
@@ -1080,8 +1111,7 @@ export function NumberSearchAndPurchase({ onBack, onNavigateToKyc }: NumberSearc
                               </div>
                             ) : (
                               <div>
-                                <div className="text-xs font-extrabold text-emerald-600">Included in Plan</div>
-                                <div className="text-[10px] text-gray-400">₹0 additional charge</div>
+                                <NumberRate num={num} />
                                 <OwnerCarrierCost num={num} compact />
                               </div>
                             )}

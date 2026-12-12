@@ -4,7 +4,7 @@ import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { BillingService, PaymentVerificationError } from '../services/BillingService';
 import { UsageSyncService } from '../services/UsageSyncService';
-import { VobizInventoryService, carrierCostForOwner } from '../services/VobizInventoryService';
+import { VobizInventoryService, carrierCostForOwner, publicNumberRate } from '../services/VobizInventoryService';
 import { VobizPhoneNumberService } from '../services/VobizPhoneNumberService';
 import { PlivoComplianceService, ComplianceInputError } from '../services/PlivoComplianceService';
 import { ADMIN_EMAIL } from '../config/constants';
@@ -150,14 +150,21 @@ router.get('/search', requireAuth, async (req, res, next) => {
 
     logger.info('[NUMBERS_SEARCH] Inventory fetched successfully', { userId, count: inventoryResult.items.length, total: inventoryResult.total });
 
-    // TEMPORARY (owner 2026-12-12, "it's for me, will remove it later"): the platform owner also
-    // sees what each number costs at the carrier. Decided here from the signed-in account; nobody
-    // else ever receives ownerCost. Remove this block and the panel in NumberSearchAndPurchase.tsx.
+    // Every account sees each number's monthly rate and setup fee (numberRate, no carrier name;
+    // owner 2026-12-12). TEMPORARY (owner 2026-12-12, "it's for me, will remove it later"): the
+    // platform owner also gets ownerCost (charge at purchase, commitment). Decided here from the
+    // signed-in account; nobody else ever receives ownerCost. Remove that part and the owner panel
+    // in NumberSearchAndPurchase.tsx when the owner asks.
     const viewer = (req as any).user;
     const ownerView = !(req as any).supportSession && isPlatformAccount(viewer);
-    const results = ownerView
-      ? inventoryResult.items.map((item) => ({ ...item, ownerCost: carrierCostForOwner(item as unknown as Record<string, unknown>) }))
-      : inventoryResult.items;
+    const results = inventoryResult.items.map((item) => {
+      const raw = item as unknown as Record<string, unknown>;
+      return {
+        ...item,
+        numberRate: publicNumberRate(raw),
+        ...(ownerView ? { ownerCost: carrierCostForOwner(raw) } : {}),
+      };
+    });
 
     res.json({
       success: true,
