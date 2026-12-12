@@ -9,6 +9,7 @@
  */
 
 import { supabase } from "./lib/supabaseClient";
+import { getSupportToken, endSupportView, supportViewStorageInstalled } from "./lib/supportView";
 
 const PRODUCTION_TARGET = 'https://ai-voice-agent-backend-mv32.onrender.com';
 
@@ -182,6 +183,9 @@ function tokenIsFresh(token: string): boolean {
  * could send an old token, get a 401, be signed out and land on the home page.
  */
 export function getAuthToken(): string | null {
+  // Owner support view (lib/supportView.ts): this tab acts as the customer with its own token.
+  const supportToken = getSupportToken();
+  if (supportToken) return supportToken;
   try {
     const candidates: Array<string | null> = [];
     const sessionData = localStorage.getItem(SESSION_STORAGE_KEY);
@@ -255,6 +259,11 @@ async function apiFetchWithMeta<T>(
     path.startsWith('/health');
 
   if ((!token || token === 'undefined' || token === 'null' || token.startsWith('{')) && !isPublicPath) {
+    if (supportViewStorageInstalled()) {
+      // A support tab whose 60 minutes are over: never fall back to any sign-in.
+      await endSupportView('expired');
+      throw new Error("UNAUTHORIZED_ACCESS");
+    }
     await supabase.auth.signOut().catch(() => {});
     throw new Error("UNAUTHORIZED_ACCESS");
   }
@@ -283,6 +292,12 @@ async function apiFetchWithMeta<T>(
     const retryAfterSec = Number(res.headers.get('retry-after'));
     const waitMs = Number.isFinite(retryAfterSec) && retryAfterSec > 0 ? Math.min(retryAfterSec, 5) * 1000 : attempt * 1000;
     await new Promise((resolve) => setTimeout(resolve, waitMs));
+  }
+
+  if (res.status === 401 && supportViewStorageInstalled()) {
+    // Support view ended (Exit elsewhere, expired, or the owner account was disabled).
+    await endSupportView('expired');
+    throw new Error("UNAUTHORIZED_ACCESS");
   }
 
   if (res.status === 401) {

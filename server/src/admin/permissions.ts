@@ -13,6 +13,7 @@ export type PermissionName =
   | 'customers:suspend'
   | 'customers:restrict'
   | 'customers:restore'
+  | 'customers:open_dashboard'
   | 'metrics:view'
   | 'payments:view'
   | 'payments:analytics'
@@ -50,6 +51,8 @@ export const PERMISSION_ROLE_MAP: Record<PermissionName, readonly StaffRole[]> =
   'customers:suspend': ['owner', 'admin'],
   'customers:restrict': ['owner', 'admin', 'support'],
   'customers:restore': ['owner', 'admin'],
+  // Open the customer's own dashboard through a single-use support link (owner decision 2026-12-12).
+  'customers:open_dashboard': ['owner'],
 
   // Analytics & Operational Dashboards
   'metrics:view': ['owner', 'admin', 'sales', 'support', 'finance'],

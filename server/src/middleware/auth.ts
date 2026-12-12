@@ -11,6 +11,15 @@ import { normalizeEmail, isDisposableEmail } from '../utils/emailNormalizer';
 import { normalizePhoneNumber } from '../utils/phoneValidator';
 import { isTransientDbError, isTransientAuthProviderError, describeDbError } from '../utils/transientErrors';
 import { PlatformConfigService } from '../services/PlatformConfigService';
+import {
+  SUPPORT_TOKEN_PREFIX,
+  SUPPORT_BLOCK_MESSAGES,
+  SupportSessionInfo,
+  resolveSupportToken,
+  supportViewBlockReason,
+  isReadMethod,
+  auditSupportChange,
+} from '../services/SupportViewService';
 
 export interface AuthenticatedRequest extends Request {
   userId?: string;
@@ -20,6 +29,8 @@ export interface AuthenticatedRequest extends Request {
   auth?: {
     userId: string;
   };
+  /** Set when the platform owner is working in this customer's dashboard (support view). */
+  supportSession?: SupportSessionInfo;
 }
 
 /**
@@ -325,6 +336,12 @@ export async function requireAuth(req: AuthenticatedRequest, res: Response, next
       return;
     }
 
+    if (token.startsWith(SUPPORT_TOKEN_PREFIX)) {
+      activePhase = 'support_session_resolve';
+      await authenticateSupportSession(req, res, next, token);
+      return;
+    }
+
     activePhase = 'session_resolve';
     const result = await resolveSessionShared(token);
 
@@ -441,6 +458,37 @@ export async function requireAuth(req: AuthenticatedRequest, res: Response, next
       : `We could not verify your session. Please refresh the page; if this keeps happening, contact support with reference ${refCode} (${stageTag}).`;
     res.status(500).json({ success: false, error: displayError });
   }
+}
+
+/**
+ * Owner support view ("open as customer", 2026-12-12). The request acts as the customer, except that
+ * money, identity and API-key actions are refused and every change is audited under the owner. The
+ * customer's IP allowlist, suspension gate, shared-login monitor and last-seen time are deliberately
+ * not applied: the owner is not the customer, and must be able to look at a suspended account.
+ */
+async function authenticateSupportSession(req: AuthenticatedRequest, res: Response, next: NextFunction, token: string): Promise<void> {
+  const resolved = await resolveSupportToken(token);
+  if (!resolved) {
+    res.status(401).json({ success: false, error: 'SUPPORT_SESSION_ENDED', message: 'This support view has ended. Open a new link from the admin console.' });
+    return;
+  }
+  const blocked = supportViewBlockReason(req.method, req.originalUrl || req.url);
+  if (blocked) {
+    res.status(403).json({ success: false, error: 'SUPPORT_VIEW_BLOCKED', message: SUPPORT_BLOCK_MESSAGES[blocked] || 'Not available in support view.' });
+    return;
+  }
+  const { info, userProfile, effectiveWorkspaceId, workspaceRole } = resolved;
+  if (!isReadMethod(req.method)) {
+    res.on('finish', () => { void auditSupportChange(info, req, res.statusCode); });
+  }
+  req.userId = info.customerId;
+  req.effectiveWorkspaceId = effectiveWorkspaceId;
+  req.workspaceRole = workspaceRole;
+  req.user = { ...userProfile };
+  req.auth = { userId: info.customerId };
+  req.supportSession = info;
+  authenticatedRequests.add(req);
+  next();
 }
 
 /** 503 + Retry-After: the browser retries read requests by itself (Frontend api.ts). */

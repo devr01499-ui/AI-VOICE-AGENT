@@ -93,6 +93,7 @@ import { requireAuthOrApiKey } from './middleware/authWrapper';
 import { requireCallingMinutes } from './middleware/planValidation';
 import { adminRouter } from './routes/adminRoutes';
 import { publicPlatformRouter } from './routes/publicPlatform';
+import { supportViewRouter } from './routes/supportView';
 import { PlatformConfigService } from './services/PlatformConfigService';
 import { razorpayWebhookRouter } from './routes/razorpayWebhook';
 import { reapStuckCalls } from './utils/concurrency';
@@ -385,6 +386,8 @@ app.use('/api/v2/audit-logs', requireAuth, auditLogRoutes);
 app.use('/api/v2/reports', requireAuth, reportsRoutes);
 // Public read-only platform state (live plan prices, maintenance banner, pause flags).
 app.use('/api/v2/public', publicPlatformRouter);
+// Owner support view: exchange a single-use link code for a session, and end it (own rate limit).
+app.use('/api/v2/support-view', supportViewRouter);
 
 // Administrative Console API — Guarded by strict origin policy, RBAC and AAL2 MFA
 // ADMIN_ORIGIN may list several exact origins, comma separated (config/cors.ts adminOriginsFrom).

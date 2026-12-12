@@ -4,8 +4,15 @@ import { logger } from './logger';
 /**
  * Verifies the Supabase access token (JWT) signature securely via Supabase Auth API proxy calls.
  */
-export async function verifySupabaseToken(token: string): Promise<{ email: string; sub: string; email_verified?: boolean; user_metadata?: any } | null> {
+export async function verifySupabaseToken(token: string): Promise<{ email: string; sub: string; email_verified?: boolean; user_metadata?: any; supportSession?: import('../services/SupportViewService').SupportSessionInfo } | null> {
   try {
+    // Owner support view token ("open as customer"): acts as the customer for the desktop test call.
+    if (typeof token === 'string' && token.startsWith('sv_')) {
+      const { resolveSupportToken } = await import('../services/SupportViewService');
+      const resolved = await resolveSupportToken(token);
+      if (!resolved) return null;
+      return { email: resolved.info.customerEmail, sub: resolved.info.customerId, email_verified: true, user_metadata: {}, supportSession: resolved.info };
+    }
     const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 

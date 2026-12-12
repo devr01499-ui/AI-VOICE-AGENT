@@ -6,7 +6,7 @@ export default function Privacy() {
           ATTORNEY-GRADE PRIVACY POLICY
         </span>
         <h1 className="text-4xl md:text-5xl font-extrabold text-[#121212] leading-tight">Privacy Policy</h1>
-        <p className="text-xs font-bold text-[#5E5D57] font-mono">Last Updated: December 1, 2026</p>
+        <p className="text-xs font-bold text-[#5E5D57] font-mono">Last Updated: December 12, 2026</p>
       </div>
 
       <div className="prose prose-lg text-[#262523] text-sm md:text-base leading-relaxed space-y-8 bg-[#EBE9E2] border border-[#CBC8BE] p-8 md:p-12 rounded-[2px]">
@@ -193,6 +193,11 @@ export default function Privacy() {
           <li><strong>Business intelligence data providers:</strong> professional and company information such as your employer, job title, industry, company size, and business contact details, which we may use for sales, marketing, and lead generation purposes.</li>
           <li><strong>Payment processors:</strong> billing verification data and transaction status information related to your use of paid Services.</li>
         </ul>
+
+        <h3 className="font-sora text-xl font-bold text-ink mt-6 mb-3" id="staff-access">Access to Your Account by Authorised Claritiy Staff</h3>
+        <p>
+          To provide support, fix problems, keep the Services secure and comply with the law, authorised Claritiy Voice staff may access your account and dashboard, view its contents (including agents, call records, transcripts and recordings) and make changes on your behalf. This access is limited to authorised personnel, is time-limited, and every access and every change is recorded in an internal audit log. It does not include making payments, changing your login details or password, deleting your account, or viewing saved API keys.
+        </p>
 
         <h3 className="font-sora text-xl font-bold text-ink mt-6 mb-3">5. Integration and Connector Data</h3>
         <p>
