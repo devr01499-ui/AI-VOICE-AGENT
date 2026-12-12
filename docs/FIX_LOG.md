@@ -1385,3 +1385,13 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
 - **Files:** `server/src/services/KycVerificationService.ts`, `server/src/services/VobizSubAccountService.ts`, `server/src/routes/numbers.ts`, `server/src/routes/kyc.ts`, `Frontend/src/app/components/kyc/KycComplianceSettings.tsx`; test fixture `server/scripts/test_audit_batch4.js` (its purchase user now also has a carrier-cleared sub-account).
 - **Tests:** `server/scripts/test_kyc_individual_path.js` (`npm run test:kyc-individual`, in `test:security`): 0/8 on the old code, 8/8 with the fix, against a local fake carrier.
 - **Not verifiable here:** whether the live carrier accepts `business_type` on Update (its Update page does not list the field, but its Create page says it can be set that way). If it refuses, the admin alert fires and the type must be set on the carrier dashboard. Also unverified: what the live carrier does when `business_type` is unset.
+
+## feat/vobiz-only-numbers (owner 2026-12-12: "for the phone numbers, Vobiz and Plivo: temporarily let users use Vobiz only, to avoid confusion")
+- **What was there:** Dashboard > Phone Numbers > Buy number always showed two carrier tabs ("Telephony Network" = Vobiz, "Business Carrier" = Plivo) and the business verification panel for the second.
+- **Change:** new platform switch `businessCarrierNumbers` (Admin > Control Panel, "Offer Plivo numbers (business carrier)"), **off by default**, audited like the other switches, no schema change (admin_settings row). While off:
+  - the customer screen shows only the standard network (no tabs, no business verification panel) and moves a customer already on the second tab back;
+  - the server refuses `POST /numbers/plivo/compliance`, `POST /numbers/plivo/onboard`, `GET /numbers/plivo/search` and `POST /numbers/plivo/claim` with 403 `BUSINESS_CARRIER_PAUSED` and a message that names no carrier.
+  - Numbers customers already have on Plivo, and reading the business verification status, are untouched. Switching it on restores everything as before.
+- **Files:** `server/src/services/PlatformConfigService.ts`, `server/src/routes/numbers.ts`, `Admin/src/pages/ControlPanel.tsx`, `Frontend/src/app/lib/plans.ts`, `Frontend/src/app/components/numbers/NumberSearchAndPurchase.tsx`; e2e `business-verification.spec.ts` and `audit-batch13.spec.ts` turn the switch on for the business-carrier tests.
+- **Tests:** `test_platform_config.js` P11 (10/11 on old code, 11/11 now); e2e `business-verification.spec.ts` "switch off (the default)" at 1440 and 390 (no carrier tab, no carrier name, no business-carrier request).
+- **Proof:** `docs/proof/numbers-standard-only-1440.png`, `docs/proof/numbers-standard-only-390.png`.

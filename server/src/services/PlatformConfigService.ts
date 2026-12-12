@@ -6,7 +6,8 @@
  *               for each built-in plan (PLAN_CONFIG). Overrides only: "reset" returns to the values
  *               in config/plans.ts (DEFAULT_PLAN_CONFIG).
  *  - switches:  maintenance banner, pause new sign-ups, pause all outbound calling (calls,
- *               campaigns, scheduled calls) in an emergency.
+ *               campaigns, scheduled calls) in an emergency, and whether new numbers may be taken
+ *               on the second (business) carrier (off by default, owner 2026-12-12).
  *  - role caps: per-role minute-grant and discount limits (admin/capEnforcement reads caps_<role>).
  *
  * Storage: admin_settings rows (no schema change). Every change goes through withAudit (immutable
@@ -41,6 +42,12 @@ export interface PlatformSwitches {
   signupsPausedMessage: string;
   outboundCallingPaused: boolean;
   outboundPausedMessage: string;
+  /**
+   * New numbers on the second (business) carrier. Off: customers see only the standard network and
+   * the server refuses new business-carrier onboarding, verification and claims. Numbers a customer
+   * already has keep working either way. Owner 2026-12-12: "let users use Vobiz only for now".
+   */
+  businessCarrierNumbers: boolean;
 }
 
 export interface PlanOverride {
@@ -58,7 +65,10 @@ export const DEFAULT_SWITCHES: Readonly<PlatformSwitches> = Object.freeze({
   signupsPausedMessage: 'New sign-ups are paused for a short while. Please try again later or write to support@claritiy.com.',
   outboundCallingPaused: false,
   outboundPausedMessage: 'Outgoing calls are paused for maintenance. Please try again shortly.',
+  businessCarrierNumbers: false,
 });
+
+export const BUSINESS_CARRIER_PAUSED_MESSAGE = 'Business carrier numbers are not available right now. Please choose a number on our standard network.';
 
 export const PLATFORM_PAUSE_PREFIX = 'Paused by Claritiy: outgoing calling is temporarily paused';
 
@@ -135,7 +145,7 @@ export function validateSwitchesInput(input: any, current: PlatformSwitches): Va
   const src = input && typeof input === 'object' ? input : {};
   const errors: string[] = [];
   const next: PlatformSwitches = JSON.parse(JSON.stringify(current));
-  const bool = (name: 'signupsPaused' | 'outboundCallingPaused') => {
+  const bool = (name: 'signupsPaused' | 'outboundCallingPaused' | 'businessCarrierNumbers') => {
     if (src[name] === undefined) return;
     if (typeof src[name] !== 'boolean') errors.push(`${name} must be true or false.`);
     else next[name] = src[name];
@@ -147,6 +157,7 @@ export function validateSwitchesInput(input: any, current: PlatformSwitches): Va
   };
   bool('signupsPaused');
   bool('outboundCallingPaused');
+  bool('businessCarrierNumbers');
   text('signupsPausedMessage', 300);
   text('outboundPausedMessage', 300);
   if (src.maintenanceBanner !== undefined) {
@@ -367,6 +378,7 @@ export class PlatformConfigService {
       signupsPausedMessage: s.signupsPaused ? s.signupsPausedMessage : null,
       callingPaused: s.outboundCallingPaused,
       callingPausedMessage: s.outboundCallingPaused ? s.outboundPausedMessage : null,
+      businessCarrierNumbers: s.businessCarrierNumbers,
     };
   }
 

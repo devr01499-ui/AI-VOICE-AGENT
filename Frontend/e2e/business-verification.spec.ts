@@ -12,6 +12,8 @@ async function openBusinessTab(page: Page, statusSeq: string[], viewport = { wid
   await loginAsTestUser(page);
   let i = 0;
   const seen = await stubBackend(page, {
+    // The business carrier is offered only while the admin switch is on (off by default).
+    '/api/v2/public/platform': (route) => ok(route, { plans: [], businessCarrierNumbers: true }),
     '/api/v2/numbers/plivo/compliance': (route, req) => {
       if (req.method === 'POST') return json(route, 201, { success: true, data: { status: 'submitted', businessName: req.body?.businessName } });
       const status = statusSeq[Math.min(i++, statusSeq.length - 1)];
@@ -68,4 +70,28 @@ test('the business verification form fits a phone screen', async ({ page }) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   await form.screenshot({ path: '../docs/proof/business-verification-390.png' });
+});
+
+test('switch off (the default): only the standard network is offered and no business-carrier request is made', async ({ page }) => {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await loginAsTestUser(page);
+    let standard = 0;
+    const seen = await stubBackend(page, {
+      '/api/v2/public/platform': (route) => ok(route, { plans: [], businessCarrierNumbers: false }),
+      '/api/v2/numbers/search': (route) => { standard++; return ok(route, { results: [], total: 0, hasMore: false }); },
+      '/api/v2/numbers/status': (route) => ok(route, { numberLocked: false, number: null }),
+      '/api/v2/kyc/status': (route) => ok(route, { isVerified: false, kycStatus: 'pending' }),
+    });
+    await page.goto('/dashboard/numbers');
+    await page.getByRole('button', { name: 'Buy number' }).first().click({ timeout: 30_000 });
+    await expect.poll(() => standard, { timeout: 15_000 }).toBeGreaterThan(0);
+    await expect(page.getByText('Indian local (+91) numbers on our integrated carrier network')).toBeVisible();
+    await expect(page.locator('#provider-plivo-btn')).toHaveCount(0);
+    await expect(page.getByText('Business Carrier')).toHaveCount(0);
+    await expect(page.getByText(/plivo|vobiz/i)).toHaveCount(0);
+    expect(seen.filter((r) => r.url.includes('/numbers/plivo/')).length, 'no business-carrier request').toBe(0);
+    await page.screenshot({ path: `../docs/proof/numbers-standard-only-${viewport.width}.png`, fullPage: false });
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  }
 });

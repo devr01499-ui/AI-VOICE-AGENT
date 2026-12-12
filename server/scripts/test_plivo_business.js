@@ -71,6 +71,12 @@ async function main() {
     const now = new Date().toISOString();
     return { data: { user: { id: token, email: emails.get(token), email_confirmed_at: now, user_metadata: { email_confirmed_at: now } } }, error: null };
   };
+  // Business-carrier numbers sit behind an admin switch, off by default (owner 2026-12-12); these
+  // tests cover the carrier flow itself, so they switch it on (and off again at the end).
+  const { PlatformConfigService } = require('../dist/services/PlatformConfigService');
+  await PlatformConfigService.ensureLoaded();
+  const switchCtx = (reason) => ({ staff: { id: 'owner-plivo-test', email: 'owner@claritiy-test.co.in', name: 'Owner', role: 'owner', status: 'active' }, reason });
+  assert.strictEqual((await PlatformConfigService.updateSwitches({ businessCarrierNumbers: true }, switchCtx('business carrier tests'))).ok, true);
   const app = express();
   app.use(express.json({ limit: '10mb' }));
   app.use('/api/v2/numbers', require('../dist/routes/numbers').default);
@@ -155,6 +161,7 @@ async function main() {
     assert.strictEqual((await call('POST', '/plivo/compliance', v, form)).status, 201, 'resubmitted');
   });
 
+  await PlatformConfigService.updateSwitches({ businessCarrierNumbers: false }, switchCtx('business carrier tests done')).catch(() => {});
   console.log(`\nPlivo business numbers: ${passed}/${total} passed`);
   server.close();
   fake.close();

@@ -15,6 +15,7 @@ interface Switches {
   signupsPaused: boolean;
   signupsPausedMessage: string;
   outboundCallingPaused: boolean;
+  businessCarrierNumbers: boolean;
   outboundPausedMessage: string;
 }
 interface Caps { maxMinutesPerGrant: number | null; maxMinutesPerDay: number | null; maxDiscountPercent: number; canGrant: boolean; canDeduct: boolean; editable: boolean; overridden: boolean; updatedBy?: string | null; updatedAt?: string | null }
@@ -106,6 +107,7 @@ export const ControlPanel: React.FC = () => {
     if (a.outboundPausedMessage !== b.outboundPausedMessage) out.push('Change the "calling paused" message');
     if (a.signupsPaused !== b.signupsPaused) out.push(b.signupsPaused ? 'PAUSE new sign-ups' : 'Open sign-ups again');
     if (a.signupsPausedMessage !== b.signupsPausedMessage) out.push('Change the "sign-ups paused" message');
+    if (a.businessCarrierNumbers !== b.businessCarrierNumbers) out.push(b.businessCarrierNumbers ? 'Offer Plivo (business carrier) numbers to customers again' : 'Offer only Vobiz numbers to customers (hide Plivo)');
     return out;
   }, [view, switchDraft]);
 
@@ -239,6 +241,14 @@ export const ControlPanel: React.FC = () => {
               <label className={labelClass}>Message on the sign-up page</label>
               <textarea rows={2} maxLength={300} value={switchDraft.signupsPausedMessage} onChange={(e) => setSwitchDraft({ ...switchDraft, signupsPausedMessage: e.target.value })} className={fieldClass} />
             </div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-white border border-zinc-200 space-y-3 min-w-0" data-testid="business-carrier-switch">
+            <label className="flex items-center justify-between gap-3 text-xs text-black font-semibold">
+              <span>Offer Plivo numbers (business carrier)</span>
+              <input type="checkbox" checked={switchDraft.businessCarrierNumbers} onChange={(e) => setSwitchDraft({ ...switchDraft, businessCarrierNumbers: e.target.checked })} className="h-4 w-4" />
+            </label>
+            <p className="text-[11px] text-zinc-600">Off: customers see only Vobiz numbers (shown to them as the standard network) and new Plivo onboarding, business verification and claims are refused. Numbers customers already have on Plivo keep working. Customers never see the carrier names.</p>
           </div>
 
         </div>

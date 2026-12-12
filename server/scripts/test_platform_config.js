@@ -13,6 +13,7 @@ require('./lib/testDbGuard.cjs'); // MUST stay first: blocks any non-test databa
  *  P8  assign a plan / extend a plan: correct tier, end date, minutes, once per request
  *  P9  announcements reach every customer's bell and can be removed
  *  P10 public endpoint: live prices, no banner (removed 2026-12-12), nothing private; admin routes need a reason
+ *  P11 business carrier numbers switch (off by default, owner 2026-12-12): hidden and refused while off
  * Run: npm run test:platform-config   (part of npm run test:security)
  */
 const assert = require('assert');
@@ -294,6 +295,39 @@ async function main() {
     const invalid = await call(put, { params: { key: 'growth' }, body: { plan: { price: 'cheap' }, reason: 'try it' }, staff: OWNER });
     assert.strictEqual(invalid.statusCode, 400);
     assert.strictEqual(PLAN_CONFIG.growth.price, 10799, 'nothing applied');
+  });
+
+  await test('P11 business carrier numbers: off by default, hidden from the public state, refused by the server; the switch turns it back on', async () => {
+    await clearSettings();
+    const { DEFAULT_SWITCHES, BUSINESS_CARRIER_PAUSED_MESSAGE } = require('../dist/services/PlatformConfigService');
+    assert.strictEqual(DEFAULT_SWITCHES.businessCarrierNumbers, false, 'off by default (owner 2026-12-12: standard network only for now)');
+    assert.strictEqual(PlatformConfigService.getPublicState().businessCarrierNumbers, false);
+    const numbersRouter = require('../dist/routes/numbers').default;
+    const gated = ['post /plivo/compliance', 'post /plivo/onboard', 'get /plivo/search', 'post /plivo/claim'];
+    const gateOf = (method, path) => {
+      const layer = numbersRouter.stack.find((l) => l.route && l.route.path === path && l.route.methods[method]);
+      assert.ok(layer, `${method} ${path} exists`);
+      const order = layer.route.stack.map((h) => h.handle.name);
+      assert.strictEqual(order.indexOf('requireBusinessCarrierOpen'), 1, `${method} ${path}: behind the switch, right after sign-in`);
+      return layer.route.stack[1].handle;
+    };
+    for (const r of gated) {
+      const [method, path] = r.split(' ');
+      const res = await call(gateOf(method, path));
+      assert.deepStrictEqual([res.statusCode, res.body.code, res.body.error], [403, 'BUSINESS_CARRIER_PAUSED', BUSINESS_CARRIER_PAUSED_MESSAGE], r);
+      assert.ok(!/plivo|vobiz/i.test(res.body.error), 'no carrier name in the customer message');
+    }
+    const status = numbersRouter.stack.find((l) => l.route && l.route.path === '/plivo/compliance' && l.route.methods.get);
+    assert.ok(!status.route.stack.some((h) => h.handle.name === 'requireBusinessCarrierOpen'), 'reading verification status stays open');
+    const bad = await PlatformConfigService.updateSwitches({ businessCarrierNumbers: 'yes' }, ctx('bad value'));
+    assert.strictEqual(bad.ok, false, 'only true or false');
+    const on = await PlatformConfigService.updateSwitches({ businessCarrierNumbers: true }, ctx('carrier B open again'));
+    assert.strictEqual(on.ok, true);
+    assert.strictEqual(PlatformConfigService.getPublicState().businessCarrierNumbers, true);
+    const passedGate = await call(gateOf('get', '/plivo/search'));
+    assert.strictEqual(passedGate.statusCode, 'next', 'switch on: the request goes on to the normal checks');
+    await PlatformConfigService.updateSwitches({ businessCarrierNumbers: false }, ctx('standard network only'));
+    assert.strictEqual(PlatformConfigService.getPublicState().businessCarrierNumbers, false);
   });
 
   console.log(`\nPlatform control panel: ${passed}/${total} passed`);
