@@ -82,7 +82,7 @@ async function main() {
   };
 
   try {
-    await test('C2 only the platform owner receives ownerCost; customers get the carrier list unchanged', async () => {
+    await test('C2 only the platform owner receives ownerCost; customers never do', async () => {
       const owner = await newUser({ accountType: 'admin' });
       const o = await search(owner);
       assert.strictEqual(o.status, 200, JSON.stringify(o.body));
