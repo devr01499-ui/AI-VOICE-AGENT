@@ -1395,3 +1395,12 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
 - **Files:** `server/src/services/PlatformConfigService.ts`, `server/src/routes/numbers.ts`, `Admin/src/pages/ControlPanel.tsx`, `Frontend/src/app/lib/plans.ts`, `Frontend/src/app/components/numbers/NumberSearchAndPurchase.tsx`; e2e `business-verification.spec.ts` and `audit-batch13.spec.ts` turn the switch on for the business-carrier tests.
 - **Tests:** `test_platform_config.js` P11 (10/11 on old code, 11/11 now); e2e `business-verification.spec.ts` "switch off (the default)" at 1440 and 390 (no carrier tab, no carrier name, no business-carrier request).
 - **Proof:** `docs/proof/numbers-standard-only-1440.png`, `docs/proof/numbers-standard-only-390.png`.
+
+## fix/e2e-no-production (owner 2026-12-12 asked to check a production log)
+- **Log reviewed (deploy of d77c59a):** build, schema check and boot are healthy. The carrier connected (2.6 s), Gemini Live was ready and the event loop was fine (p99 10.6 ms). The schema-sync "kept as is" lines are known non-additive drift (default and index-name differences) that is never auto-applied.
+- **Two lines came from our own browser tests, not customers:**
+  - `WebSocket upgrade rejected for /live-transcript ... call-77`: `call-77` is mock data in `Frontend/e2e/audit-dashboard.spec.ts`.
+  - `[CORS] ... origin http://localhost:5173`: requests from the local test dev server.
+- **Root cause:** the e2e dev server used `Frontend/.env`, so the app's API address was the production backend. `stubBackend` stubs only HTTP(S), so WebSockets, and every request from specs that stub nothing, went to production. Production refused them (bad ticket, CORS), but local tests must never reach it. A developer's own dev server on 5173 could also be reused by local runs.
+- **Fix:** `Frontend/playwright.config.ts` starts its own dev server on port 5199 (`PW_PORT` overrides) with `VITE_API_BASE_URL`/`VITE_API_URL`/`VITE_BACKEND_URL`/`VITE_WS_URL` set to `https://api.e2e.invalid`. That reserved name never resolves, so anything not stubbed fails locally. Real environment variables take precedence over `.env` in Vite.
+- **Test:** `Frontend/e2e/no-production-traffic.spec.ts` stubs nothing on `/`, `/pricing`, `/login` and `/dashboard`, records every request and WebSocket, and asserts none goes to production and every API call goes to the test address. The "before" evidence is the production log itself; re-running the old setup was skipped, because it would send test traffic to production again.
