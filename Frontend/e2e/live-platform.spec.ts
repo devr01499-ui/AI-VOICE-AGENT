@@ -36,16 +36,22 @@ test('when the platform state cannot be loaded, the built-in prices stay', async
   await expect(page.getByText('₹10,799').first()).toBeVisible({ timeout: 30_000 });
 });
 
-test('dashboard shows the banner and the calling-paused notice; sign-up shows the paused message', async ({ page }) => {
+// Owner 2026-12-12: "remove the banner completely for now". The dashboard shows no top banner,
+// even if an older server still sent one; a paused call is explained when the customer tries to call
+// (server message, CallService), not by a banner.
+test('dashboard shows no top banner (removed), even when the platform state carries one', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await loginAsTestUser(page);
   await stubBackend(page, { '/api/v2/public/platform': (route) => ok(route, livePlatform) });
+  const platformAsked = page.waitForRequest((r) => r.url().includes('/api/v2/public/platform'), { timeout: 20_000 });
   await page.goto('/dashboard');
-  await expect(page.getByText('Planned maintenance tonight 2-3 AM IST')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText('Outgoing calls are paused for carrier maintenance.')).toBeVisible();
+  await platformAsked;
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole('region', { name: 'Service notices' })).toHaveCount(0);
+  await expect(page.getByText('Planned maintenance tonight 2-3 AM IST')).toHaveCount(0);
+  await expect(page.getByText('Outgoing calls are paused for carrier maintenance.')).toHaveCount(0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);
-  await page.screenshot({ path: '../docs/proof/admin-panel/customer-dashboard-banner-390.png' });
 });
 
 test('sign-up page explains that new sign-ups are paused', async ({ page }) => {

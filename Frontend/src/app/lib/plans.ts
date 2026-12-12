@@ -78,9 +78,7 @@ export const PRICING_SUMMARY = `Plans from ${formatInr(LOWEST_PLAN.price)} for $
 // GET /api/v2/public/platform answers, the same plan objects are updated in place and every
 // component using usePublicPlans() re-renders. Checkout always charges the server's live price.
 
-export interface PlatformBanner { message: string; level: 'info' | 'warning' | 'critical' }
 export interface PublicPlatformState {
-  banner: PlatformBanner | null;
   signupsPaused: boolean;
   signupsPausedMessage: string | null;
   callingPaused: boolean;
@@ -97,7 +95,7 @@ export interface DashboardTestPlan { key: 'test'; name: string; price: number; m
 let dashboardTestPlan: DashboardTestPlan | null = null;
 
 let visiblePlans: PublicPlan[] = PUBLIC_PLANS;
-let platformState: PublicPlatformState = { banner: null, signupsPaused: false, signupsPausedMessage: null, callingPaused: false, callingPausedMessage: null };
+let platformState: PublicPlatformState = { signupsPaused: false, signupsPausedMessage: null, callingPaused: false, callingPausedMessage: null };
 const listeners = new Set<() => void>();
 let loadPromise: Promise<void> | null = null;
 let lastLoadAt = 0;
@@ -136,9 +134,6 @@ export function loadLivePlatform(apiBase: string): Promise<void> {
         ? { key: 'test', name: String(test.name || 'Test'), price: test.price, minutes: test.minutes }
         : null;
       platformState = {
-        banner: data.banner && typeof data.banner.message === 'string' && data.banner.message.trim()
-          ? { message: data.banner.message, level: ['info', 'warning', 'critical'].includes(data.banner.level) ? data.banner.level : 'info' }
-          : null,
         signupsPaused: data.signupsPaused === true,
         signupsPausedMessage: typeof data.signupsPausedMessage === 'string' ? data.signupsPausedMessage : null,
         callingPaused: data.callingPaused === true,
