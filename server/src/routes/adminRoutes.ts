@@ -28,6 +28,7 @@ import { parsePaymentFilter, paymentSummary, paymentWhere } from '../admin/payme
 import { computedDiscountPercent, createPlanPaymentLink, resolveSellablePlan } from '../admin/planLinks';
 import { adminCrmRouter } from './adminCrm';
 import { adminInvoicingRouter } from './adminInvoicing';
+import { carrierBalanceView, saveLowBalanceThreshold } from '../services/CarrierBalanceService';
 
 /** Kept exported from here for existing importers; the implementation lives in admin/planLinks. */
 export { computedDiscountPercent };
@@ -2758,6 +2759,45 @@ adminRouter.put('/platform/caps/:role', requireStaff('settings:manage'), async (
   } catch (err: any) {
     logger.error('[ADMIN_API] Failed to update role caps', { error: err.message });
     res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Failed to save the caps' });
+  }
+});
+
+/**
+ * GET /api/v2/admin/carrier-balance[?refresh=1]
+ * The carrier main account's wallet balance (read by the server with its own credentials, cached a
+ * minute; refresh=1 re-asks, at most once per 15 s), the low-balance alert level and any open alert.
+ * Owner only (settings:manage).
+ */
+adminRouter.get('/carrier-balance', requireStaff('settings:manage'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const fresh = req.query.refresh === '1';
+    res.status(200).json({ success: true, data: await carrierBalanceView({ fresh }) });
+  } catch (err: any) {
+    logger.error('[ADMIN_API] Failed to load the carrier balance', { error: err.message });
+    res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Failed to load the carrier balance' });
+  }
+});
+
+/**
+ * PUT /api/v2/admin/carrier-balance/alert-level  { lowBalanceInr, reason }
+ * Below this many rupees the owner gets one alert (console + email). Audited.
+ */
+adminRouter.put('/carrier-balance/alert-level', requireStaff('settings:manage'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  const reason = reasonOf(req.body);
+  if (!reason) {
+    sendValidation(res, ['A reason (at least 3 characters) is required.']);
+    return;
+  }
+  try {
+    const result = await saveLowBalanceThreshold(req.body?.lowBalanceInr, { ...auditBase(req), reason });
+    if (!result.ok) {
+      sendValidation(res, result.errors);
+      return;
+    }
+    res.status(200).json({ success: true, data: await carrierBalanceView() });
+  } catch (err: any) {
+    logger.error('[ADMIN_API] Failed to save the carrier balance alert level', { error: err.message });
+    res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Failed to save the alert level' });
   }
 });
 

@@ -844,6 +844,11 @@ async function bootstrap(): Promise<void> {
       .then(({ startVobizInboundLinkJob }) => startVobizInboundLinkJob())
       .catch((err) => logger.warn('Inbound: Vobiz number link job not started', { error: err instanceof Error ? err.message : String(err) }));
 
+    // Carrier main account balance: every 30 min, one low-balance alert to the owner (console + email).
+    import('./services/CarrierBalanceService')
+      .then(({ startCarrierBalanceWatch }) => startCarrierBalanceWatch())
+      .catch((err) => logger.warn('Carrier balance: watch not started', { error: err instanceof Error ? err.message : String(err) }));
+
     // Data retention (DPDP): purge expired calls and recordings every hour. It was never started before.
     DataRetentionJob.startBackgroundWorker();
 
