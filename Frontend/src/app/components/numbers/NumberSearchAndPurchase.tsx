@@ -33,6 +33,41 @@ interface CarrierPhoneNumber {
   taxes?: number;
   kyc_requirement?: string;
   provider?: 'vobiz' | 'plivo';
+  /**
+   * TEMPORARY, platform owner only (owner 2026-12-12: "it's for me, will remove it later"): what this
+   * number costs at the carrier. The server adds it only for the owner's own account; null when the
+   * carrier did not give a usable price. Remove with OwnerCarrierCost below and the server block.
+   */
+  ownerCost?: { setupFee: number; monthlyFee: number; firstCharge: number; currency: string; minimumCommitmentMonths: number } | null;
+}
+
+function formatCarrierMoney(amount: number, currency: string): string {
+  if (currency === 'INR') {
+    return `₹${amount.toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 })}`;
+  }
+  return `${currency} ${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/** Carrier cost of one number, shown only when the server sent it (platform owner). */
+function OwnerCarrierCost({ num, compact = false }: { num: CarrierPhoneNumber; compact?: boolean }) {
+  if (!('ownerCost' in num)) return null;
+  const c = num.ownerCost;
+  if (!c) {
+    return (
+      <div data-testid="owner-carrier-cost" className="mt-1.5 rounded-lg border border-violet-200 bg-violet-50 px-2 py-1 text-[10px] font-semibold text-violet-800 whitespace-normal">
+        Vobiz cost: not provided by the carrier
+      </div>
+    );
+  }
+  return (
+    <div data-testid="owner-carrier-cost" className={`rounded-lg border border-violet-200 bg-violet-50 text-violet-900 whitespace-normal ${compact ? 'mt-1.5 px-2 py-1 text-[10px]' : 'mt-3 px-3 py-2 text-xs'}`}>
+      <div className="font-bold">Vobiz cost (only you see this)</div>
+      <div>Setup {formatCarrierMoney(c.setupFee, c.currency)} once · Monthly {formatCarrierMoney(c.monthlyFee, c.currency)}/mo</div>
+      <div>Debited at purchase: {formatCarrierMoney(c.firstCharge, c.currency)} (setup + first month)</div>
+      {c.minimumCommitmentMonths > 0 && <div>Minimum commitment: {c.minimumCommitmentMonths} month{c.minimumCommitmentMonths === 1 ? '' : 's'}</div>}
+      <div className="text-violet-600">As listed by Vobiz; GST not stated</div>
+    </div>
+  );
 }
 
 interface AgentOption {
@@ -640,6 +675,8 @@ export function NumberSearchAndPurchase({ onBack, onNavigateToKyc }: NumberSearc
               </span>
             </div>
 
+            <OwnerCarrierCost num={selectedNumber} />
+
             {/* Provider-Specific Transparency Breakdown */}
             {selectedNumber.provider === 'plivo' && (
               <div className="pt-4 border-t border-emerald-500/10 space-y-2 text-xs">
@@ -1045,6 +1082,7 @@ export function NumberSearchAndPurchase({ onBack, onNavigateToKyc }: NumberSearc
                               <div>
                                 <div className="text-xs font-extrabold text-emerald-600">Included in Plan</div>
                                 <div className="text-[10px] text-gray-400">₹0 additional charge</div>
+                                <OwnerCarrierCost num={num} compact />
                               </div>
                             )}
                           </td>

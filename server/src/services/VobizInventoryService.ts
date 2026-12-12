@@ -14,6 +14,49 @@ export interface VobizInventoryNumber {
   aadhaar_verification_required?: boolean;
 }
 
+/**
+ * What a number costs Claritiy at the carrier, shown only to the platform owner (owner 2026-12-12:
+ * "display the cost of each number Vobiz is charging + monthly fee, it's for me"). Vobiz docs
+ * (account-phone-number/list-inventory-numbers, purchase-from-inventory, read 2026-12-12):
+ * setup_fee "One-time setup fee charged when purchasing the number", monthly_fee "Monthly recurring
+ * fee", and at purchase "setup_fee + monthly_fee will be debited immediately". The docs do not say
+ * whether GST is included, so the screen says so. A missing or unreadable value is never shown as
+ * zero: the whole cost is null ("not provided").
+ */
+export interface OwnerNumberCost {
+  setupFee: number;
+  monthlyFee: number;
+  /** Debited by the carrier at purchase: setup + first month. */
+  firstCharge: number;
+  currency: string;
+  minimumCommitmentMonths: number;
+}
+
+function carrierMoney(v: unknown): number | null {
+  const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
+  return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+export function carrierCostForOwner(item: Record<string, unknown> | null | undefined): OwnerNumberCost | null {
+  if (!item) return null;
+  const setupFee = carrierMoney(item.setup_fee);
+  const monthlyFee = carrierMoney(item.monthly_fee);
+  if (setupFee === null || monthlyFee === null) return null;
+  const commitment = carrierMoney(item.minimum_commitment_months);
+  // Missing currency: INR, as the inventory reader already assumes; an unreadable code is never
+  // guessed (the cost is then not shown).
+  const rawCurrency = item.currency === undefined || item.currency === null || item.currency === '' ? 'INR' : item.currency;
+  if (typeof rawCurrency !== 'string' || !/^[A-Za-z]{3}$/.test(rawCurrency.trim())) return null;
+  const currency = rawCurrency.trim().toUpperCase();
+  return {
+    setupFee,
+    monthlyFee,
+    firstCharge: Math.round((setupFee + monthlyFee) * 100) / 100,
+    currency,
+    minimumCommitmentMonths: commitment !== null && Number.isInteger(commitment) ? commitment : 0,
+  };
+}
+
 export interface VobizInventoryResult {
   items: VobizInventoryNumber[];
   total: number;
