@@ -5,6 +5,7 @@ import { fmtDate, fmtDateTime, inr, tierLabel } from '../lib/format';
 import { CustomerPlanControls } from '../components/CustomerPlanControls';
 import { AccountDetailsDialog } from '../components/AccountDetailsDialog';
 import { RefundDialog, RefundTarget } from '../components/RefundDialog';
+import { OpenAsCustomer } from '../components/OpenAsCustomer';
 import { Dialog, ErrorNote, ReasonField, reasonOk, fieldClass, labelClass, primaryBtn, secondaryBtn } from '../components/Dialog';
 
 /** Must match SUSPENSION_CATEGORIES on the server (routes/adminRoutes.ts). */
@@ -510,6 +511,10 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                   </button>
                 )}
               </>
+            )}
+
+            {hasPermission('customers:open_dashboard') && (
+              <OpenAsCustomer customerId={customer.id} customerEmail={customer.email} />
             )}
 
             {hasPermission('security:force_logout') && (

@@ -118,6 +118,11 @@ export class SandboxStreamHandler {
       }
 
       const userId = verified.sub;
+      if (verified.supportSession) {
+        // Owner support view: the test call is logged like any other change made for the customer.
+        const { auditSupportChange } = await import('../services/SupportViewService');
+        void auditSupportChange(verified.supportSession, { method: 'WEBSOCKET', originalUrl: `/api/v2/sandbox/test-stream/agents/${String(agentId || '').slice(0, 64)}` }, 101);
+      }
 
       // 1b. Enforce server-side entitlement check (Admin, Paid Tier, Calling Minutes, or BYOK)
       const user = await prisma.user.findUnique({ where: { id: userId } });

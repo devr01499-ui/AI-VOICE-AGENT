@@ -29,6 +29,8 @@ import { computedDiscountPercent, createPlanPaymentLink, resolveSellablePlan } f
 import { adminCrmRouter } from './adminCrm';
 import { adminInvoicingRouter } from './adminInvoicing';
 import { carrierBalanceView, saveLowBalanceThreshold } from '../services/CarrierBalanceService';
+import { createSupportLink, SupportViewError, SUPPORT_LINK_TTL_MS } from '../services/SupportViewService';
+import { env } from '../config/env';
 
 /** Kept exported from here for existing importers; the implementation lives in admin/planLinks. */
 export { computedDiscountPercent };
@@ -265,6 +267,42 @@ adminRouter.post('/customers/:id/suspend', requireStaff('customers:suspend'), as
   } catch (err: any) {
     logger.error('[ADMIN_API] Failed to suspend customer', { customerId: id, error: err.message });
     res.status(500).json({ error: 'Failed to suspend account' });
+  }
+});
+
+/**
+ * POST /api/v2/admin/customers/:id/support-link  { reason }
+ * Owner only. A single-use link (10 minutes) that opens this customer's own dashboard for 60 minutes.
+ * Money, identity and API-key actions stay blocked there; every visit and change is audited.
+ */
+adminRouter.post('/customers/:id/support-link', requireStaff('customers:open_dashboard'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  const id = paramOf(req);
+  const reason = reasonOf(req.body);
+  if (!reason) {
+    res.status(400).json({ error: 'VALIDATION_ERROR', message: 'A reason of at least 3 characters is required.' });
+    return;
+  }
+  try {
+    const link = await createSupportLink({ customerId: id, reason, ...auditBase(req) });
+    const base = String(env.FRONTEND_URL || '').replace(/\/+$/, '');
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({
+      success: true,
+      data: {
+        // In the fragment: never sent to any server, so it cannot land in access logs or Referer headers.
+        url: `${base}/support-view#sv=${encodeURIComponent(link.code)}`,
+        linkExpiresAt: link.linkExpiresAt.toISOString(),
+        linkValidMinutes: Math.round(SUPPORT_LINK_TTL_MS / 60000),
+        customerEmail: link.customerEmail,
+      },
+    });
+  } catch (err: any) {
+    if (err instanceof SupportViewError) {
+      res.status(err.status).json({ error: err.code, message: err.message });
+      return;
+    }
+    logger.error('[ADMIN_API] Failed to create support link', { customerId: id, error: err?.message });
+    res.status(500).json({ error: 'Failed to create the support link' });
   }
 });
 

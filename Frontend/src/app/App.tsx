@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from "react";
 import { VOICE_CATALOG, normalizeVoiceName } from "./data/voices";
 import { supabase } from "./lib/supabaseClient";
+import { getSupportView, isSupportView, signOutOrEndSupportView } from "./lib/supportView";
+import SupportViewBar from "./components/platform/SupportViewBar";
 import AuthGateway from "./components/auth/AuthGateway";
 import { readPendingPlan, clearPendingPlan } from "./lib/pendingPlan";
 import { planDisplayName } from "./lib/planNames";
@@ -5490,7 +5492,8 @@ function DashboardPage({ session }: { session: Session }) {
   const [tourOpen, setTourOpen] = useState(false);
   useEffect(() => {
     // Not over a checkout that opens right after sign-in (Billing); it shows on the next visit.
-    if (!hasSeenTour(session.user.id) && getInitialDashSection() !== "billing") setTourOpen(true);
+    // Not in an owner support view either: the tour is for the customer, not for support.
+    if (!isSupportView() && !hasSeenTour(session.user.id) && getInitialDashSection() !== "billing") setTourOpen(true);
   }, [session.user.id]);
   const closeTour = useCallback(() => setTourOpen(false), []);
   const openSidebarForTour = useCallback(() => setSidebarOpen(true), []);
@@ -5519,7 +5522,8 @@ function DashboardPage({ session }: { session: Session }) {
       if (String(err?.message) === 'SIGNUPS_PAUSED') {
         const msg = getPlatformState().signupsPausedMessage || 'New sign-ups are paused right now. Please try again later or write to support@claritiy.com.';
         try { sessionStorage.setItem(AUTH_NOTICE_KEY, msg); } catch { /* private mode */ }
-        supabase.auth.signOut().catch(() => {}).finally(() => { window.location.assign('/signup'); });
+        // Never in a support view (no sign-in of its own there; the owner sees the dashboard as it is).
+        if (!isSupportView()) supabase.auth.signOut().catch(() => {}).finally(() => { window.location.assign('/signup'); });
       }
       // A suspended account, or a team member of a suspended workspace: every request is refused,
       // so explain it on the sign-in page instead of showing raw codes on a broken dashboard.
@@ -5529,7 +5533,8 @@ function DashboardPage({ session }: { session: Session }) {
           ? 'The workspace you belong to has been suspended. Please contact its owner or support@claritiy.com.'
           : 'Your account has been suspended. Please contact support@claritiy.com.';
         try { sessionStorage.setItem(AUTH_NOTICE_KEY, msg); } catch { /* private mode */ }
-        supabase.auth.signOut().catch(() => {}).finally(() => { window.location.assign('/login'); });
+        // Never in a support view (no sign-in of its own there; the owner sees the dashboard as it is).
+        if (!isSupportView()) supabase.auth.signOut().catch(() => {}).finally(() => { window.location.assign('/login'); });
       }
     });
     fetchAgents().then(data => {
@@ -5816,7 +5821,7 @@ function DashboardPage({ session }: { session: Session }) {
         </nav>
         <div className="p-3 mt-auto flex flex-col gap-2 flex-shrink-0">
           <button
-            onClick={() => supabase.auth.signOut()}
+            onClick={() => { void signOutOrEndSupportView(() => supabase.auth.signOut()); }}
             className="flex items-center justify-center gap-2 text-center text-[11px] font-bold py-2 nm-button w-full nm-state-error rounded-xl"
             title="Sign Out"
             style={{ fontFamily: "'Outfit', sans-serif" }}
@@ -6128,6 +6133,30 @@ export default function App() {
   }, [page, currentTopicId, currentIndustryId, currentContentId, session, authLoading]);
 
   useEffect(() => {
+    // Owner support view (lib/supportView.ts): this tab shows one customer's dashboard with a support
+    // token. It has no sign-in of its own, so the Supabase session and its events are not used here.
+    const supportView = getSupportView();
+    if (supportView) {
+      const { token, expiresAt, customer } = supportView;
+      setSession({
+        access_token: token,
+        refresh_token: '',
+        token_type: 'bearer',
+        expires_in: Math.max(0, Math.floor((new Date(expiresAt).getTime() - Date.now()) / 1000)),
+        expires_at: Math.floor(new Date(expiresAt).getTime() / 1000),
+        user: {
+          id: customer.id,
+          email: customer.email,
+          aud: 'authenticated',
+          app_metadata: {},
+          user_metadata: { full_name: customer.fullName },
+          created_at: '',
+        },
+      } as unknown as Session);
+      setAuthLoading(false);
+      return;
+    }
+
     supabase.auth.getSession().then(({ data: { session: currentSession }, error: authError }) => {
       if (authError || !currentSession) {
         if (typeof window !== 'undefined' && !window.location.hash.includes('access_token')) {
@@ -6209,6 +6238,7 @@ export default function App() {
           <DashboardErrorBoundary>
             <DashboardPage session={session!} />
           </DashboardErrorBoundary>
+          <SupportViewBar />
         </ProtectedRoute>
       </ErrorBoundary>
     );

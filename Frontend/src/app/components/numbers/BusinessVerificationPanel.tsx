@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, ShieldCheck, ShieldAlert, Clock, Upload } from 'lucide-react';
-import { API_BASE } from '../../api';
+import { API_BASE, getAuthToken } from '../../api';
 
 /**
  * Business verification for business (GST-registered) numbers. The carrier only rents these
@@ -30,7 +30,7 @@ export default function BusinessVerificationPanel({ onStatus }: { onStatus?: (s:
   const [registrationFile, setRegistrationFile] = useState<File | null>(null);
   const [gstFile, setGstFile] = useState<File | null>(null);
 
-  const headers = () => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token') || ''}` });
+  const headers = () => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${getAuthToken() || ''}` });
 
   const load = useCallback(async () => {
     try {

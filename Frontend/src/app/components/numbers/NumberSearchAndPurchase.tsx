@@ -6,7 +6,7 @@ import {
   Phone, Globe, ShieldAlert, ShieldCheck, Info, ChevronDown, UserCheck, Sparkles,
   ArrowLeft, Check, SlidersHorizontal, Lock
 } from 'lucide-react';
-import { API_BASE } from '../../api';
+import { API_BASE, getAuthToken } from '../../api';
 import BusinessVerificationPanel, { type BusinessVerificationStatus } from './BusinessVerificationPanel';
 
 const COUNTRIES = [
@@ -114,7 +114,7 @@ export function NumberSearchAndPurchase({ onBack, onNavigateToKyc }: NumberSearc
     try {
       const apiBase = getRuntimeUrl();
       const res = await fetch(`${apiBase}/api/v2/kyc/status`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token') || ''}` },
+        headers: { Authorization: `Bearer ${getAuthToken() || ''}` },
       });
       const data = await res.json();
       if (data.success && data.data) {
@@ -133,7 +133,7 @@ export function NumberSearchAndPurchase({ onBack, onNavigateToKyc }: NumberSearc
       try {
         const apiBase = getRuntimeUrl();
         const res = await fetch(`${apiBase}/api/v2/numbers/status`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem('token') || ''}` },
+          headers: { Authorization: `Bearer ${getAuthToken() || ''}` },
         });
         const data = await res.json();
         if (data.success && data.data) {
@@ -158,7 +158,7 @@ export function NumberSearchAndPurchase({ onBack, onNavigateToKyc }: NumberSearc
       try {
         const apiBase = getRuntimeUrl();
         const res = await fetch(`${apiBase}/api/v2/agents`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem('token') || ''}` },
+          headers: { Authorization: `Bearer ${getAuthToken() || ''}` },
         });
         const data = await res.json();
         if (data.success && Array.isArray(data.data)) {
@@ -177,7 +177,7 @@ export function NumberSearchAndPurchase({ onBack, onNavigateToKyc }: NumberSearc
       const apiBase = getRuntimeUrl();
       const res = await fetch(`${apiBase}/api/v2/numbers/plivo/onboard`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${localStorage.getItem('token') || ''}` },
+        headers: { Authorization: `Bearer ${getAuthToken() || ''}` },
       });
       const data = await res.json();
       if (data.success) {
@@ -216,7 +216,7 @@ export function NumberSearchAndPurchase({ onBack, onNavigateToKyc }: NumberSearc
         }
 
         const res = await fetch(`${apiBase}/api/v2/numbers/plivo/search?${qParams}`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem('token') || ''}` },
+          headers: { Authorization: `Bearer ${getAuthToken() || ''}` },
         });
         const data = await res.json();
 
@@ -260,7 +260,7 @@ export function NumberSearchAndPurchase({ onBack, onNavigateToKyc }: NumberSearc
         });
 
         const res = await fetch(`${apiBase}/api/v2/numbers/search?${qParams}`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem('token') || ''}` },
+          headers: { Authorization: `Bearer ${getAuthToken() || ''}` },
         });
         const data = await res.json();
 
@@ -365,7 +365,7 @@ export function NumberSearchAndPurchase({ onBack, onNavigateToKyc }: NumberSearc
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token') || ''}`,
+          'Authorization': `Bearer ${getAuthToken() || ''}`,
         },
         body: JSON.stringify(reqBody),
       });
