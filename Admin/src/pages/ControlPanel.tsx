@@ -3,6 +3,7 @@ import { SlidersHorizontal, Power, Megaphone, Tag, ShieldCheck, RotateCcw, Alert
 import { adminFetch } from '../lib/api';
 import { fmtDateTime, inr, tierLabel } from '../lib/format';
 import { Dialog, ErrorNote, SuccessNote, ReasonField, reasonOk, fieldClass, labelClass, primaryBtn, secondaryBtn, dangerBtn } from '../components/Dialog';
+import { CarrierBalanceCard } from '../components/CarrierBalanceCard';
 
 // ─── Types (mirror PlatformConfigService.getAdminView on the server) ───
 interface KbLimits { maxDocuments: number; maxStorageMb: number; maxFileSizeMb: number; maxChunksPerWorkspace: number; maxKbAttachedPerAgent: number }
@@ -206,6 +207,7 @@ export const ControlPanel: React.FC = () => {
       </div>
 
       <SuccessNote message={notice} />
+      <CarrierBalanceCard />
       {view.status.lastRefreshError && <ErrorNote message={`The server could not re-read the settings recently (${view.status.lastRefreshError}). It keeps using the last values it loaded.`} />}
 
       {/* ── Platform switches ── */}

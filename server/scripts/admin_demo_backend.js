@@ -151,7 +151,19 @@ async function main() {
   });
   await seed();
 
+  // The carrier balance card must never reach the real carrier (server/.env is loaded by config/env):
+  // point it at a fictional carrier served below. DEMO_CARRIER_BALANCE sets the amount shown.
+  const { env } = d('config/env');
+  env.VOBIZ_AUTH_ID = 'MA_DEMO0001';
+  env.VOBIZ_AUTH_TOKEN = 'demo-token-not-real';
+  env.VOBIZ_API_URL = `http://127.0.0.1:${port}/fake-carrier`;
+
   const app = express();
+  app.get('/fake-carrier/api/v1/Account/:authId/balance/INR', (req, res) => {
+    if (req.get('X-Auth-Token') !== 'demo-token-not-real') return res.status(401).json({ error: 'unauthorized' });
+    const amount = Number(process.env.DEMO_CARRIER_BALANCE || 432.1);
+    res.json({ account_id: req.params.authId, balance: amount + 50, available_balance: amount, reserved_funds: 50, currency: 'INR', status: 'active' });
+  });
   app.use(cors({ origin, credentials: true, allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'idempotency-key', 'x-admin-access-key', 'x-request-id'], methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] }));
   app.use(express.json({ limit: '1mb' }));
   app.use(d('middleware/requestId').requestIdMiddleware);
