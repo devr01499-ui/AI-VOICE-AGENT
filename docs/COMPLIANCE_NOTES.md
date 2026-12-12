@@ -228,3 +228,8 @@ Owner decisions:
 - Limits enforced on the server, not only in the interface: owner role only, a reason is required and kept, 10-minute single-use link, 60-minute session, money/identity/API-key actions refused, every visit and change logged in `admin_audit_logs`. KYC documents can never be submitted on a customer's behalf (that would be impersonation of the customer's identity).
 - Call content (transcripts, recordings) is visible in a support view just as in the customer's dashboard; this matches the existing rule that call content is owner-only in the admin console.
 - Recommended for the owner: use it only with a customer request or a documented reason (ticket number in the reason field), and mention it in customer contracts or the DPA if enterprise customers ask.
+
+## Individual KYC and the carrier business type (2026-12-12, fix/kyc-carrier-business-type)
+- Individuals (no company, no GST) may rent a number after PAN + Aadhaar verified by the carrier (Aadhaar only through DigiLocker; we never store the Aadhaar number or an image). This matches the carrier's documented rule for individual, proprietorship and HUF.
+- We tell the carrier a customer is an individual or HUF only when their carrier-verified PAN says so (4th character P or H). We never state a company's legal form (private/public limited, LLP, partnership) from the PAN, because the PAN cannot tell them apart. That is left to the customer in the carrier's hosted KYC, or to the admin on the carrier dashboard.
+- Conservative gate: no number can be paid for or claimed until the carrier itself clears the account (`kyc_calls_blocked` false), so nobody pays for a number they are not allowed to call from.

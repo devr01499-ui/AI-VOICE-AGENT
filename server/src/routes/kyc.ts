@@ -14,6 +14,7 @@ import { NotificationService } from '../services/NotificationService';
 import { EncryptionService } from '../utils/EncryptionService';
 import { uploadGstCertificateToStorage } from '../utils/kycStorage';
 import { env } from '../config/env';
+import { isAllowedCorsOrigin } from '../config/cors';
 
 const router = Router();
 
@@ -73,6 +74,24 @@ router.use((req, res, next) => {
 // Validation regexes
 const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/i;
 const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/i;
+
+/**
+ * Where DigiLocker sends the customer back. Only our own site's KYC page: the browser's value is
+ * used just for its origin (local, preview and production sites differ), and only when that origin
+ * is one of ours (the CORS allowlist, admin console excluded); anything else falls back to the
+ * configured site. Never an open redirect through the carrier.
+ */
+export function digilockerReturnUrl(requested: unknown): string {
+  const site = String(env.FRONTEND_URL || 'https://www.claritiy.com').trim().replace(/\/+$/, '');
+  const fallback = `${site}/compliance?tab=kyc`;
+  if (typeof requested !== 'string' || requested.length > 500) return fallback;
+  let url: URL;
+  try { url = new URL(requested); } catch { return fallback; }
+  if (url.protocol !== 'https:' && !(env.NODE_ENV !== 'production' && url.protocol === 'http:')) return fallback;
+  if (!isAllowedCorsOrigin(url.origin, { nodeEnv: env.NODE_ENV, frontendUrl: env.FRONTEND_URL })) return fallback;
+  if (url.pathname !== '/compliance' && url.pathname !== '/dashboard/compliance') return fallback;
+  return `${url.origin}${url.pathname}?tab=kyc`;
+}
 
 export function maskPan(pan?: string | null): string | null {
   if (!pan) return null;
@@ -907,8 +926,7 @@ router.post(['/digilocker/initiate', '/aadhaar/initiate'], requireAuth, requireR
         'X-Auth-Token': masterAuthToken,
       },
       body: JSON.stringify({
-        redirect_url: req.body.redirect_url || 'https://claritiy.com/compliance?tab=kyc',
-        oauth_state: req.body.oauth_state || undefined,
+        redirect_url: digilockerReturnUrl(req.body?.redirect_url),
       }),
     });
 
@@ -973,8 +991,8 @@ router.post(['/digilocker/verify', '/verify-aadhaar'], requireAuth, requireRole(
       return;
     }
 
-    const { access_request_id, linked_number } = req.body;
-    if (!access_request_id || typeof access_request_id !== 'string') {
+    const { access_request_id } = req.body || {};
+    if (!access_request_id || typeof access_request_id !== 'string' || access_request_id.length > 128) {
       res.status(400).json({ success: false, error: 'access_request_id is required for DigiLocker consent verification.' });
       return;
     }
@@ -1010,6 +1028,23 @@ router.post(['/digilocker/verify', '/verify-aadhaar'], requireAuth, requireRole(
         return;
       }
 
+      // Only the session this account started (stored by /digilocker/initiate) can be confirmed:
+      // an id typed into the request, or one from an older session, is refused before the carrier.
+      const started = await prisma.kycDocument.findUnique({
+        where: { userId_documentType: { userId, documentType: 'aadhaar' } },
+        select: { vobizReference: true },
+      });
+      if (!started?.vobizReference || started.vobizReference !== access_request_id) {
+        logger.warn('KYC: DigiLocker verify for a session this account did not start (or an older one)', { userId, subAuthId });
+        res.status(400).json({
+          success: false,
+          outcome: 'error',
+          code: 'DIGILOCKER_SESSION_MISMATCH',
+          error: 'This DigiLocker session is not your latest one. Click "Start DigiLocker Verification" and complete it again.',
+        });
+        return;
+      }
+
       const vobizUrl = `${baseUrl}/api/v1/sub-accounts/${subAuthId}/kyc/digilocker/verify`;
 
       try {
@@ -1020,10 +1055,7 @@ router.post(['/digilocker/verify', '/verify-aadhaar'], requireAuth, requireRole(
             'X-Auth-ID': masterAuthId,
             'X-Auth-Token': masterAuthToken,
           },
-          body: JSON.stringify({
-            access_request_id,
-            ...(linked_number ? { linked_number } : {}),
-          }),
+          body: JSON.stringify({ access_request_id }),
         });
 
         if (vobizRes.ok) {
