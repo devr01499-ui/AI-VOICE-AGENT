@@ -24,6 +24,7 @@ import {
 import { SellerProfile, getSellerProfile, hasInvoiceDetails } from './seller';
 import { PdfModel, istDate, renderInvoicePdf } from './pdf';
 import { sendInvoiceEmail } from './email';
+import { emailInvoice } from '../../services/InvoiceEmailService';
 
 export interface InvCtx { staff: StaffContext; ip?: string; userAgent?: string; requestId?: string }
 
@@ -456,6 +457,7 @@ async function issueTaxInvoice(tx: Prisma.TransactionClient, pf: Proforma, payme
       planKey: plan?.planKey || 'custom', planName: (plan ? plan.description.replace(/ plan$/, '') : lines[0]?.description || 'Invoice items').slice(0, 200),
       minutesCredited: plan?.minutes || 0, status: 'paid', proformaId: pf.id, lines: pf.lines as Prisma.InputJsonValue,
       paymentMethod: pf.paymentMethod, paymentReference: pf.paymentMethod === 'razorpay' ? pf.paymentReference : (pf.paymentReference || '').replace(/^[a-z_]+:/, ''),
+      emailStatus: 'pending',
     },
   });
   if (paymentTransactionId) await tx.paymentTransaction.update({ where: { id: paymentTransactionId }, data: { invoiceNo: invoiceNumber } });
@@ -534,33 +536,17 @@ export async function finishPaidProforma(proformaId: string, opts: FinishOptions
   }
 }
 
-const emailing = new Set<string>();
-
-/** Emails the paid invoice once (this server never sends the same one twice at the same time). */
+/**
+ * Emails the paid invoice once, through the one invoice email path (InvoiceEmailService), which
+ * claims the invoice so no two sends run at the same time, records the result on the invoice for
+ * the admin console, and marks the proforma emailed.
+ */
 async function emailPaidInvoice(proformaId: string): Promise<void> {
-  if (emailing.has(proformaId)) return;
-  emailing.add(proformaId);
-  try {
-    const pf = await prisma.proformaInvoice.findUnique({ where: { id: proformaId }, include: { taxInvoice: true } });
-    if (!pf?.taxInvoice || pf.taxInvoiceEmailedAt) return;
-    const built = await taxInvoicePdf(pf.taxInvoice.id);
-    if (!built) return;
-    const isTax = Boolean(pf.taxInvoice.sellerGstin);
-    const r = await sendInvoiceEmail({
-      to: pf.buyerEmail,
-      subject: `${isTax ? 'Tax invoice' : 'Invoice'} ${built.number}: payment received`,
-      paragraphs: [
-        `Dear ${pf.buyerName},`,
-        `Thank you. We received your payment of ₹ ${formatPaise(pf.totalPaise)} for proforma ${pf.number}.`,
-        `Your ${isTax ? 'GST tax invoice' : 'invoice'} ${built.number} is attached.`,
-      ],
-      replyTo: (pf.sellerSnapshot as any)?.email || null,
-      attachment: { filename: `${built.number}.pdf`, content: built.pdf },
-    });
-    if (r.sent) await prisma.proformaInvoice.update({ where: { id: pf.id }, data: { taxInvoiceEmailedAt: new Date() } });
-  } finally {
-    emailing.delete(proformaId);
-  }
+  const pf = await prisma.proformaInvoice.findUnique({ where: { id: proformaId }, select: { id: true, taxInvoiceEmailedAt: true, taxInvoice: { select: { id: true } } } });
+  if (!pf?.taxInvoice || pf.taxInvoiceEmailedAt) return;
+  const r = await emailInvoice(pf.taxInvoice.id);
+  // Already emailed (e.g. resent from the console): the proforma only needs to know.
+  if (r.outcome === 'already_sent') await prisma.proformaInvoice.update({ where: { id: pf.id }, data: { taxInvoiceEmailedAt: new Date() } });
 }
 
 /** Offline payment (bank transfer, UPI outside Razorpay, cheque, cash): owner/admin/finance, audited. */
@@ -787,10 +773,31 @@ export async function listTaxInvoices(f: { q?: string; page?: number }) {
     prisma.invoice.count({ where }),
     prisma.invoice.findMany({
       where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE,
-      select: { id: true, invoiceNumber: true, userId: true, buyerName: true, buyerCompany: true, buyerEmail: true, buyerGstin: true, amountInr: true, gstAmountInr: true, sellerGstin: true, status: true, createdAt: true, paymentMethod: true, proforma: { select: { id: true, number: true } } },
+      select: { id: true, invoiceNumber: true, userId: true, buyerName: true, buyerCompany: true, buyerEmail: true, buyerGstin: true, amountInr: true, gstAmountInr: true, sellerGstin: true, status: true, createdAt: true, paymentMethod: true, planKey: true, planName: true, emailStatus: true, emailedAt: true, emailError: true, proforma: { select: { id: true, number: true } } },
     }),
   ]);
   return { total, page, pageSize: PAGE_SIZE, rows };
+}
+
+/**
+ * Staff: email an issued invoice (again) to the buyer, or to another address given. Audited, sent
+ * through the one invoice email path, so the console shows the result on the invoice.
+ */
+export async function resendTaxInvoiceEmail(id: string, input: any, ctx: InvCtx) {
+  const inv = await prisma.invoice.findUnique({ where: { id }, select: { id: true, invoiceNumber: true, userId: true, buyerEmail: true } });
+  if (!inv) throw new InvoicingError(404, 'NOT_FOUND', 'Invoice not found.');
+  const given = input?.email === undefined || input?.email === null || input?.email === '' ? null : text(input.email, 'Email', 200, true);
+  const to = String(given || inv.buyerEmail || '').trim().toLowerCase();
+  if (!EMAIL_RE.test(to)) throw invalid('The email address is not valid.');
+  const r = await emailInvoice(id, { force: true, to });
+  if (r.outcome === 'not_found') throw new InvoicingError(404, 'NOT_FOUND', 'Invoice not found.');
+  if (r.outcome === 'busy') throw new InvoicingError(409, 'BUSY', 'This invoice is being emailed right now. Try again in a minute.');
+  await withAudit(
+    { ...ctx, action: 'invoices:tax_invoice_email', targetType: 'Invoice', targetId: id, customerId: inv.userId, reason: `Invoice ${inv.invoiceNumber} emailed to ${to}` },
+    async () => ({ result: null, after: { to, outcome: r.outcome, ...(r.error ? { error: r.error } : {}) } }),
+  );
+  if (r.outcome === 'failed') throw new InvoicingError(502, 'EMAIL_FAILED', r.error || 'The email could not be sent.');
+  return prisma.invoice.findUnique({ where: { id }, select: { id: true, emailStatus: true, emailedAt: true, emailError: true } });
 }
 
 /** Options for the form: sellable plans for the chosen customer, states, seller readiness. */

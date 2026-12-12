@@ -71,7 +71,21 @@ export interface TaxInvoiceRow {
   status: string;
   createdAt: string;
   paymentMethod: string | null;
+  planKey?: string;
+  planName?: string;
+  /** pending | sending | sent | failed | not_sent (issued before invoices were emailed automatically) */
+  emailStatus?: string | null;
+  emailedAt?: string | null;
+  emailError?: string | null;
   proforma: { id: string; number: string } | null;
+}
+
+/** What the "Emailed" column says for an issued invoice. */
+export function invoiceEmailLabel(r: Pick<TaxInvoiceRow, 'emailStatus' | 'emailedAt'>): { label: string; tone: 'ok' | 'wait' | 'bad' | 'none' } {
+  if (r.emailedAt || r.emailStatus === 'sent') return { label: 'Emailed', tone: 'ok' };
+  if (r.emailStatus === 'failed') return { label: 'Not sent', tone: 'bad' };
+  if (r.emailStatus === 'pending' || r.emailStatus === 'sending') return { label: 'Sending', tone: 'wait' };
+  return { label: 'Not emailed', tone: 'none' };
 }
 
 export interface FormOptions {

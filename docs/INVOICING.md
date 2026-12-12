@@ -62,6 +62,22 @@ paid ──► tax invoice issued in the same database transaction as the paymen
 - **A reconcile job** asks Razorpay about every sent proforma that has a link. It catches a missed webhook and also finishes any paid document whose tax invoice or email did not complete.
 - **CRM:** "Request invoice → approve" creates a proforma. The four-eyes rule, the server price and the discount cap are unchanged. The deal still moves to Won when the payment-link row turns paid.
 
+## Website payments: invoice emailed and shown in the console (owner 2026-12-12)
+Owner request: "even when client makes the payment directly through billing section, once the payment is confirmed, the decided features and credits get added to client's account, send them tax invoice as well on their email, and record the same thing on admin console".
+- **Every confirmed website payment has an invoice.** A plan bought in Billing (checkout confirm, webhook, or the 15-minute reconcile, whichever comes first) runs the one fulfilment path: payment record, minutes, plan tier and validity, and the invoice in one transaction. A phone-number payment now also gets an invoice (line "Phone number", no minutes), written in the same transaction as its payment record. Before this change number payments had no invoice.
+- **The invoice stores** the seller details as printed (`seller_snapshot`), the payment method (`razorpay`) and the Razorpay payment id as the payment reference.
+- **Emailing:**
+  - After the payment commits, the invoice PDF is emailed to the account email, in the background so the payment answer (and the Razorpay webhook's 5 s limit) never waits for it. `InvoiceEmailService` is the one email path; paid proformas use it too.
+  - A send first claims the invoice in the database, so the same invoice is never emailed twice at once, even from several servers.
+  - Each result is written on the invoice: `email_status` (pending, sending, sent, failed, not_sent), `emailed_at`, `email_error`, `email_attempts`.
+  - **Retries:** the 15-minute reconcile job retries unsent invoices from the last 7 days, at most 5 tries each, and only while email is configured (`RESEND_API_KEY`).
+  - Invoices issued before this change are marked `not_sent` by the migration and are never emailed automatically.
+- **Admin console** (Invoices, Issued invoices):
+  - Every invoice shows what it was for ("Website · Starter plan", "Website · phone number" or "From PI-…").
+  - An **Emailed** column shows Emailed (with the time), Sending, Not sent (with the reason) or Not emailed.
+  - **Email / Resend** (owner, admin and finance, `invoices:create`) emails it to the buyer after a confirmation. `POST /api/v2/admin/invoicing/tax-invoices/:id/email` also accepts another address in `{ email }`. It is audited (`invoices:tax_invoice_email`), and a failed send is shown, not hidden.
+- **Tests:** `server/scripts/test_invoice_email.js` (E1–E8) and `Frontend/e2e-admin/invoices.spec.ts`.
+
 ## Seller details
 These are stored in `admin_settings` under the key `invoice_seller`: legal name, address, state, GSTIN, PAN, email, phone, bank details for offline payments, default SAC and payment terms. Only the owner can edit them. `COMPANY_GSTIN` (env) stays as the fallback GSTIN.
 

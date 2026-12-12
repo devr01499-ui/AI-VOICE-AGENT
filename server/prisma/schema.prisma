@@ -1330,6 +1330,13 @@ model Invoice {
   /// razorpay | bank_transfer | upi | cheque | cash
   paymentMethod        String?  @map("payment_method")
   paymentReference     String?  @map("payment_reference")
+  /// Emailing the invoice to the buyer: pending | sending | sent | failed | not_sent (issued before
+  /// invoices were emailed automatically, 2026-12-12). docs/INVOICING.md.
+  emailStatus          String?   @map("email_status")
+  emailedAt            DateTime? @map("emailed_at")
+  emailError           String?   @map("email_error")
+  emailAttempts        Int       @default(0) @map("email_attempts")
+  emailLastAttemptAt   DateTime? @map("email_last_attempt_at")
   createdAt            DateTime @default(now()) @map("created_at")
 
   user               User?               @relation(fields: [userId], references: [id], onDelete: Cascade)

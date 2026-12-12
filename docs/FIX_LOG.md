@@ -1412,3 +1412,45 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
 - **Tests:** `server/scripts/test_owner_number_cost.js` (`npm run test:owner-number-cost`, in `test:security`): 0/2 on the old code, 2/2 now. e2e `Frontend/e2e/owner-number-cost.spec.ts` (3/3): exact figures, phone layout, and a customer sees nothing.
 - **Proof:** `docs/proof/owner-number-cost-1440.png`, `docs/proof/owner-number-cost-390.png`.
 - **Noted, not changed:** customers' browsers already receive the raw `setup_fee` and `monthly_fee` in the search answer, unchanged since before; the screen does not show them for standard-network numbers. Also, `getNumberDetails` (used for the purchase price) calls an inventory-by-id path the docs do not list, then falls back to the first 100 inventory numbers.
+
+## Website payments: invoice emailed to the customer and recorded on the admin console (owner request 2026-12-12)
+- **Request:** "even when client makes the payment directly through billing section, once the payment is confirmed, the decided features and credits get added to client's account, send them tax invoice as well on their email, and record the same thing on admin console".
+- **Found (root cause):**
+  1. Plan payments made in Billing already credited minutes, set the plan and wrote an invoice row in one transaction (`fulfillPlanPurchase`). But only paid proformas were ever emailed, so website buyers never received their invoice.
+  2. Phone-number payments wrote a payment record and **no invoice at all** (`BillingService.redeemNumberPayment`).
+  3. Website invoice rows had no seller snapshot, payment method or payment reference, so the PDF fell back to today's seller details.
+  4. The admin "Issued invoices" list had no way to see whether a customer was emailed, and no way to send it again.
+- **Change:**
+  - Additive migration `20261212150000_invoice_email_status` adds the invoice columns `email_status`, `emailed_at`, `email_error`, `email_attempts` and `email_last_attempt_at`.
+    - Backfill: proforma invoices already emailed are marked `sent`. Every other existing invoice is marked `not_sent`, so no old invoice is emailed unexpectedly.
+    - The same SQL is in `deploy_schema_sync.js` `COMPANION_DATA` for the Render build.
+  - New `server/src/services/InvoiceEmailService.ts` is the one invoice email path:
+    - it claims the invoice in the database first, so there is never a double send, even across servers;
+    - it attaches the PDF and records the result on the invoice;
+    - `emailPendingInvoices` retries unsent invoices from the last 7 days, at most 5 tries, and only while email is configured. It runs in the existing 15-minute reconcile tick.
+  - `fulfillPlanPurchase` starts the email in the background after the payment commits. This covers checkout, webhook, reconcile and admin plan links. A caller's own invoice (paid proformas) keeps its own email, which now goes through the same service.
+  - `redeemNumberPayment` writes the payment record and an invoice (line "Phone number", 0 minutes) in one transaction, then emails it.
+  - Website invoices now store `seller_snapshot`, `payment_method = razorpay` and the payment id as `payment_reference`.
+  - New admin route `POST /api/v2/admin/invoicing/tax-invoices/:id/email` (`invoices:create`, per-staff limiter):
+    - it can send to the buyer or to another address;
+    - it is audited as `invoices:tax_invoice_email`;
+    - a failed send returns 502 with the reason.
+  - Admin console, Invoices > Issued invoices: a new "Emailed" column (Emailed with time / Sending / Not sent with the reason / Not emailed), a purchase label (Website · Starter plan, Website · phone number, From PI-…), and an Email / Resend button with a confirmation.
+- **Files:**
+  - `server/prisma/schema.prisma` and the migration
+  - `server/scripts/deploy_schema_sync.js`
+  - `server/src/services/{InvoiceEmailService,InvoiceService,PlanFulfillmentService,BillingService,PaymentReconciliationService}.ts`
+  - `server/src/admin/invoicing/{email,proforma}.ts`
+  - `server/src/routes/adminInvoicing.ts`
+  - `Admin/src/lib/invoicing.ts`, `Admin/src/pages/InvoicesPage.tsx`
+  - `docs/INVOICING.md`
+- **Tests:**
+  - `server/scripts/test_invoice_email.js` (`npm run test:invoice-email`, in `test:security`) passes 8/8. On the old code it cannot pass: no email is sent, number payments have no invoice, and the route and columns do not exist.
+  - `test_invoicing.js` I5 now expects the website purchase's own email (14/14).
+  - Regression: billing 21/21, number entitlement 9/9, admin sales 17/17, admin panel 17/17, plan lifecycle 6/6, schema sync 4/4, audit batch 3/4.
+  - Admin e2e `Frontend/e2e-admin/invoices.spec.ts` gains the Emailed column, Resend with confirmation, and a check that sales has no Email button.
+  - `prisma migrate diff` (migrated DB vs schema) is empty.
+- **Verified here vs not:**
+  - Verified with a stubbed email transport and stubbed Razorpay: everything above.
+  - **Not verifiable here:** a real email arriving at a real inbox. That needs `RESEND_API_KEY` on Render (owner step).
+  - **Behaviour to know:** a phone-number payment is invoiced and emailed when the payment is confirmed, even if the number then cannot be set up. Such a payment already becomes a case on the admin Payments page; the owner's refund marks the invoice refunded. A credit note is still an open item (`docs/INVOICING.md`).

@@ -3,6 +3,7 @@ import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { MinutesService } from './MinutesService';
 import { InvoiceService } from './InvoiceService';
+import { emailInvoiceInBackground } from './InvoiceEmailService';
 import { PLAN_CONFIG, PLAN_VALIDITY_DAYS } from '../config/plans';
 
 export interface FulfillPlanPurchaseParams {
@@ -91,7 +92,11 @@ export async function fulfillPlanPurchase(params: FulfillPlanPurchaseParams) {
   // The browser confirmation and the Razorpay webhook can arrive at the same moment; the loser of
   // that race hits the unique orderId/paymentId constraint and is answered idempotently below.
   try {
-    return await runFulfillment();
+    const result = await runFulfillment();
+    // Email the invoice once the payment is committed (a caller's own invoice, e.g. a paid proforma,
+    // is emailed by that caller). Never delays the payment answer; the reconcile job retries failures.
+    if (!params.issueInvoice && !result.isIdempotent && 'invoice' in result) emailInvoiceInBackground((result.invoice as { id?: string }).id);
+    return result;
   } catch (err: any) {
     if (err?.code !== 'P2002') throw err;
     const existing = await prisma.paymentTransaction.findFirst({ where: { OR: [{ orderId }, { paymentId }] } });
@@ -194,6 +199,7 @@ export async function fulfillPlanPurchase(params: FulfillPlanPurchaseParams) {
           planKey,
           planName,
           minutesCredited: addedMinutes,
+          paymentReference: paymentId,
         },
         tx
       );

@@ -32,7 +32,17 @@ const OPTIONS = {
   gstRate: 18,
 };
 
-async function openInvoices(page: Page, permissions: string[], role = 'owner') {
+const taxRow = (extra: object = {}) => ({
+  id: 'inv-1', invoiceNumber: 'CLR-FY26-27-0042', userId: CUSTOMER.id, buyerName: 'Asha Rao', buyerCompany: 'Sunrise Dental', buyerEmail: CUSTOMER.email, buyerGstin: null,
+  amountInr: 21519, gstAmountInr: 3282.56, sellerGstin: null, status: 'paid', createdAt: '2026-12-02T07:00:00Z', paymentMethod: 'bank_transfer',
+  planKey: 'growth', planName: 'Growth', emailStatus: 'sent', emailedAt: '2026-12-02T07:01:00Z', emailError: null as string | null,
+  proforma: { id: PF_ID, number: 'PI-FY26-27-0007' } as { id: string; number: string } | null,
+  ...extra,
+});
+let taxRows: ReturnType<typeof taxRow>[] = [];
+
+async function openInvoices(page: Page, permissions: string[], role = 'owner', rows = [taxRow()]) {
+  taxRows = rows;
   await signInAsStaff(page);
   const calls: Array<{ method: string; path: string; body: any }> = [];
   let current = proforma();
@@ -63,7 +73,13 @@ async function openInvoices(page: Page, permissions: string[], role = 'owner') {
       return json(current);
     }
     if (p === '/invoicing/tax-invoices') {
-      return json({ total: 1, page: 1, pageSize: 25, rows: [{ id: 'inv-1', invoiceNumber: 'CLR-FY26-27-0042', userId: CUSTOMER.id, buyerName: 'Asha Rao', buyerCompany: 'Sunrise Dental', buyerEmail: CUSTOMER.email, buyerGstin: null, amountInr: 21519, gstAmountInr: 3282.56, sellerGstin: null, status: 'paid', createdAt: '2026-12-02T07:00:00Z', paymentMethod: 'bank_transfer', proforma: { id: PF_ID, number: 'PI-FY26-27-0007' } }] });
+      return json({ total: taxRows.length, page: 1, pageSize: 25, rows: taxRows });
+    }
+    const resend = p.match(/^\/invoicing\/tax-invoices\/([^/]+)\/email$/);
+    if (resend && req.method() === 'POST') {
+      const row = taxRows.find((r) => r.id === resend[1])!;
+      Object.assign(row, { emailStatus: 'sent', emailedAt: '2026-12-12T10:00:00Z', emailError: null });
+      return json({ id: row.id, emailStatus: 'sent', emailedAt: row.emailedAt, emailError: null });
     }
     return json([]);
   });
@@ -143,6 +159,9 @@ test('tax invoice list, roles: sales views but cannot create; phone width has no
   await expect(page.getByText('CLR-FY26-27-0042')).toBeVisible();
   await expect(page.getByText('From PI-FY26-27-0007')).toBeVisible();
   await expect(page.getByText('Invoice (no GST)')).toBeVisible();
+  await expect(page.getByTestId('email-status-CLR-FY26-27-0042')).toContainText('Emailed');
+  // Sales cannot email invoices (invoices:create).
+  await expect(page.getByRole('button', { name: /Email CLR-/ })).toHaveCount(0);
   // Detail: sales sees PDFs but no send / payment buttons.
   await page.getByRole('tab', { name: 'Proforma invoices' }).click();
   await page.getByRole('button', { name: 'PI-FY26-27-0007' }).click();
@@ -151,4 +170,35 @@ test('tax invoice list, roles: sales views but cannot create; phone width has no
   await expect(detail.getByRole('button', { name: /Send/ })).toHaveCount(0);
   await expect(detail.getByRole('button', { name: 'Record offline payment' })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test('issued invoices: website purchases show whether the customer was emailed; owner can email one again', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const calls = await openInvoices(page, OWNER_PERMS, 'owner', [
+    taxRow({ id: 'inv-web', invoiceNumber: 'CLR-FY26-27-0050', planKey: 'starter', planName: 'Starter', amountInr: 3799, paymentMethod: 'razorpay', proforma: null, emailStatus: 'sent', emailedAt: '2026-12-12T09:00:00Z' }),
+    taxRow({ id: 'inv-num', invoiceNumber: 'CLR-FY26-27-0051', planKey: 'phone_number', planName: 'Phone number', amountInr: 499, paymentMethod: 'razorpay', proforma: null, emailStatus: 'failed', emailedAt: null, emailError: 'The email could not be sent. Download the PDF and send it yourself, or try again.' }),
+    taxRow({ id: 'inv-old', invoiceNumber: 'CLR-FY26-27-0012', planKey: 'starter', planName: 'Starter', amountInr: 3799, paymentMethod: 'razorpay', proforma: null, emailStatus: 'not_sent', emailedAt: null }),
+  ]);
+  await expect(page.getByRole('heading', { name: 'Invoices' })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('tab', { name: 'Issued invoices' }).click();
+  await expect(page.getByText('Website · Starter plan').first()).toBeVisible();
+  await expect(page.getByText('Website · phone number')).toBeVisible();
+  await expect(page.getByTestId('email-status-CLR-FY26-27-0050')).toContainText('Emailed');
+  await expect(page.getByTestId('email-status-CLR-FY26-27-0051')).toContainText('Not sent');
+  await expect(page.getByTestId('email-status-CLR-FY26-27-0051')).toContainText('could not be sent');
+  await expect(page.getByTestId('email-status-CLR-FY26-27-0012')).toContainText('Not emailed');
+  await expect(page.getByRole('button', { name: 'Email CLR-FY26-27-0050 to the buyer' })).toHaveText(/Resend/);
+  await page.screenshot({ path: path.join(PROOF, 'invoices-issued-email-1440.png') });
+
+  // Confirm first; cancelling sends nothing.
+  page.once('dialog', (d) => d.dismiss());
+  await page.getByRole('button', { name: 'Email CLR-FY26-27-0051 to the buyer' }).click();
+  await page.waitForTimeout(300);
+  expect(calls.filter((c) => c.path.endsWith('/email')).length).toBe(0);
+  page.once('dialog', (d) => { expect(d.message()).toContain(CUSTOMER.email); d.accept(); });
+  await page.getByRole('button', { name: 'Email CLR-FY26-27-0051 to the buyer' }).click();
+  await expect(page.getByText(`Invoice CLR-FY26-27-0051 emailed to ${CUSTOMER.email}.`)).toBeVisible();
+  await expect(page.getByTestId('email-status-CLR-FY26-27-0051')).toContainText('Emailed');
+  const post = calls.find((c) => c.method === 'POST' && c.path === '/api/v2/admin/invoicing/tax-invoices/inv-num/email')!;
+  expect(post).toBeTruthy();
 });

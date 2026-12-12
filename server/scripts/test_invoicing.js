@@ -218,6 +218,8 @@ async function main() {
       assert.strictEqual((await prisma.proformaInvoice.findUnique({ where: { id: pf1.id } })).status, 'sent', 'wrong amount: not paid');
       // A website purchase in between: one shared CLR- series.
       const web = await fulfillPlanPurchase({ userId: customer, orderId: `order_web_${RUN}`, paymentId: `pay_web_${RUN}`, planKey: 'starter', source: 'self_serve' });
+      // The website purchase emails its own invoice (owner 2026-12-12) before the proforma payment.
+      await waitFor(async () => mails.some((m) => m.attachments[0].filename === `${web.invoice.invoiceNumber}.pdf`));
       const minsBefore = await minutesOf(customer);
       const mailsBefore = mails.length;
       await paidHook(pf.razorpayLinkId, `pay_ok_${RUN}`, pf.totalPaise);
@@ -240,6 +242,7 @@ async function main() {
       await waitFor(async () => Boolean((await prisma.proformaInvoice.findUnique({ where: { id: pf1.id } })).taxInvoiceEmailedAt));
       assert.strictEqual(mails.length, mailsBefore + 1);
       assert.strictEqual(mails[mails.length - 1].attachments[0].filename, `${inv.invoiceNumber}.pdf`);
+      assert.strictEqual((await prisma.invoice.findUnique({ where: { id: inv.id } })).emailStatus, 'sent', 'console shows the proforma invoice emailed');
       // Replay: nothing doubles.
       await paidHook(pf.razorpayLinkId, `pay_ok_${RUN}`, pf.totalPaise);
       assert.strictEqual(await prisma.invoice.count({ where: { proformaId: pf1.id } }), 1);
