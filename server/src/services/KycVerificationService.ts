@@ -1,5 +1,6 @@
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
+import { isPlatformAccount, kycSummary } from '../utils/kycStatus';
 
 export interface KycVerificationResult {
   verified: boolean;
@@ -8,6 +9,8 @@ export interface KycVerificationResult {
   requiredDocs: string[];
   subAccountId?: string;
   isMockSubAccount?: boolean;
+  /** Documents verified, but the carrier has not cleared the account yet (number gate only). */
+  carrierPending?: boolean;
   error?: string;
 }
 
@@ -102,6 +105,34 @@ export function derivePanCategory(panNumber?: string | null): 'personal' | 'comp
 }
 
 /**
+ * The carrier's business_type for a PAN whose 4th character fixes the entity without guessing
+ * (Vobiz docs, sub-accounts/kyc/overview: individual, proprietorship and huf need PAN + Aadhaar).
+ * 'P' is a person: 'individual' (a proprietor also files under a personal PAN; the carrier asks the
+ * same documents, so an existing 'proprietorship' is kept). 'H' is a Hindu Undivided Family: 'huf'.
+ * Company categories are never mapped: 'C' or 'F' alone cannot tell private from public limited or
+ * LLP from partnership, and we never state a legal entity type we do not know.
+ * Works on the stored masked PAN too (maskPan keeps the first four characters).
+ */
+export function carrierBusinessTypeForPan(pan?: string | null): 'individual' | 'huf' | null {
+  if (!pan || typeof pan !== 'string') return null;
+  const clean = pan.trim().toUpperCase();
+  if (!/^[A-Z]{3}[A-Z]/.test(clean)) return null;
+  const fourth = clean.charAt(3);
+  if (fourth === 'P') return 'individual';
+  if (fourth === 'H') return 'huf';
+  return null;
+}
+
+/** True when the carrier's business_type already asks this PAN holder for the right documents. */
+export function carrierBusinessTypeMatches(pan: string | null | undefined, carrierType: unknown): boolean {
+  const wanted = carrierBusinessTypeForPan(pan);
+  if (!wanted) return true; // nothing we may state: leave the carrier's value alone
+  const current = typeof carrierType === 'string' ? carrierType.trim().toLowerCase() : '';
+  if (wanted === 'huf') return current === 'huf';
+  return current === 'individual' || current === 'proprietorship';
+}
+
+/**
  * De-duplicated single source of truth for KYC completeness check across numbers and KYC routes.
  * Branches on sub-account business_type:
  * - individual -> requires PAN + Aadhaar (GST is NOT required)
@@ -179,5 +210,39 @@ export async function checkRequiredKycDocumentsVerified(
     requiredDocs,
     subAccountId: subAccount?.id,
     isMockSubAccount,
+  };
+}
+
+export const CARRIER_PENDING_MESSAGE = 'Your documents are verified. The carrier is finishing its own KYC check, which usually takes a few minutes. You can choose a number as soon as it confirms; there is nothing more to submit.';
+export const CARRIER_FAILED_MESSAGE = 'The carrier could not complete your KYC. Open Settings > Compliance to see which document needs attention, then try again.';
+
+/**
+ * THE gate before a number is paid for or claimed: every required document verified (above) AND the
+ * carrier's own verdict for the account (kyc_calls_blocked false, stored only by
+ * VobizSubAccountService.refreshKyc). Calls are gated on that verdict, so without the second half a
+ * customer could pay for a number the carrier then refuses to call from. The platform owner is the
+ * carrier's main account and is never judged by a sub-account (kycSummary).
+ * When only the carrier is pending, a fresh carrier read is started in the background.
+ */
+export async function checkNumberPurchaseKyc(userId: string): Promise<KycVerificationResult> {
+  const docs = await checkRequiredKycDocumentsVerified(userId);
+  if (!docs.verified) return docs;
+  const [user, sub] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { email: true, accountType: true } }),
+    prisma.vobizSubAccount.findUnique({ where: { userId } }),
+  ]);
+  const summary = kycSummary(sub, isPlatformAccount(user));
+  if (!summary.callsBlocked) return docs;
+  if (summary.status !== 'failed') {
+    void import('./VobizSubAccountService')
+      .then(({ VobizSubAccountService }) => new VobizSubAccountService().refreshKyc(userId, 'number_gate'))
+      .catch((err: unknown) => logger.warn('KYC: background carrier check from the number gate failed', { error: String(err) }));
+  }
+  return {
+    ...docs,
+    verified: false,
+    carrierPending: true,
+    missing: ['Carrier approval'],
+    error: summary.status === 'failed' ? CARRIER_FAILED_MESSAGE : CARRIER_PENDING_MESSAGE,
   };
 }

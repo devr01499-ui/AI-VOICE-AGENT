@@ -436,6 +436,12 @@ export function KycComplianceSettings({ onStatusChange }: { onStatusChange?: (st
         setAadhaarError((res.data as any)?.error || 'DigiLocker verification failed.');
       }
     } catch (err: any) {
+      // The server refuses a DigiLocker session this account did not start last: forget the saved
+      // one, so the page does not retry it on every visit.
+      if (/not your latest one/i.test(String(err?.message || ''))) {
+        try { sessionStorage.removeItem('kyc_access_request_id'); } catch {}
+        setAccessRequestId(null);
+      }
       setAadhaarError(err?.message || 'Verification request failed.');
     } finally {
       setVerifyingDigiLocker(false);

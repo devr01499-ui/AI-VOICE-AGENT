@@ -132,6 +132,8 @@ async function main() {
         for (const [documentType, extra] of [['pan', { panNumber: 'ABCPE1234F' }], ['aadhaar', {}]]) {
           await prisma.kycDocument.create({ data: { userId: u, documentType, status: 'verified', vobizReference: `VER_KYC${crypto.randomBytes(6).toString('hex')}`, ...extra } });
         }
+        // The number gate also needs the carrier's own verdict (calls not blocked).
+        await prisma.vobizSubAccount.create({ data: { userId: u, authId: `SUB_B4R_${uid().slice(0, 8)}`, authToken: 't', kycMode: 'customer_use', kycStatus: 'verified', kycCallsBlocked: false } });
         const numberRef = `num_b4_${uid().slice(0, 8)}`;
         const order = await new BillingService().createNumberPurchaseOrder(u, 499, { provider: 'vobiz', numberRef });
         const paymentId = `pay_${crypto.randomBytes(7).toString('hex')}`;

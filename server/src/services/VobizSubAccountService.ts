@@ -8,6 +8,10 @@ import { ProviderError } from '../types/errors';
 /** kycMode of a local sub-account row that Vobiz says does not exist (never retried). */
 export const SUB_ACCOUNT_MISSING_MODE = 'missing_at_carrier';
 
+/** Sub-account auth id -> time of the last refused business_type update (in-process retry pause). */
+const businessTypeAttempts = new Map<string, number>();
+const BUSINESS_TYPE_RETRY_MS = 6 * 60 * 60 * 1000;
+
 export class VobizSubAccountService {
   private readonly baseUrl: string;
   private readonly masterAuthId: string;
@@ -347,6 +351,43 @@ export class VobizSubAccountService {
   }
 
   /**
+   * Tells the carrier this customer is an individual (or HUF) when their verified PAN says so.
+   * The carrier picks the documents it asks for from the sub-account's business_type (Vobiz docs,
+   * sub-accounts/kyc/overview: individual, proprietorship, huf -> PAN + Aadhaar), and accounts were
+   * created without one, so an individual could pass PAN + Aadhaar here and still be held for
+   * company documents there. Documented: "You can set business_type at creation or later via
+   * Update" (create-subaccount); PUT keeps every field not sent. Company PANs are never mapped
+   * (carrierBusinessTypeForPan). A refusal is logged for the admin and retried at most every 6 hours.
+   * Returns true when the carrier accepted a change.
+   */
+  async syncCarrierBusinessType(sub: { id: string; userId: string; authId: string }, carrierType: unknown): Promise<boolean> {
+    if (this.isMock || sub.authId.startsWith('SA_MOCK_')) return false;
+    const { carrierBusinessTypeForPan, carrierBusinessTypeMatches, isMockVobizReference } = await import('./KycVerificationService');
+    const pan = await prisma.kycDocument.findFirst({ where: { userId: sub.userId, documentType: 'pan', status: 'verified' }, select: { panNumber: true, vobizReference: true } });
+    if (!pan?.panNumber || isMockVobizReference(pan.vobizReference)) return false;
+    if (carrierBusinessTypeMatches(pan.panNumber, carrierType)) return false;
+    const wanted = carrierBusinessTypeForPan(pan.panNumber);
+    if (!wanted) return false;
+    const last = businessTypeAttempts.get(sub.authId);
+    if (last && Date.now() - last < BUSINESS_TYPE_RETRY_MS) return false;
+    businessTypeAttempts.set(sub.authId, Date.now());
+    const res = await fetch(`${this.apiBase()}/accounts/${this.masterAuthId}/sub-accounts/${encodeURIComponent(sub.authId)}`, {
+      method: 'PUT',
+      headers: this.masterHeaders(),
+      body: JSON.stringify({ business_type: wanted }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      logger.error('[ADMIN_ALERT][VOBIZ_BUSINESS_TYPE] carrier refused setting business_type; set it on the carrier dashboard', { userId: sub.userId, subAuthId: sub.authId, wanted, current: typeof carrierType === 'string' ? carrierType : null, status: res.status, body: text.slice(0, 300) });
+      return false;
+    }
+    businessTypeAttempts.delete(sub.authId);
+    logger.info('VobizSubAccountService: carrier business_type set from verified PAN', { userId: sub.userId, subAuthId: sub.authId, wanted, previous: typeof carrierType === 'string' ? carrierType : null });
+    return true;
+  }
+
+  /**
    * THE only writer of a user's KYC state. The customer's KYC page, the admin console's re-check,
    * the 5-minute poll, the carrier webhook and the calling-config sync all come through here, so the
    * customer and the admin console can never disagree. Reads Vobiz's documented status, applies
@@ -377,6 +418,13 @@ export class VobizSubAccountService {
       data = await this.fetchKycStatus(sub.authId);
     }
     if (!data) return null;
+    if (data.kyc_mode === 'customer_use' && data.kyc_calls_blocked !== false
+      && await this.syncCarrierBusinessType(sub, data.business_type).catch((err) => {
+        logger.warn('VobizSubAccountService: business_type sync failed', { userId, error: String(err?.message || err) });
+        return false;
+      })) {
+      data = (await this.fetchKycStatus(sub.authId)) ?? data;
+    }
 
     const v = vobizKycVerdict(data);
     const changed = v.kycStatus !== sub.kycStatus;

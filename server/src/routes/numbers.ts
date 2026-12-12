@@ -14,7 +14,7 @@ import { sensitiveOperationsLimiter } from '../middleware/rateLimiter';
 
 import { requirePaidPlan } from '../middleware/planValidation';
 import { reserveNumberSlot, releaseNumberSlot, NUMBER_SLOT_TAKEN_MESSAGE } from '../services/NumberEntitlementService';
-import { checkRequiredKycDocumentsVerified } from '../services/KycVerificationService';
+import { checkRequiredKycDocumentsVerified, checkNumberPurchaseKyc } from '../services/KycVerificationService';
 import { PlivoService } from '../core/telephony/PlivoService';
 import { NotificationService } from '../services/NotificationService';
 import { reportPaymentIssue } from '../services/PaymentIssueService';
@@ -173,13 +173,14 @@ router.post('/create-order', requireAuth, requireEditor, requirePaidPlan, sensit
   const userId = (req as any).effectiveWorkspaceId || (req as any).userId; // numbers belong to the workspace (audit #11, #89)
   try {
     // Gate on KYC: check every required KycDocument is status: 'verified' before allowing order creation
-    const kycCheck = await checkRequiredKycDocumentsVerified(userId);
+    const kycCheck = await checkNumberPurchaseKyc(userId);
     if (!kycCheck.verified) {
       res.status(403).json({
         success: false,
         error: kycCheck.error,
         kycRequired: true,
         missing: kycCheck.missing,
+        ...(kycCheck.carrierPending ? { carrierPending: true } : {}),
         actionUrl: '/settings',
       });
       return;
@@ -271,13 +272,14 @@ router.post('/purchase', requireAuth, requireEditor, requirePaidPlan, sensitiveO
   }
 
   // Gate on KYC: check every required KycDocument is status: 'verified' before charging or locking
-  const kycCheck = await checkRequiredKycDocumentsVerified(userId);
+  const kycCheck = await checkNumberPurchaseKyc(userId);
   if (!kycCheck.verified) {
     res.status(403).json({
       success: false,
       error: kycCheck.error,
       kycRequired: true,
       missing: kycCheck.missing,
+      ...(kycCheck.carrierPending ? { carrierPending: true } : {}),
       actionUrl: '/settings',
     });
     return;
@@ -476,13 +478,14 @@ router.post('/claim', requireAuth, requireEditor, requirePaidPlan, sensitiveOper
   }
 
   // Gate on KYC: check every required KycDocument is status: 'verified' before claiming or locking
-  const kycCheck = await checkRequiredKycDocumentsVerified(userId);
+  const kycCheck = await checkNumberPurchaseKyc(userId);
   if (!kycCheck.verified) {
     res.status(403).json({
       success: false,
       error: kycCheck.error,
       kycRequired: true,
       missing: kycCheck.missing,
+      ...(kycCheck.carrierPending ? { carrierPending: true } : {}),
       actionUrl: '/settings',
     });
     return;
