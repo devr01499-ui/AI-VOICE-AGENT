@@ -28,6 +28,7 @@ import {
   SquareKanban,
   PanelLeftClose,
   PanelLeftOpen,
+  Trash2,
 } from 'lucide-react';
 import { ReminderPopups } from '../crm/ReminderPopups';
 
@@ -97,6 +98,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ currentPath, onNavigat
     { label: 'Staff Governance', path: '/staff', icon: ShieldCheck, perm: 'staff:manage' },
     { label: 'System Health', path: '/health', icon: Activity, perm: 'metrics:view' },
     { label: 'Audit Logs', path: '/audit-logs', icon: FileText, perm: 'audit:view' },
+    { label: 'Test data cleanup', path: '/cleanup', icon: Trash2, perm: 'data:test_cleanup' },
     { label: 'Settings', path: '/settings', icon: Settings, perm: 'settings:manage' },
   ].filter((item) => !item.perm || hasPermission(item.perm as any));
 

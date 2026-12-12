@@ -28,6 +28,7 @@ import { parsePaymentFilter, paymentSummary, paymentWhere } from '../admin/payme
 import { computedDiscountPercent, createPlanPaymentLink, resolveSellablePlan } from '../admin/planLinks';
 import { adminCrmRouter } from './adminCrm';
 import { adminInvoicingRouter } from './adminInvoicing';
+import { adminCleanupRouter } from './adminCleanup';
 import { carrierBalanceView, saveLowBalanceThreshold } from '../services/CarrierBalanceService';
 import { createSupportLink, SupportViewError, SUPPORT_LINK_TTL_MS } from '../services/SupportViewService';
 import { env } from '../config/env';
@@ -57,6 +58,7 @@ adminRouter.use(adminIpLimiter);
 // Sales CRM (2026-12-01): every route declares its own requireStaff('crm:*') permission.
 adminRouter.use('/crm', adminCrmRouter);
 adminRouter.use('/invoicing', adminInvoicingRouter);
+adminRouter.use('/cleanup', adminCleanupRouter);
 
 // ─── Shared input rules ─────────────────────────
 /** Largest number of minutes one admin action may add or remove. */

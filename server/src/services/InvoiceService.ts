@@ -46,8 +46,14 @@ export function gstSplit(sellerGstin: string | null | undefined, buyerGstin: str
 export async function nextTaxInvoiceNumber(prismaTx: Prisma.TransactionClient): Promise<string> {
   await prismaTx.$executeRawUnsafe('SELECT pg_advisory_xact_lock(hashtext($1))', 'invoice_number_sequence');
   const prefix = `CLR-${financialYearLabel()}-`;
-  const countThisYear = await prismaTx.invoice.count({ where: { invoiceNumber: { startsWith: prefix } } });
-  return `${prefix}${String(countThisYear + 1).padStart(4, '0')}`;
+  // Highest number issued this year + 1 (not a count: after test invoices were deleted a count
+  // would hand out a number that is still in use).
+  const rows = await prismaTx.$queryRawUnsafe<{ n: number | null }[]>(
+    `SELECT MAX(CAST(SUBSTRING("invoice_number" FROM $2::int) AS INTEGER)) AS n FROM "invoices" WHERE "invoice_number" LIKE $1 AND SUBSTRING("invoice_number" FROM $2::int) ~ '^[0-9]+$'`,
+    `${prefix}%`, prefix.length + 1,
+  );
+  const highest = Number(rows[0]?.n) || 0;
+  return `${prefix}${String(highest + 1).padStart(4, '0')}`;
 }
 
 export class InvoiceService {

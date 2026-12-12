@@ -37,7 +37,8 @@ export type PermissionName =
   | 'invoices:view'
   | 'invoices:create'
   | 'invoices:record_payment'
-  | 'invoices:settings';
+  | 'invoices:settings'
+  | 'data:test_cleanup';
 
 export interface StaffUser {
   id: string;

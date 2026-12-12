@@ -19,11 +19,12 @@ import { UsagePage } from './pages/UsagePage';
 import { AiUsagePage } from './pages/AiUsagePage';
 import { LeadsPage } from './pages/SiteChatAdmin';
 import { CrmPage } from './pages/CrmPage';
+import { TestDataCleanup } from './pages/TestDataCleanup';
 import { Login } from './pages/Login';
 import { MfaEnroll } from './pages/MfaEnroll';
 
 const AdminRouter: React.FC = () => {
-  const { user, staff, mfaRequired, accessDenied, error: authError, loading, signOut, recheck } = useAuth();
+  const { user, staff, mfaRequired, accessDenied, error: authError, loading, signOut, recheck, hasPermission } = useAuth();
   const [currentPath, setCurrentPath] = useState<string>('/overview');
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
 
@@ -168,6 +169,8 @@ const AdminRouter: React.FC = () => {
         return <ControlPanel />;
       case '/kyc':
         return <KycList onSelectCustomer={(id) => navigate(`/customers/${id}`)} />;
+      case '/cleanup':
+        return hasPermission('data:test_cleanup') ? <TestDataCleanup /> : <Overview onNavigate={navigate} />;
       default:
         return (
           <div className="bg-slate-100/60 border border-slate-200 rounded-2xl p-8 text-center space-y-3">

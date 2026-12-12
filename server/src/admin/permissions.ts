@@ -42,7 +42,8 @@ export type PermissionName =
   | 'invoices:view'
   | 'invoices:create'
   | 'invoices:record_payment'
-  | 'invoices:settings';
+  | 'invoices:settings'
+  | 'data:test_cleanup';
 
 export const PERMISSION_ROLE_MAP: Record<PermissionName, readonly StaffRole[]> = {
   // Customer & CRM visibility
@@ -106,6 +107,10 @@ export const PERMISSION_ROLE_MAP: Record<PermissionName, readonly StaffRole[]> =
   'invoices:create': ['owner', 'admin', 'finance'],
   'invoices:record_payment': ['owner', 'admin', 'finance'],
   'invoices:settings': ['owner'],
+
+  // Deleting test accounts and test payments (owner request 2026-12-12, docs/TEST_DATA_CLEANUP.md):
+  // permanent, so owner only, typed confirmation, audited.
+  'data:test_cleanup': ['owner'],
 } as const;
 
 /**

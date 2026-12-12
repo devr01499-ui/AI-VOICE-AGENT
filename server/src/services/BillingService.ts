@@ -7,6 +7,7 @@ import { getPlanConfig, PLAN_CONFIG } from '../config/plans';
 import { PlatformConfigService } from './PlatformConfigService';
 import { InvoiceService } from './InvoiceService';
 import { emailInvoiceInBackground } from './InvoiceEmailService';
+import { isVoidedPayment } from './VoidedPaymentService';
 
 /**
  * Payments (Razorpay). Every decision about money is made here, on the server:
@@ -351,6 +352,9 @@ export class BillingService {
     const isSameRedemption = (t: { userId: string; orderId: string; paymentId: string; planName: string } | null) =>
       Boolean(t && t.userId === params.userId && t.orderId === params.orderId && t.paymentId === params.paymentId && t.planName === 'phone_number');
     // Normal retry path: answer from the existing record. The unique constraint below still decides races.
+    if (await isVoidedPayment({ paymentId: params.paymentId, orderId: params.orderId })) {
+      throw new PaymentVerificationError(409, 'Payment has already been redeemed.', 'PAYMENT_ALREADY_REDEEMED');
+    }
     const prior = await prisma.paymentTransaction.findFirst({ where: { OR: [{ orderId: params.orderId }, { paymentId: params.paymentId }] } });
     if (prior) {
       if (isSameRedemption(prior)) return { amountInr, amountPaise: verified.amountPaise, alreadyRedeemed: true };
