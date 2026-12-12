@@ -6,7 +6,7 @@
 import { Router, Response } from 'express';
 import { requireStaff, StaffAuthenticatedRequest } from '../middleware/requireStaff';
 import { logger } from '../utils/logger';
-import { CleanupCtx, CleanupError, customerDeletePreview, deleteCustomerAccount, deleteTestAccounts, deleteTestPayments, listCleanupAccounts, listCleanupPayments } from '../admin/testCleanup';
+import { CleanupCtx, CleanupError, customerDeletePreview, deleteCustomerAccount, deleteTestAccounts, deleteTestPayments, listCleanupAccounts, listCleanupPayments, matchCleanupAccounts } from '../admin/testCleanup';
 
 export const adminCleanupRouter = Router();
 
@@ -29,6 +29,11 @@ adminCleanupRouter.get('/accounts', requireStaff('data:test_cleanup'), async (re
   try {
     res.status(200).json({ success: true, data: await listCleanupAccounts({ filter: req.query.filter === 'all' ? 'all' : 'likely', q: q(req.query.q), page: page(req.query.page) }) });
   } catch (err) { fail(res, err, 'load accounts'); }
+});
+
+// Pasted list of emails -> exactly those accounts (read-only; POST because the list can be long).
+adminCleanupRouter.post('/accounts/match', requireStaff('data:test_cleanup'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  try { res.status(200).json({ success: true, data: await matchCleanupAccounts(req.body || {}) }); } catch (err) { fail(res, err, 'find the accounts'); }
 });
 
 adminCleanupRouter.post('/accounts/delete', requireStaff('data:test_cleanup'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {

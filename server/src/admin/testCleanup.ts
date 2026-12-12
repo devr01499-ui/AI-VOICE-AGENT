@@ -19,7 +19,7 @@ import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { env } from '../config/env';
 import { supabaseAdmin } from '../utils/supabase';
-import { isPlatformAccount } from '../utils/kycStatus';
+import { ADMIN_EMAIL } from '../config/constants';
 import { releaseCarrierNumber, type ReleaseOutcome } from '../services/CarrierNumberReleaseService';
 import { PAYMENT_REVIEW_TYPE, parseIssueMeta } from '../services/PaymentIssueService';
 import type { StaffContext } from '../middleware/requireStaff';
@@ -61,10 +61,29 @@ async function staffEmails(): Promise<Set<string>> {
   return new Set(rows.map((r) => r.email.trim().toLowerCase()));
 }
 
-function protectedReason(u: { email: string; accountType?: string | null }, staff: Set<string>): string | null {
-  if (isPlatformAccount(u)) return 'The platform owner account cannot be deleted.';
-  if (staff.has(String(u.email).trim().toLowerCase())) return 'This email is a staff login for the admin console; it cannot be deleted here.';
+type Holdings = { numbers: number; subAccounts: number };
+
+/**
+ * Accounts that are never deleted. The platform owner is the owner email. Old test scripts also set
+ * accountType 'admin' on throwaway accounts (owner list 2026-12-12: admin_tester_*, zero_admin_*), so an
+ * admin-type account can be deleted, but only while it holds no phone number and no carrier sub-account:
+ * those may be the company's own and must be moved or released first. Unknown holdings = protected.
+ */
+function protectedReason(u: { email: string; accountType?: string | null }, staff: Set<string>, holds?: Holdings): string | null {
+  const email = String(u.email || '').trim().toLowerCase();
+  if (email === String(ADMIN_EMAIL || '').trim().toLowerCase()) return 'The platform owner account cannot be deleted.';
+  if (staff.has(email)) return 'This email is a staff login for the admin console; it cannot be deleted here.';
+  if (u.accountType === 'admin' && (!holds || holds.numbers > 0 || holds.subAccounts > 0)) {
+    return 'Admin-type account that holds a phone number or carrier sub-account (it may be the company\'s). Release the number first.';
+  }
   return null;
+}
+
+/** Up to 500 distinct emails found anywhere in pasted text (a copied Customers page works). */
+export function emailsInText(text: unknown): string[] {
+  if (typeof text !== 'string') return [];
+  const found = text.slice(0, 100_000).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g) || [];
+  return [...new Set(found.map((e) => e.toLowerCase()))].slice(0, 500);
 }
 
 // ── Listing ──────────────────────────────────────────────────────────────────────────────────────
@@ -74,23 +93,50 @@ export async function listCleanupAccounts(f: { filter?: string; q?: string; page
   const where: Prisma.UserWhereInput = f.q
     ? { OR: [{ email: { contains: f.q, mode: 'insensitive' } }, { fullName: { contains: f.q, mode: 'insensitive' } }] }
     : {};
-  const users = await prisma.user.findMany({
-    where, orderBy: { createdAt: 'desc' }, take: 5000,
-    select: { id: true, email: true, fullName: true, accountType: true, accountStatus: true, createdAt: true },
-  });
+  const users = await prisma.user.findMany({ where, orderBy: { createdAt: 'desc' }, take: 5000, select: ACCOUNT_SELECT });
+  const rows = (await accountRows(users)).filter((r) => (onlyLikely ? r.likelyTest && !r.protected : true));
+  const page = Math.max(1, Math.min(200, f.page || 1));
+  return { total: rows.length, page, pageSize: PAGE_SIZE, rows: rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) };
+}
+
+/**
+ * The accounts for a pasted list of emails (owner 2026-12-12: "delete the below users"). Exact email
+ * matches only, protected ones included and flagged; emails with no account are returned as notFound.
+ */
+export async function matchCleanupAccounts(input: any) {
+  const emails = emailsInText(input?.text);
+  if (emails.length === 0) throw new CleanupError(400, 'NO_EMAILS', 'No email addresses found in the pasted text.');
+  const users: Prisma.UserGetPayload<{ select: typeof ACCOUNT_SELECT }>[] = [];
+  for (let i = 0; i < emails.length; i += 100) {
+    users.push(...await prisma.user.findMany({
+      where: { OR: emails.slice(i, i + 100).map((e) => ({ email: { equals: e, mode: 'insensitive' as const } })) },
+      orderBy: { createdAt: 'desc' }, take: 1000, select: ACCOUNT_SELECT,
+    }));
+  }
+  const have = new Set(users.map((u) => u.email.trim().toLowerCase()));
+  return { rows: await accountRows(users), notFound: emails.filter((e) => !have.has(e)) };
+}
+
+const ACCOUNT_SELECT = { id: true, email: true, fullName: true, accountType: true, accountStatus: true, createdAt: true } satisfies Prisma.UserSelect;
+
+async function accountRows(users: Prisma.UserGetPayload<{ select: typeof ACCOUNT_SELECT }>[]) {
   const ids = users.map((u) => u.id);
   const staff = await staffEmails();
-  const [profiles, pays, numbers, calls] = await Promise.all([
+  const [profiles, pays, numbers, calls, vobiz, plivo] = await Promise.all([
     prisma.customerAdminProfile.findMany({ where: { userId: { in: ids } }, select: { userId: true, tags: true } }),
     prisma.paymentTransaction.groupBy({ by: ['userId'], where: { userId: { in: ids } }, _count: { _all: true }, _sum: { amount: true } }),
     prisma.phoneNumber.groupBy({ by: ['userId'], where: { userId: { in: ids } }, _count: { _all: true } }),
     prisma.call.groupBy({ by: ['userId'], where: { userId: { in: ids } }, _count: { _all: true } }),
+    prisma.vobizSubAccount.findMany({ where: { userId: { in: ids } }, select: { userId: true } }),
+    prisma.plivoSubAccount.findMany({ where: { userId: { in: ids } }, select: { userId: true } }),
   ]);
+  const subOf = new Map<string, number>();
+  for (const r of [...vobiz, ...plivo]) subOf.set(r.userId, (subOf.get(r.userId) || 0) + 1);
   const tagsOf = new Map(profiles.map((p) => [p.userId, p.tags]));
   const payOf = new Map(pays.map((p) => [p.userId, { count: p._count._all, amountInr: Number(p._sum.amount) || 0 }]));
   const numOf = new Map(numbers.map((n) => [n.userId, n._count._all]));
   const callOf = new Map(calls.map((c) => [c.userId, c._count._all]));
-  const rows = users.map((u) => {
+  return users.map((u) => {
     const signals = testSignals({ email: u.email, fullName: u.fullName, tags: tagsOf.get(u.id) });
     return {
       ...u,
@@ -99,11 +145,9 @@ export async function listCleanupAccounts(f: { filter?: string; q?: string; page
       calls: callOf.get(u.id) || 0,
       signals,
       likelyTest: signals.length > 0,
-      protected: protectedReason(u, staff),
+      protected: protectedReason(u, staff, { numbers: numOf.get(u.id) || 0, subAccounts: subOf.get(u.id) || 0 }),
     };
-  }).filter((r) => (onlyLikely ? r.likelyTest && !r.protected : true));
-  const page = Math.max(1, Math.min(200, f.page || 1));
-  return { total: rows.length, page, pageSize: PAGE_SIZE, rows: rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) };
+  });
 }
 
 export async function listCleanupPayments(f: { q?: string; page?: number }) {
@@ -233,7 +277,7 @@ async function deleteOneAccount(userId: string, reason: string, ctx: CleanupCtx,
   });
   const base = { userId, email: user?.email || null, numbersReleased: [] as string[], carrierSubAccounts: [] as { carrier: string; id: string }[] };
   if (!user) return { ...base, outcome: 'skipped', detail: 'Already deleted.' };
-  const blocked = protectedReason(user, staff);
+  const blocked = protectedReason(user, staff, { numbers: user.phoneNumbers.length, subAccounts: (user.vobizSubAccount ? 1 : 0) + (user.plivoSubAccount ? 1 : 0) });
   if (blocked) return { ...base, outcome: 'skipped', detail: blocked };
   if (user.vobizSubAccount?.authId) base.carrierSubAccounts.push({ carrier: 'Vobiz', id: user.vobizSubAccount.authId });
   if (user.plivoSubAccount?.authId) base.carrierSubAccounts.push({ carrier: 'Plivo', id: user.plivoSubAccount.authId });
@@ -376,7 +420,7 @@ export async function customerDeletePreview(userId: string) {
     payments: { count: pay._count._all, amountInr: Number(pay._sum.amount) || 0 },
     numbers, calls, agents,
     carrierSubAccounts: [...(vobiz ? [{ carrier: 'Vobiz', id: vobiz.authId }] : []), ...(plivo ? [{ carrier: 'Plivo', id: plivo.authId }] : [])],
-    protected: protectedReason(user, staff),
+    protected: protectedReason(user, staff, { numbers, subAccounts: (vobiz ? 1 : 0) + (plivo ? 1 : 0) }),
   };
 }
 

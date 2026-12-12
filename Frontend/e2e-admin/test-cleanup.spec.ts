@@ -111,3 +111,54 @@ test('non-owner staff never see the page or the menu item', async ({ page }) => 
   await expect(page.getByText('Test data cleanup')).toHaveCount(0);
   expect(calls.some((c) => c.path.startsWith('/api/v2/admin/cleanup'))).toBe(false);
 });
+
+test('owner pastes a list of emails: exact matches ticked, protected and unknown shown, deleted 25 at a time', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signInAsStaff(page);
+  const ids = Array.from({ length: 30 }, (_, i) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(i).padStart(12, '0')}`);
+  const rows = ids.map((id, i) => account(id, `e2e_test_${i}@claritiyvoice.com`, { accountType: i === 0 ? 'admin' : 'developer', ...(i === 0 ? { protected: 'Admin-type account that holds a phone number or carrier sub-account (it may be the company\'s). Release the number first.' } : {}) }));
+  const deleteBodies: any[] = [];
+  let matchBody: any = null;
+  await page.route('http://localhost:3001/api/v2/admin/**', (route) => {
+    const req = route.request();
+    const p = new URL(req.url()).pathname.replace('/api/v2/admin', '');
+    const json = (data: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data }) });
+    if (p === '/me') return json({ ...STAFF, role: 'owner', permissions: ['customers:view', 'data:test_cleanup'] });
+    if (p === '/cleanup/accounts') return json({ total: 0, page: 1, pageSize: 50, rows: [] });
+    if (p === '/cleanup/accounts/match') { matchBody = req.postDataJSON(); return json({ rows, notFound: ['gone@claritiyvoice.com'] }); }
+    if (p === '/cleanup/accounts/delete') {
+      const b = req.postDataJSON(); deleteBodies.push(b);
+      return json({ deleted: b.userIds.length, results: b.userIds.map((id: string) => ({ userId: id, email: null, outcome: 'deleted', numbersReleased: [], carrierSubAccounts: [] })), carrierSubAccounts: [] });
+    }
+    return json([]);
+  });
+  await page.goto('/cleanup');
+  await expect(page.getByRole('heading', { name: 'Test data cleanup' })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Paste emails' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Paste the accounts to delete' });
+  // Rows copied straight from the Customers page, with a repeated email and noise.
+  const pasted = rows.map((r) => `E2E Test User\n${r.email.toUpperCase()}\ndeveloper\tactive\tnone\n750\nmin remaining\nCustomer 360`).join('\n') + '\ne2e_test_1@claritiyvoice.com\ngone@claritiyvoice.com\nPage 3 of 4 (71 total)';
+  await dlg.getByLabel('Emails').fill(pasted);
+  await expect(dlg.getByText('31 email addresses found.', { exact: false })).toBeVisible();
+  await dlg.getByRole('button', { name: 'Find these accounts' }).click();
+  expect(matchBody.text.split('\n')).toHaveLength(31);
+  const summary = page.getByTestId('pasted-summary');
+  await expect(summary).toContainText('30 of 31 pasted emails have an account here; 1 cannot be deleted');
+  await expect(summary).toContainText('gone@claritiyvoice.com');
+  await expect(page.getByRole('checkbox', { name: 'Select e2e_test_0@claritiyvoice.com' })).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: 'Select e2e_test_5@claritiyvoice.com' })).toBeChecked();
+  await page.getByRole('checkbox', { name: 'Select e2e_test_5@claritiyvoice.com' }).uncheck();
+  await page.screenshot({ path: path.join(PROOF, 'cleanup-pasted-1440.png') });
+  await page.getByRole('button', { name: 'Delete 28 selected' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Delete 28 accounts for good?' });
+  await confirm.getByLabel('Reason (saved in the audit log)').fill('test accounts from the owner list');
+  await confirm.getByLabel('Type DELETE to confirm').fill('DELETE');
+  await confirm.getByRole('button', { name: 'Delete for good' }).click();
+  await expect(page.getByText('28 accounts deleted.')).toBeVisible();
+  expect(deleteBodies.map((b) => b.userIds.length)).toEqual([25, 3]);
+  expect(deleteBodies.flatMap((b) => b.userIds)).not.toContain(ids[5]);
+  expect(deleteBodies.flatMap((b) => b.userIds)).not.toContain(ids[0]);
+  // What is left in the pasted list: the protected one and the unticked one.
+  await expect(page.getByText('e2e_test_5@claritiyvoice.com')).toBeVisible();
+  await expect(page.getByText('e2e_test_7@claritiyvoice.com')).toHaveCount(0);
+});
