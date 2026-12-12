@@ -335,10 +335,10 @@ async function main() {
       for (const role of ['owner', 'admin']) assert.strictEqual(hasPermission(role, 'customers:delete'), true, role);
       for (const role of ['finance', 'sales', 'support']) assert.strictEqual(hasPermission(role, 'customers:delete'), false, role);
       const u = await newUser(`ravi.${RUN}@acme.in`);
-      const pv = await call(handlerOf(adminCustomerDeleteRouter, 'get', '/customers/:id/delete-preview'), { params: { id: u }, staff: OWNER });
+      const pv = await call(handlerOf(adminCustomerDeleteRouter, 'get', '/:id/delete-preview'), { params: { id: u }, staff: OWNER });
       assert.strictEqual(pv.statusCode, 200);
       assert.strictEqual(pv.body.data.email, `ravi.${RUN}@acme.in`);
-      const del = handlerOf(adminCustomerDeleteRouter, 'post', '/customers/:id/delete');
+      const del = handlerOf(adminCustomerDeleteRouter, 'post', '/:id/delete');
       const bad = await call(del, { params: { id: u }, body: { confirmEmail: 'x@y.z', reason: 'closing it' }, staff: OWNER });
       assert.strictEqual(bad.statusCode, 400);
       assert.strictEqual(bad.body.error, 'CONFIRM_REQUIRED');
@@ -348,7 +348,7 @@ async function main() {
       assert.strictEqual(okRes.statusCode, 200, JSON.stringify(okRes.body));
       assert.strictEqual(okRes.body.data.outcome, 'deleted');
       assert.strictEqual(await prisma.user.count({ where: { id: u } }), 0);
-      for (const p of ['/customers/:id/delete-preview', '/customers/:id/delete']) {
+      for (const p of ['/:id/delete-preview', '/:id/delete']) {
         const layer = adminCustomerDeleteRouter.stack.find((l) => l.route && l.route.path === p);
         assert.ok(layer.route.stack.length >= 2, `requireStaff guards ${p}`);
       }

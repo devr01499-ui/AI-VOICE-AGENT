@@ -59,7 +59,7 @@ adminRouter.use(adminIpLimiter);
 adminRouter.use('/crm', adminCrmRouter);
 adminRouter.use('/invoicing', adminInvoicingRouter);
 adminRouter.use('/cleanup', adminCleanupRouter);
-adminRouter.use(adminCustomerDeleteRouter);
+adminRouter.use('/customers', adminCustomerDeleteRouter);
 
 // ─── Shared input rules ─────────────────────────
 /** Largest number of minutes one admin action may add or remove. */
