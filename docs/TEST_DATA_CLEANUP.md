@@ -46,6 +46,16 @@ Admin console → **Test data cleanup** (`/cleanup`). Only the owner sees it: th
 ## Invoice numbers
 The next tax invoice number is now the highest number issued this financial year + 1. It used to be a count, which after a deletion would have handed out a number that is still in use. Deleted invoices leave gaps in the series (see COMPLIANCE_NOTES).
 
+## Paste a list of emails (owner list 2026-12-12)
+- Test accounts → **Paste emails**. Paste plain emails, or rows copied straight from the Customers page; every email address in the text is picked up (at most 500).
+- **Find these accounts** shows exactly those accounts (exact email match, nothing else) in a **Pasted list** view. The ones that can be deleted are ticked, so check the list and untick any to keep. Protected accounts show why, and emails with no account are listed as "No account".
+- Delete as usual (reason + DELETE). More than 25 accounts are sent 25 at a time; keep the page open until it says how many were deleted.
+- API: `POST /api/v2/admin/cleanup/accounts/match` `{ text }` (read-only).
+
+## Which accounts can never be deleted
+- The platform owner account (the owner email) and any email that is a staff login.
+- An account with plan type "admin" that holds a phone number or a carrier sub-account: it may be the company's own. Old test scripts marked throwaway accounts as "admin" (`admin_tester_*`, `zero_admin_*`); those can be deleted once they hold no number. Before 2026-12-12 every admin-type account was refused.
+
 ## Delete user on a customer's page
 Owner request (2026-12-12): "in admin console give me delete user button in customers, once admin clicks on delete user, the data will be deleted completely".
 - Customers → open a customer → **Delete user** (red outline button in the header). Owner and admin roles only (permission `customers:delete`); finance, sales and support do not see it.
@@ -57,5 +67,5 @@ Owner request (2026-12-12): "in admin console give me delete user button in cust
 - API: `GET /api/v2/admin/customers/:id/delete-preview`, `POST /api/v2/admin/customers/:id/delete` `{ confirmEmail, reason, deletePayments }` (`server/src/routes/adminCleanup.ts`, `adminCustomerDeleteRouter`).
 
 ## Tests
-- `server/scripts/test_test_data_cleanup.js` (T1–T10, in `test:security`). T9–T10 cover Delete user.
+- `server/scripts/test_test_data_cleanup.js` (T1–T11, in `test:security`). T9–T10 cover Delete user; T11 the pasted list and the admin-type rule.
 - `Frontend/e2e-admin/test-cleanup.spec.ts`, `Frontend/e2e-admin/customer-delete.spec.ts`.

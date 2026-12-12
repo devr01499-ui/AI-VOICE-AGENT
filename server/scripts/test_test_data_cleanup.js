@@ -18,6 +18,8 @@ require('./lib/testDbGuard.cjs'); // MUST stay first: blocks any non-test databa
  *  T9  Delete one customer (Customers page): preview, typed email, reason, payments tick, protected,
  *      cool-off; then everything gone, payments remembered, audited as customers:delete
  *  T10 Customer delete routes: owner and admin only; json.data envelope; errors mapped
+ *  T11 Pasted emails: exact matches + not found; an admin-type test account with no number can be
+ *      deleted, one holding a number cannot; the owner email stays protected
  *
  * Run: npm run test:test-data-cleanup   (part of npm run test:security)
  */
@@ -30,6 +32,7 @@ const { prisma } = require('../dist/lib/prisma');
 const cleanup = require('../dist/admin/testCleanup');
 const { adminCleanupRouter, adminCustomerDeleteRouter } = require('../dist/routes/adminCleanup');
 const { hasPermission } = require('../dist/admin/permissions');
+const { ADMIN_EMAIL } = require('../dist/config/constants');
 const { fulfillPlanPurchase } = require('../dist/services/PlanFulfillmentService');
 const { BillingService } = require('../dist/services/BillingService');
 const { reportPaymentIssue } = require('../dist/services/PaymentIssueService');
@@ -97,7 +100,9 @@ async function main() {
 
   const testA = await newUser(`e2e-${RUN}@example.org`, { fullName: 'Test Buyer' });
   const realB = await newUser(`asha.rao.${RUN}@gmail.com`, { fullName: 'Asha Rao', seconds: 6000 });
-  const platform = await newUser(`platform-${RUN}@claritiy-owner.in`, { accountType: 'admin', fullName: 'Owner' });
+  // The platform owner is the owner email (test DB: reuse it if another suite made it).
+  const platform = (await prisma.user.findFirst({ where: { email: { equals: ADMIN_EMAIL, mode: 'insensitive' } }, select: { id: true } }))?.id
+    || await newUser(ADMIN_EMAIL, { accountType: 'admin', fullName: 'Owner' });
   const staffLogin = await newUser(ownerStaff.email, { fullName: 'Owner staff login' });
 
   try {
@@ -110,7 +115,8 @@ async function main() {
       const all = await cleanup.listCleanupAccounts({ filter: 'all', q: RUN });
       const byId = new Map(all.rows.map((r) => [r.id, r]));
       assert.ok(byId.get(realB) && !byId.get(realB).likelyTest && !byId.get(realB).protected);
-      assert.ok(/platform owner/.test(byId.get(platform).protected));
+      const owner = (await cleanup.listCleanupAccounts({ filter: 'all', q: ADMIN_EMAIL })).rows.find((r) => r.id === platform);
+      assert.ok(owner && /platform owner/.test(owner.protected), 'owner email protected');
       assert.ok(/staff login/.test(byId.get(staffLogin).protected));
       assert.deepStrictEqual(cleanup.testSignals({ email: 'priya@acme.in', fullName: 'Priya' }), []);
       assert.ok(cleanup.testSignals({ email: 'rohit+test@gmail.com' }).length > 0);
@@ -352,6 +358,39 @@ async function main() {
         const layer = adminCustomerDeleteRouter.stack.find((l) => l.route && l.route.path === p);
         assert.ok(layer.route.stack.length >= 2, `requireStaff guards ${p}`);
       }
+    });
+    await test('T11 pasted emails: exact matches and not found; admin-type test accounts deletable only without numbers; owner protected', async () => {
+      assert.deepStrictEqual(cleanup.emailsInText('Zero Admin\nZERO_admin_1@Example.org\tfree\nx zero_admin_1@example.org, Page 2 of 4'), ['zero_admin_1@example.org']);
+      const zeroAdmin = await newUser(`zero_admin_${RUN}@claritiyvoice.com`, { accountType: 'admin', fullName: 'Zero Balance Admin' });
+      const adminNum = await newUser(`admin_tester_${RUN}@claritiyvoice.com`, { accountType: 'admin', fullName: 'Founder Master Admin' });
+      const num = `+9183${RUN.replace(/\D/g, '').padEnd(8, '4').slice(0, 8)}`;
+      await prisma.phoneNumber.create({ data: { phoneNumber: num, userId: adminNum, countryCode: 'IN', telephonyProvider: 'vobiz' } });
+      const paste = `Zero Balance Admin
+ZERO_ADMIN_${RUN}@claritiyvoice.com
+admin	active
+0 min remaining
+admin_tester_${RUN}@claritiyvoice.com
+nobody-${RUN}@example.org
+${ADMIN_EMAIL}
+Page 2 of 4 (71 total)`;
+      const m = await cleanup.matchCleanupAccounts({ text: paste });
+      const byId = new Map(m.rows.map((r) => [r.id, r]));
+      assert.strictEqual(m.rows.length, 3, JSON.stringify(m.rows.map((r) => r.email)));
+      assert.strictEqual(byId.get(zeroAdmin).protected, null, 'admin-type test account without numbers can be deleted');
+      assert.ok(/Admin-type account that holds a phone number/.test(byId.get(adminNum).protected), 'admin-type holding a number is protected');
+      assert.ok(/platform owner/.test(byId.get(platform).protected), 'owner email protected');
+      assert.deepStrictEqual(m.notFound, [`nobody-${RUN}@example.org`]);
+      await assert.rejects(cleanup.matchCleanupAccounts({ text: 'no addresses here' }), (e) => e.code === 'NO_EMAILS' && e.status === 400);
+      const route = await call(handlerOf(adminCleanupRouter, 'post', '/accounts/match'), { body: { text: paste }, staff: OWNER });
+      assert.strictEqual(route.statusCode, 200);
+      assert.strictEqual(route.body.data.rows.length, 3);
+      const res = await cleanup.deleteTestAccounts({ userIds: [zeroAdmin, adminNum, platform], ...ok }, ctx);
+      assert.deepStrictEqual(res.results.map((r) => r.outcome), ['deleted', 'skipped', 'skipped']);
+      assert.strictEqual(await prisma.user.count({ where: { id: zeroAdmin } }), 0, 'admin-type test account deleted');
+      assert.strictEqual(await prisma.user.count({ where: { id: { in: [adminNum, platform] } } }), 2, 'protected ones kept');
+      assert.strictEqual(await prisma.phoneNumber.count({ where: { phoneNumber: num } }), 1, 'the number was not touched');
+      assert.ok(!released.includes(num));
+      assert.ok(/Admin-type/.test((await cleanup.customerDeletePreview(adminNum)).protected), 'Delete user refuses it too');
     });
   } finally {
     cleanup.setCleanupSeamsForTests({ release: null, deleteLogin: null, deleteFiles: null });

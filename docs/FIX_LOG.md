@@ -1510,3 +1510,17 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
 - **Was:** approving a CRM invoice request now creates and emails a proforma (feat/admin-invoicing), but the console still said "the payment link was created and sent to the customer by Razorpay", also when the email was not sent.
 - **Changed (wording only, Admin):** the approval message names the proforma number and says plainly when it was NOT emailed (download the PDF from Invoices); the approve dialog and button describe the proforma; the deal page's "invoice requested" note says the customer gets a proforma once it is approved.
 - **Proof:** lint, typecheck, build; test:security exit 0 (admin sales/CRM 17/17, API contract PASS); 25/25 admin browser tests. Nothing referred to the old text.
+
+## Cleanup: paste a list of emails; admin-type test accounts can be deleted (owner list 2026-12-12, fix/cleanup-paste-emails)
+- **Request:** the owner pasted about 57 test accounts from the Customers page and asked for them to be deleted permanently.
+- **Not done by Claude directly:** CLAUDE.md says production data is never touched by Claude, and every key in `.env` is to be treated as compromised and never used. The deletion runs from the owner's admin console, which is audited.
+- **Found:** 10 of the listed accounts have plan type "admin" (`admin_tester_*`, `zero_admin_*`, two `audit_user_a_*`). The cleanup page and Delete user refused every admin-type account as "the platform owner", so the owner could not delete them.
+- **Change:**
+  - The platform owner is now the owner email only.
+  - An admin-type account is deletable while it holds no phone number and no carrier sub-account; one that holds either is still refused, because it may be the company's own.
+  - The cleanup page has **Paste emails**: it picks up every email in the pasted text, matches the accounts exactly and ticks the deletable ones in a "Pasted list" view. Selections over 25 are deleted 25 at a time.
+- **Files:** `server/src/admin/testCleanup.ts`, `server/src/routes/adminCleanup.ts`, `Admin/src/pages/TestDataCleanup.tsx`, tests, docs.
+- **Tests:**
+  - `test_test_data_cleanup.js` 11/11. New T11: email extraction from a pasted Customers page; exact matches and not found; an admin-type test account without a number is deleted; one with a number is refused at both entry points and its number is untouched; the owner email is protected; the match route works. T1, T3 and T9 now use the owner email as the platform account.
+  - Admin e2e `test-cleanup.spec.ts` 4/4. New: paste 31 emails, 30 match, 1 protected, 1 unknown; untick one; 28 deleted in batches of 25 and 3.
+- **Not verifiable here:** the production deletion itself (owner step 73).
