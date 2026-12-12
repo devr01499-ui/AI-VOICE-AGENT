@@ -379,7 +379,7 @@ export const DealRecord: React.FC<CrmViewProps & { dealId: string; onOpenCustome
                 </div>
               ))}
               {canEdit && !pending && (deal.userId ? (
-                <form onSubmit={(e) => { e.preventDefault(); run(() => api.post(`/api/v2/admin/crm/deals/${deal.id}/invoice-requests`, { planKey: invoice.planKey, discountPercent: discount, note: invoice.note || undefined, idempotencyKey: invoice.key }), 'Invoice requested. An owner, admin or finance approves it; then a payment link goes to the customer.').then((ok) => ok && setInvoice({ planKey: invoice.planKey, discountPercent: '0', note: '', key: newRequestKey() })); }} className="grid grid-cols-2 gap-2">
+                <form onSubmit={(e) => { e.preventDefault(); run(() => api.post(`/api/v2/admin/crm/deals/${deal.id}/invoice-requests`, { planKey: invoice.planKey, discountPercent: discount, note: invoice.note || undefined, idempotencyKey: invoice.key }), 'Invoice requested. Once an owner, admin or finance approves it, the customer is emailed a proforma invoice with a payment link.').then((ok) => ok && setInvoice({ planKey: invoice.planKey, discountPercent: '0', note: '', key: newRequestKey() })); }} className="grid grid-cols-2 gap-2">
                   <select aria-label="Plan" value={invoice.planKey} onChange={(e) => setInvoice({ ...invoice, planKey: e.target.value })} className={`${fieldClass} col-span-2`}>
                     {plans.filter((p) => !p.customerUserId || p.customerUserId === deal.userId).map((p) => <option key={p.key} value={p.key}>{p.name} · {inr(p.priceInr)}</option>)}
                   </select>

@@ -1505,3 +1505,8 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
   - Admin e2e `customer-delete.spec.ts` 3/3.
   - Proof: `docs/proof/cleanup/customer-delete-*.png`.
 - **Not verifiable here:** a real deletion against production (Supabase login removal needs `SUPABASE_SERVICE_ROLE_KEY` on Render), and real number release at Vobiz.
+
+## fix/crm-approval-message (2026-12-12, follow-up to feat/admin-invoicing)
+- **Was:** approving a CRM invoice request now creates and emails a proforma (feat/admin-invoicing), but the console still said "the payment link was created and sent to the customer by Razorpay", also when the email was not sent.
+- **Changed (wording only, Admin):** the approval message names the proforma number and says plainly when it was NOT emailed (download the PDF from Invoices); the approve dialog and button describe the proforma; the deal page's "invoice requested" note says the customer gets a proforma once it is approved.
+- **Proof:** lint, typecheck, build; test:security exit 0 (admin sales/CRM 17/17, API contract PASS); 25/25 admin browser tests. Nothing referred to the old text.
