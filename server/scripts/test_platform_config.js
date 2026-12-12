@@ -12,7 +12,7 @@ require('./lib/testDbGuard.cjs'); // MUST stay first: blocks any non-test databa
  *  P7  role caps edited in the panel are enforced; owner caps cannot be edited
  *  P8  assign a plan / extend a plan: correct tier, end date, minutes, once per request
  *  P9  announcements reach every customer's bell and can be removed
- *  P10 public endpoint: live prices + banner, nothing private; admin routes need a reason
+ *  P10 public endpoint: live prices, no banner (removed 2026-12-12), nothing private; admin routes need a reason
  * Run: npm run test:platform-config   (part of npm run test:security)
  */
 const assert = require('assert');
@@ -274,13 +274,15 @@ async function main() {
     assert.ok(!(await NotificationService.getForUser(u)).find((n) => n.message === text), 'gone');
   });
 
-  await test('P10 public endpoint shows live prices and banner only; admin changes need a reason', async () => {
+  await test('P10 public endpoint shows live prices only (the dashboard banner was removed); admin changes need a reason', async () => {
     await PlatformConfigService.updateSwitches({ maintenanceBanner: { enabled: true, message: 'Calls may drop 2-3 AM IST', level: 'warning' } }, ctx('banner'));
     const { publicPlatformRouter } = require('../dist/routes/publicPlatform');
     const r = await call(handlerOf(publicPlatformRouter, 'get', '/platform'));
     assert.strictEqual(r.statusCode, 200);
     const s = JSON.stringify(r.body);
-    assert.strictEqual(r.body.data.banner.message, 'Calls may drop 2-3 AM IST');
+    // Owner 2026-12-12: "remove the banner completely": a stored banner is never published.
+    assert.strictEqual(r.body.data.banner, null);
+    assert.ok(!s.includes('Calls may drop'), 'banner text never reaches visitors');
     assert.strictEqual(r.body.data.plans.find((p) => p.key === 'growth').price, PLAN_CONFIG.growth.price);
     for (const word of ['caps', 'updatedBy', 'outboundPausedMessage', 'email', 'reason']) assert.ok(!s.includes(word), `no ${word}`);
     const noBanner = await PlatformConfigService.updateSwitches({ maintenanceBanner: { enabled: true, message: '' } }, ctx('x y z'));

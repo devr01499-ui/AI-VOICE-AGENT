@@ -360,9 +360,9 @@ export class PlatformConfigService {
         bookingsPerMonth: p.calendarLimits.maxBookingsPerMonth,
         purchasable: p.purchasable !== false,
       })),
-      banner: s.maintenanceBanner.enabled && s.maintenanceBanner.message
-        ? { message: s.maintenanceBanner.message, level: s.maintenanceBanner.level }
-        : null,
+      // The dashboard banner was removed (owner 2026-12-12: "remove the banner completely for now"):
+      // a stored maintenanceBanner switch is kept but never published.
+      banner: null,
       signupsPaused: s.signupsPaused,
       signupsPausedMessage: s.signupsPaused ? s.signupsPausedMessage : null,
       callingPaused: s.outboundCallingPaused,

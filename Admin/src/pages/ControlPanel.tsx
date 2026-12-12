@@ -106,9 +106,6 @@ export const ControlPanel: React.FC = () => {
     if (a.outboundPausedMessage !== b.outboundPausedMessage) out.push('Change the "calling paused" message');
     if (a.signupsPaused !== b.signupsPaused) out.push(b.signupsPaused ? 'PAUSE new sign-ups' : 'Open sign-ups again');
     if (a.signupsPausedMessage !== b.signupsPausedMessage) out.push('Change the "sign-ups paused" message');
-    if (a.maintenanceBanner.enabled !== b.maintenanceBanner.enabled) out.push(b.maintenanceBanner.enabled ? 'Show the banner to every customer' : 'Hide the banner');
-    if (a.maintenanceBanner.message !== b.maintenanceBanner.message) out.push('Change the banner text');
-    if (a.maintenanceBanner.level !== b.maintenanceBanner.level) out.push(`Banner colour: ${b.maintenanceBanner.level}`);
     return out;
   }, [view, switchDraft]);
 
@@ -219,7 +216,7 @@ export const ControlPanel: React.FC = () => {
           {view.switches.signupsPaused && <span className="text-[10px] px-2 py-0.5 rounded bg-amber-600 text-black font-bold">SIGN-UPS PAUSED</span>}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="p-4 rounded-xl bg-white border border-zinc-200 space-y-3 min-w-0">
             <label className="flex items-center justify-between gap-3 text-xs text-black font-semibold">
               <span>Pause all outgoing calls</span>
@@ -227,7 +224,7 @@ export const ControlPanel: React.FC = () => {
             </label>
             <p className="text-[11px] text-zinc-600">Emergency stop: no new outgoing call, campaign call or scheduled call is placed. Calls already in progress continue. Incoming calls are not affected. Paused campaigns resume by themselves when you switch this off.</p>
             <div>
-              <label className={labelClass}>Message customers see</label>
+              <label className={labelClass}>Message customers see when they try to call</label>
               <textarea rows={2} maxLength={300} value={switchDraft.outboundPausedMessage} onChange={(e) => setSwitchDraft({ ...switchDraft, outboundPausedMessage: e.target.value })} className={fieldClass} />
             </div>
           </div>
@@ -244,24 +241,6 @@ export const ControlPanel: React.FC = () => {
             </div>
           </div>
 
-          <div className="p-4 rounded-xl bg-white border border-zinc-200 space-y-3 min-w-0">
-            <label className="flex items-center justify-between gap-3 text-xs text-black font-semibold">
-              <span>Banner on every dashboard</span>
-              <input type="checkbox" checked={switchDraft.maintenanceBanner.enabled} onChange={(e) => setSwitchDraft({ ...switchDraft, maintenanceBanner: { ...switchDraft.maintenanceBanner, enabled: e.target.checked } })} className="h-4 w-4" />
-            </label>
-            <div>
-              <label className={labelClass}>Banner text</label>
-              <textarea rows={2} maxLength={300} value={switchDraft.maintenanceBanner.message} placeholder="e.g. Planned maintenance tonight 2-3 AM IST" onChange={(e) => setSwitchDraft({ ...switchDraft, maintenanceBanner: { ...switchDraft.maintenanceBanner, message: e.target.value } })} className={fieldClass} />
-            </div>
-            <div>
-              <label className={labelClass}>Colour</label>
-              <select value={switchDraft.maintenanceBanner.level} onChange={(e) => setSwitchDraft({ ...switchDraft, maintenanceBanner: { ...switchDraft.maintenanceBanner, level: e.target.value as Switches['maintenanceBanner']['level'] } })} className={fieldClass}>
-                <option value="info">Blue (information)</option>
-                <option value="warning">Amber (warning)</option>
-                <option value="critical">Red (critical)</option>
-              </select>
-            </div>
-          </div>
         </div>
 
         <div className="flex flex-wrap justify-end gap-2">

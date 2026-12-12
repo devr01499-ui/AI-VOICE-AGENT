@@ -7,7 +7,6 @@ import { planDisplayName } from "./lib/planNames";
 import SEO_PAGES_FILE from "./data/seoPages.json";
 const SEO_PAGES = SEO_PAGES_FILE.pages;
 import { Session } from "@supabase/supabase-js";
-import PlatformBanner from "./components/platform/PlatformBanner";
 import { loadLivePlatform, getPlatformState, AUTH_NOTICE_KEY } from "./lib/plans";
 import {
   fetchAgents, fetchAgent, fetchCalls, fetchProfile, createAgent, updateAgent, deleteAgent, 
@@ -6208,7 +6207,6 @@ export default function App() {
           onSuccessRedirect={() => (readPendingPlan() ? openDashboardBilling() : handleNavigate("dashboard"))}
         >
           <DashboardErrorBoundary>
-            <PlatformBanner />
             <DashboardPage session={session!} />
           </DashboardErrorBoundary>
         </ProtectedRoute>
