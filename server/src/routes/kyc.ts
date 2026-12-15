@@ -7,7 +7,8 @@ import { logger } from '../utils/logger';
 import { checkRequiredKycDocumentsVerified, derivePanCategory, isMockVobizReference, shownKycDocumentStatus } from '../services/KycVerificationService';
 import { VobizSubAccountService } from '../services/VobizSubAccountService';
 import { verifyVobizWebhook } from '../middleware/vobizWebhook';
-import { appUrl, cleanLine, emailConfigured, getEmailCompany, sendCustomerEmail } from '../services/email';
+import { emailConfigured, getEmailCompany, sendCustomerEmail } from '../services/email';
+import { kycDocumentEmail, kycStatusEmail } from '../services/email/templates';
 import { logAuditEvent } from '../utils/auditLogger';
 import { sensitiveOperationsLimiter } from '../middleware/rateLimiter';
 import { NotificationService } from '../services/NotificationService';
@@ -194,40 +195,8 @@ export async function notifyUserDocumentStatus(
         return;
       }
 
-      const company = await getEmailCompany();
-      const why = cleanLine(reason, 300);
-      const emailResult = await sendCustomerEmail({
-        to: user.email,
-        subject: isVerified ? `Your ${docName} is verified` : `Action needed: we could not verify your ${docName}`,
-        content: isVerified
-          ? {
-              preheader: `Your ${docName} passed verification.`,
-              heading: `${docName} verified`,
-              tone: 'success',
-              greetingName: user.fullName,
-              paragraphs: [
-                `Good news: your ${docName} has been verified.`,
-                'When all the documents required for your business type are verified, you can activate your phone number. You can see what is still pending in Settings > KYC & Compliance.',
-              ],
-              details: [{ label: 'Document', value: docName }, { label: 'Status', value: 'Verified' }],
-              cta: { label: 'View KYC status', url: appUrl('/dashboard/settings?tab=kyc', company) },
-              reason: 'You are receiving this email because you submitted a document for verification on your account.',
-            }
-          : {
-              preheader: `Your ${docName} needs another look before we can verify it.`,
-              heading: `We could not verify your ${docName}`,
-              tone: 'warning',
-              greetingName: user.fullName,
-              paragraphs: [
-                `We tried to verify your ${docName} but could not complete it.`,
-                'Please check that the details match the document exactly (name, number and date of birth or registration date), then upload it again.',
-              ],
-              details: [{ label: 'Document', value: docName }, { label: 'Reason', value: why || 'The details could not be matched.' }],
-              cta: { label: 'Upload again', url: appUrl('/dashboard/settings?tab=kyc', company) },
-              note: 'Your documents are used only to verify your business for telephone numbers, as required by Indian telecom rules, and are handled as described in our Privacy Policy.',
-              reason: 'You are receiving this email because you submitted a document for verification on your account.',
-            },
-      });
+      const mail = kycDocumentEmail({ docName, verified: isVerified, name: user.fullName, reason }, await getEmailCompany());
+      const emailResult = await sendCustomerEmail({ to: user.email, subject: mail.subject, content: mail.content });
 
       if (!emailResult.sent) {
         // Roll back log on Resend-level error so the next attempt can retry
@@ -325,39 +294,8 @@ export async function notifyUserKycStatus(userId: string, status: string, reason
         return;
       }
 
-      const company = await getEmailCompany();
-      const why = cleanLine(reason, 300);
-      const emailResult = await sendCustomerEmail({
-        to: user.email,
-        subject: isVerified ? 'Your business verification is approved' : 'Action needed: complete your business verification',
-        content: isVerified
-          ? {
-              preheader: 'Your verification is complete. You can now activate your phone number.',
-              heading: 'Business verification approved',
-              tone: 'success',
-              greetingName: user.fullName,
-              paragraphs: [
-                'Your business verification with our telephone network is complete.',
-                'You can now activate your phone number and start taking and making calls with your AI agents.',
-              ],
-              cta: { label: 'Go to your dashboard', url: appUrl('/dashboard', company) },
-              reason: 'You are receiving this email because you completed business verification on your account.',
-            }
-          : {
-              preheader: 'Your verification needs your attention before your phone number can be activated.',
-              heading: 'Your business verification needs attention',
-              tone: 'warning',
-              greetingName: user.fullName,
-              paragraphs: [
-                'We could not complete your business verification, so your phone number cannot be activated yet.',
-                'Please review your documents and submit them again. It usually takes only a few minutes.',
-              ],
-              details: [{ label: 'Reason', value: why || 'Some details could not be verified.' }],
-              cta: { label: 'Review verification', url: appUrl('/dashboard/settings?tab=kyc', company) },
-              note: 'Your documents are used only to verify your business for telephone numbers, as required by Indian telecom rules, and are handled as described in our Privacy Policy.',
-              reason: 'You are receiving this email because you started business verification on your account.',
-            },
-      });
+      const mail = kycStatusEmail({ verified: isVerified, name: user.fullName, reason }, await getEmailCompany());
+      const emailResult = await sendCustomerEmail({ to: user.email, subject: mail.subject, content: mail.content });
 
       if (!emailResult.sent) {
         await prisma.kycEmailLog.delete({ where: { id: logRecord.id } }).catch(() => {});

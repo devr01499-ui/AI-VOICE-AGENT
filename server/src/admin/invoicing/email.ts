@@ -6,7 +6,7 @@
  */
 import { Resend } from 'resend';
 import { logger } from '../../utils/logger';
-import { appUrl, emailFrom, getEmailCompany, renderEmail } from '../../services/email';
+import { appUrl, emailFrom, getEmailCompany, renderEmail, type EmailCompany } from '../../services/email';
 
 export interface EmailResult { sent: boolean; error?: string }
 
@@ -17,7 +17,7 @@ export function setInvoiceEmailTransportForTests(t: typeof transport): void { tr
 /** True when an email can actually go out (provider key set, or a test transport). */
 export function invoiceEmailConfigured(): boolean { return Boolean(transport || process.env.RESEND_API_KEY); }
 
-export async function sendInvoiceEmail(p: {
+export interface InvoiceEmailInput {
   to: string;
   subject: string;
   heading: string;
@@ -29,9 +29,11 @@ export async function sendInvoiceEmail(p: {
   afterLink?: string[];
   replyTo?: string | null;
   attachment: { filename: string; content: Buffer };
-}): Promise<EmailResult> {
-  const company = await getEmailCompany();
-  const { html, text } = renderEmail({
+}
+
+/** The invoice/proforma email in the shared layout (also used by the owner's sample emails). */
+export function renderInvoiceEmail(p: Omit<InvoiceEmailInput, 'to' | 'subject' | 'replyTo' | 'attachment'> & { attachmentName: string }, company: EmailCompany): { html: string; text: string } {
+  return renderEmail({
     preheader: p.preheader,
     heading: p.heading,
     tone: 'info',
@@ -41,9 +43,14 @@ export async function sendInvoiceEmail(p: {
     // A link starting with / is a page on our website (www.claritiy.com/dashboard/...).
     cta: p.link ? { label: p.link.label, url: p.link.url.startsWith('/') ? appUrl(p.link.url, company) : p.link.url } : null,
     afterCta: p.afterLink,
-    note: `The document is attached as a PDF (${p.attachment.filename}).`,
+    note: `The document is attached as a PDF (${p.attachmentName}).`,
     reason: 'You are receiving this email because of a purchase or a quote from us.',
   }, company);
+}
+
+export async function sendInvoiceEmail(p: InvoiceEmailInput): Promise<EmailResult> {
+  const company = await getEmailCompany();
+  const { html, text } = renderInvoiceEmail({ ...p, attachmentName: p.attachment.filename }, company);
   const msg = { from: emailFrom(), to: p.to, subject: p.subject, html, text, replyTo: p.replyTo || company.supportEmail, attachments: [p.attachment] };
   try {
     if (transport) { await transport(msg); return { sent: true }; }

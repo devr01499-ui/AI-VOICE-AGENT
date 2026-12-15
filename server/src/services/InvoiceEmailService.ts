@@ -12,6 +12,7 @@ import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { invoiceEmailConfigured, sendInvoiceEmail } from '../admin/invoicing/email';
 import { formatPaise } from '../admin/invoicing/gst';
+import { invoicePaidEmail } from './email/templates';
 
 /** Automatic tries per invoice (the admin can always resend by hand). */
 export const MAX_AUTO_EMAIL_ATTEMPTS = 5;
@@ -71,24 +72,16 @@ export async function emailInvoice(invoiceId: string, opts: { force?: boolean; t
     if (!built) return { outcome: 'not_found' };
     const isTax = Boolean(inv.sellerGstin);
     const replyTo = (inv.sellerSnapshot as { email?: string } | null)?.email || null;
-    const amount = `₹ ${formatPaise(Math.round(Number(inv.amountInr) * 100))}`;
-    const docLabel = isTax ? 'GST tax invoice' : 'invoice';
     const r = await sendInvoiceEmail({
       to,
-      subject: `${isTax ? 'Tax invoice' : 'Invoice'} ${built.number}: payment received`,
-      heading: 'Payment received. Thank you!',
-      preheader: `We received ${amount}. Your ${docLabel} ${built.number} is attached.`,
-      greetingName: inv.buyerName || null,
-      paragraphs: [
-        `Thank you. We received your payment of ${amount} for ${purchaseText(inv)}.`,
-        `Your ${docLabel} ${built.number} is attached. Please keep it for your records${isTax ? '; if you are GST registered, you can use it to claim input tax credit' : ''}.`,
-      ],
-      details: [
-        { label: isTax ? 'Tax invoice' : 'Invoice', value: built.number },
-        { label: 'Amount paid', value: amount },
-        { label: 'For', value: purchaseText(inv).replace(/^(the|your) /, '').replace(/^./, (c) => c.toUpperCase()) },
-      ],
-      link: inv.proforma ? null : { label: 'View billing', url: '/dashboard/billing' },
+      ...invoicePaidEmail({
+        number: built.number,
+        isTax,
+        amountText: `₹ ${formatPaise(Math.round(Number(inv.amountInr) * 100))}`,
+        purchase: purchaseText(inv),
+        buyerName: inv.buyerName,
+        billingLink: !inv.proforma,
+      }),
       replyTo,
       attachment: { filename: `${built.number}.pdf`, content: built.pdf },
     });

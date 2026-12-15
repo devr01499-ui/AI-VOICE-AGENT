@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { adminFetch } from '../lib/api';
 import { Activity, Database, Sparkles, CreditCard, ShieldCheck, RefreshCw, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { EmailCard } from '../components/health/EmailCard';
 
 export const Health: React.FC = () => {
   const [health, setHealth] = useState<any | null>(null);
@@ -186,6 +187,9 @@ export const Health: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* Customer emails (Resend) */}
+        <EmailCard status={health?.integrations?.email} />
 
         {/* Trust Proxy Subsystem */}
         <div className="bg-slate-100/60 border border-slate-200 rounded-2xl p-5 space-y-3">

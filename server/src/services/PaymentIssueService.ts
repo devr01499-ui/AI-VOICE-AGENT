@@ -12,7 +12,8 @@
  * refunds through Razorpay, closes the case and tells the customer) or closes the case without a
  * refund (e.g. the number was set up by hand).
  */
-import { appUrl, emailConfigured, getEmailCompany, sendCustomerEmail } from './email';
+import { emailConfigured, getEmailCompany, sendCustomerEmail } from './email';
+import { refundEmail } from './email/templates';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { NotificationService } from './NotificationService';
@@ -153,27 +154,8 @@ export async function notifyCustomerOfRefund(p: { userId: string; amountInr: num
   try {
     const user = await prisma.user.findUnique({ where: { id: p.userId }, select: { email: true, fullName: true } });
     if (!user?.email) return;
-    const r = await sendCustomerEmail({
-      to: user.email,
-      subject: `Your refund of ${inrText(p.amountInr)} has been issued`,
-      content: {
-        preheader: `${inrText(p.amountInr)} is on its way back to you. Banks usually take 5-7 working days.`,
-        heading: 'Your refund has been issued',
-        tone: 'success',
-        greetingName: user.fullName,
-        paragraphs: [
-          `We have refunded ${inrText(p.amountInr)} for ${what}.`,
-          'It goes back to the card, UPI or bank account you paid with. Banks usually take 5-7 working days to show it; if you cannot see it after that, your bank can trace it with the refund reference below.',
-        ],
-        details: [
-          { label: 'Amount', value: inrText(p.amountInr) },
-          { label: 'For', value: what.replace(/^your /, '') },
-          { label: 'Refund reference', value: p.refundId || '' },
-        ],
-        cta: { label: 'View billing', url: appUrl('/dashboard/billing', await getEmailCompany()) },
-        reason: 'You are receiving this email because a payment you made to us was refunded.',
-      },
-    });
+    const mail = refundEmail({ amountText: inrText(p.amountInr), what, refundId: p.refundId, name: user.fullName }, await getEmailCompany());
+    const r = await sendCustomerEmail({ to: user.email, subject: mail.subject, content: mail.content });
     if (!r.sent) logger.warn('[REFUND] refund email not sent (non-fatal)', { userId: p.userId, error: r.error });
   } catch (err) {
     logger.warn('[REFUND] refund email failed (non-fatal)', { userId: p.userId, error: String(err) });
