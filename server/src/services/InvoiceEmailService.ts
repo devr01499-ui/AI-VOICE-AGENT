@@ -71,14 +71,24 @@ export async function emailInvoice(invoiceId: string, opts: { force?: boolean; t
     if (!built) return { outcome: 'not_found' };
     const isTax = Boolean(inv.sellerGstin);
     const replyTo = (inv.sellerSnapshot as { email?: string } | null)?.email || null;
+    const amount = `₹ ${formatPaise(Math.round(Number(inv.amountInr) * 100))}`;
+    const docLabel = isTax ? 'GST tax invoice' : 'invoice';
     const r = await sendInvoiceEmail({
       to,
       subject: `${isTax ? 'Tax invoice' : 'Invoice'} ${built.number}: payment received`,
+      heading: 'Payment received. Thank you!',
+      preheader: `We received ${amount}. Your ${docLabel} ${built.number} is attached.`,
+      greetingName: inv.buyerName || null,
       paragraphs: [
-        `Dear ${inv.buyerName || 'Customer'},`,
-        `Thank you. We received your payment of ₹ ${formatPaise(Math.round(Number(inv.amountInr) * 100))} for ${purchaseText(inv)}.`,
-        `Your ${isTax ? 'GST tax invoice' : 'invoice'} ${built.number} is attached. Please keep it for your records.`,
+        `Thank you. We received your payment of ${amount} for ${purchaseText(inv)}.`,
+        `Your ${docLabel} ${built.number} is attached. Please keep it for your records${isTax ? '; if you are GST registered, you can use it to claim input tax credit' : ''}.`,
       ],
+      details: [
+        { label: isTax ? 'Tax invoice' : 'Invoice', value: built.number },
+        { label: 'Amount paid', value: amount },
+        { label: 'For', value: purchaseText(inv).replace(/^(the|your) /, '').replace(/^./, (c) => c.toUpperCase()) },
+      ],
+      link: inv.proforma ? null : { label: 'View billing', url: '/dashboard/billing' },
       replyTo,
       attachment: { filename: `${built.number}.pdf`, content: built.pdf },
     });

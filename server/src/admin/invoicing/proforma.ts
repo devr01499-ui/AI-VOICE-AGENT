@@ -332,13 +332,22 @@ export async function sendProforma(id: string, input: any, ctx: InvCtx) {
   const email = await sendInvoiceEmail({
     to,
     subject: `Proforma invoice ${current.number} from ${(current.sellerSnapshot as any)?.tradeName || 'Claritiy Voice'}`,
+    heading: `Proforma invoice ${current.number}`,
+    preheader: `Amount due ₹ ${formatPaise(current.totalPaise)}${current.linkExpiresAt ? `, payable until ${istDate(current.linkExpiresAt)}` : ''}.`,
+    greetingName: current.buyerName,
     paragraphs: [
-      `Dear ${current.buyerName},`,
       `Please find attached proforma invoice ${current.number} for ₹ ${formatPaise(current.totalPaise)}${current.gstMode === 'none' ? '' : ' (GST included)'}.`,
-      `${current.linkExpiresAt ? `You can pay online until ${istDate(current.linkExpiresAt)}. ` : ''}${current.gstMode === 'none' ? 'The invoice' : 'A GST tax invoice'} is emailed to you as soon as the payment is received.`,
+    ],
+    details: [
+      { label: 'Proforma invoice', value: current.number },
+      { label: 'Amount due', value: `₹ ${formatPaise(current.totalPaise)}${current.gstMode === 'none' ? '' : ' (GST included)'}` },
+      { label: 'Pay by', value: current.linkExpiresAt ? istDate(current.linkExpiresAt) : '' },
+    ],
+    link: current.payUrl ? { label: `Pay ₹ ${formatPaise(current.totalPaise)} securely`, url: current.payUrl } : null,
+    afterLink: [
+      `${current.payUrl ? 'The payment is processed by Razorpay. ' : ''}${current.gstMode === 'none' ? 'The final invoice' : 'A GST tax invoice'} is emailed to you as soon as the payment is received. A proforma invoice is not a tax invoice.`,
       'Reply to this email if you have any questions.',
     ],
-    link: current.payUrl ? { label: `Pay ₹ ${formatPaise(current.totalPaise)}`, url: current.payUrl } : null,
     replyTo: (current.sellerSnapshot as any)?.email || null,
     attachment: { filename: `${current.number}.pdf`, content: await proformaPdf(current) },
   });

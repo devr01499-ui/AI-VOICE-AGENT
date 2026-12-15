@@ -7,7 +7,7 @@ import { logger } from '../utils/logger';
 import { checkRequiredKycDocumentsVerified, derivePanCategory, isMockVobizReference, shownKycDocumentStatus } from '../services/KycVerificationService';
 import { VobizSubAccountService } from '../services/VobizSubAccountService';
 import { verifyVobizWebhook } from '../middleware/vobizWebhook';
-import { Resend } from 'resend';
+import { appUrl, cleanLine, emailConfigured, getEmailCompany, sendCustomerEmail } from '../services/email';
 import { logAuditEvent } from '../utils/auditLogger';
 import { sensitiveOperationsLimiter } from '../middleware/rateLimiter';
 import { NotificationService } from '../services/NotificationService';
@@ -173,22 +173,17 @@ export async function notifyUserDocumentStatus(
       status,
     });
 
-    const fromAddress = process.env.RESEND_FROM_EMAIL || 'Claritiy Voice <notifications@claritiy.com>';
-
     // 2. Email Delivery via Resend (non-fatal side effect)
-    if (!process.env.RESEND_API_KEY) {
+    if (!emailConfigured()) {
       logger.info('[NOTIFICATION] RESEND_API_KEY is not configured, skipping document email dispatch', {
         userId,
-        email: user.email,
         documentType,
         status,
-        from: fromAddress,
       });
       return;
     }
 
     try {
-      const resend = new Resend(process.env.RESEND_API_KEY);
       // Optimistic idempotency record BEFORE sending to block concurrent duplicates
       const logRecord = await prisma.kycEmailLog.create({
         data: { userId, eventType, documentId: documentType, resendId: null },
@@ -199,28 +194,42 @@ export async function notifyUserDocumentStatus(
         return;
       }
 
-      const emailResult = await resend.emails.send({
-        from: fromAddress,
+      const company = await getEmailCompany();
+      const why = cleanLine(reason, 300);
+      const emailResult = await sendCustomerEmail({
         to: user.email,
-        subject: `Claritiy Voice — ${docName} Verification ${isVerified ? 'Approved! 🎉' : 'Action Required'}`,
-        html: `
-          <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #0F172A;">
-            <h2 style="color: ${isVerified ? '#059669' : '#DC2626'};">
-              Claritiy Voice — ${docName} Verification ${isVerified ? 'Approved' : 'Failed'}
-            </h2>
-            <p>Hello ${user.fullName || 'User'},</p>
-            <p>${isVerified
-              ? `Your ${docName} document has been successfully verified on Claritiy Voice.`
-              : `Your ${docName} document verification could not be completed. ${reason ? 'Reason: ' + reason : 'Please review and re-submit in Settings → KYC & Compliance.'}`
-            }</p>
-            <p style="margin-top: 24px; font-size: 12px; color: #64748B;">
-              This is an automated compliance notification from Claritiy Voice Enterprise Voice AI.
-            </p>
-          </div>
-        `,
+        subject: isVerified ? `Your ${docName} is verified` : `Action needed: we could not verify your ${docName}`,
+        content: isVerified
+          ? {
+              preheader: `Your ${docName} passed verification.`,
+              heading: `${docName} verified`,
+              tone: 'success',
+              greetingName: user.fullName,
+              paragraphs: [
+                `Good news: your ${docName} has been verified.`,
+                'When all the documents required for your business type are verified, you can activate your phone number. You can see what is still pending in Settings > KYC & Compliance.',
+              ],
+              details: [{ label: 'Document', value: docName }, { label: 'Status', value: 'Verified' }],
+              cta: { label: 'View KYC status', url: appUrl('/dashboard/settings?tab=kyc', company) },
+              reason: 'You are receiving this email because you submitted a document for verification on your account.',
+            }
+          : {
+              preheader: `Your ${docName} needs another look before we can verify it.`,
+              heading: `We could not verify your ${docName}`,
+              tone: 'warning',
+              greetingName: user.fullName,
+              paragraphs: [
+                `We tried to verify your ${docName} but could not complete it.`,
+                'Please check that the details match the document exactly (name, number and date of birth or registration date), then upload it again.',
+              ],
+              details: [{ label: 'Document', value: docName }, { label: 'Reason', value: why || 'The details could not be matched.' }],
+              cta: { label: 'Upload again', url: appUrl('/dashboard/settings?tab=kyc', company) },
+              note: 'Your documents are used only to verify your business for telephone numbers, as required by Indian telecom rules, and are handled as described in our Privacy Policy.',
+              reason: 'You are receiving this email because you submitted a document for verification on your account.',
+            },
       });
 
-      if (emailResult.error) {
+      if (!emailResult.sent) {
         // Roll back log on Resend-level error so the next attempt can retry
         await prisma.kycEmailLog.delete({ where: { id: logRecord.id } }).catch(() => {});
         logger.warn('KYC Document Notification: Resend returned error delivering email (non-fatal)', {
@@ -234,12 +243,12 @@ export async function notifyUserDocumentStatus(
         // Persist the Resend message ID for auditability
         await prisma.kycEmailLog.update({
           where: { id: logRecord.id },
-          data: { resendId: emailResult.data?.id ?? null },
+          data: { resendId: emailResult.id ?? null },
         }).catch(() => {});
         logger.info('KYC Document Notification: Status email dispatched via Resend', {
           userId,
           email: user.email,
-          emailId: emailResult.data?.id,
+          emailId: emailResult.id,
         });
       }
     } catch (emailErr) {
@@ -300,19 +309,12 @@ export async function notifyUserKycStatus(userId: string, status: string, reason
 
     logger.info('KYC Notification: Sending status email to user', { userId, email: user.email, status });
 
-    const fromAddress = process.env.RESEND_FROM_EMAIL || 'Claritiy Voice <notifications@claritiy.com>';
-
-    if (!process.env.RESEND_API_KEY) {
-      logger.info('[NOTIFICATION] RESEND_API_KEY not configured, skipping status email dispatch', {
-        email: user.email,
-        status,
-        from: fromAddress
-      });
+    if (!emailConfigured()) {
+      logger.info('[NOTIFICATION] RESEND_API_KEY not configured, skipping status email dispatch', { userId, status });
       return;
     }
 
     try {
-      const resend = new Resend(process.env.RESEND_API_KEY);
       // Optimistic insert before sending to prevent concurrent duplicates
       const logRecord = await prisma.kycEmailLog.create({
         data: { userId, eventType, resendId: null },
@@ -323,43 +325,54 @@ export async function notifyUserKycStatus(userId: string, status: string, reason
         return;
       }
 
-      const emailResult = await resend.emails.send({
-        from: fromAddress,
+      const company = await getEmailCompany();
+      const why = cleanLine(reason, 300);
+      const emailResult = await sendCustomerEmail({
         to: user.email,
-        subject: `Claritiy Voice — KYC Verification ${isVerified ? 'Approved! 🎉' : 'Action Required'}`,
-        html: `
-          <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #0F172A;">
-            <h2 style="color: ${isVerified ? '#059669' : '#DC2626'};">
-              Claritiy Voice — KYC Verification ${isVerified ? 'Verified' : 'Failed'}
-            </h2>
-            <p>Hello ${user.fullName || 'User'},</p>
-            <p>${isVerified
-              ? 'Your account-level KYC verification with our telephony network has been successfully approved! You can now activate and use phone numbers directly in your dashboard.'
-              : `Your account-level KYC verification could not be completed. ${reason ? 'Reason: ' + reason : 'Please retry document verification in Settings.'}`
-            }</p>
-            <p style="margin-top: 24px; font-size: 12px; color: #64748B;">
-              This is an automated notification from Claritiy Voice Enterprise Voice AI.
-            </p>
-          </div>
-        `
+        subject: isVerified ? 'Your business verification is approved' : 'Action needed: complete your business verification',
+        content: isVerified
+          ? {
+              preheader: 'Your verification is complete. You can now activate your phone number.',
+              heading: 'Business verification approved',
+              tone: 'success',
+              greetingName: user.fullName,
+              paragraphs: [
+                'Your business verification with our telephone network is complete.',
+                'You can now activate your phone number and start taking and making calls with your AI agents.',
+              ],
+              cta: { label: 'Go to your dashboard', url: appUrl('/dashboard', company) },
+              reason: 'You are receiving this email because you completed business verification on your account.',
+            }
+          : {
+              preheader: 'Your verification needs your attention before your phone number can be activated.',
+              heading: 'Your business verification needs attention',
+              tone: 'warning',
+              greetingName: user.fullName,
+              paragraphs: [
+                'We could not complete your business verification, so your phone number cannot be activated yet.',
+                'Please review your documents and submit them again. It usually takes only a few minutes.',
+              ],
+              details: [{ label: 'Reason', value: why || 'Some details could not be verified.' }],
+              cta: { label: 'Review verification', url: appUrl('/dashboard/settings?tab=kyc', company) },
+              note: 'Your documents are used only to verify your business for telephone numbers, as required by Indian telecom rules, and are handled as described in our Privacy Policy.',
+              reason: 'You are receiving this email because you started business verification on your account.',
+            },
       });
 
-      if (emailResult.error) {
+      if (!emailResult.sent) {
         await prisma.kycEmailLog.delete({ where: { id: logRecord.id } }).catch(() => {});
-        logger.warn('KYC Notification: Resend returned error delivering email (non-fatal)', {
+        logger.warn('KYC Notification: status email not delivered (non-fatal; retried on the next status change)', {
           userId,
-          recipient: user.email,
           error: emailResult.error
         });
       } else {
         await prisma.kycEmailLog.update({
           where: { id: logRecord.id },
-          data: { resendId: emailResult.data?.id ?? null },
+          data: { resendId: emailResult.id ?? null },
         }).catch(() => {});
         logger.info('KYC Notification: Status email dispatched via Resend', {
           userId,
-          email: user.email,
-          emailId: emailResult.data?.id
+          emailId: emailResult.id
         });
       }
     } catch (emailErr) {

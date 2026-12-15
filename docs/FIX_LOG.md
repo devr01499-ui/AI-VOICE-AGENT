@@ -1590,3 +1590,19 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
 - **Found in review and fixed:** the full browser run caught the country button being rebuilt about 15 ms after it appeared (Radix Trigger re-wraps its child once a custom anchor registers); a fast tap could be lost. It is now a plain button that toggles the list; a test checks it is inserted once and never removed (old code: inserted twice, removed once).
 - **Not done (needs owner):** a "I am not a robot" check (Cloudflare Turnstile through Supabase Bot Protection) needs your Cloudflare and Supabase accounts; see PROGRESS step 77.
 - **Not verifiable here:** a real sign-up receiving the verification email, and DNS answers from Render's network (owner step 77).
+
+## Customer emails: one professional, legally complete template (2026-12-15, fix/email-templates)
+- **Owner asked:** the emails Claritiy sends are too basic; build proper, professional and legally correct templates. Also: is the Resend key set?
+- **Before:** each email built its own small HTML block. KYC emails had emoji subjects ("Approved! 🎉") and the footer "Enterprise Voice AI". They put the customer's name and the rejection reason into the HTML **without escaping**: a name like `<img onerror=...>` became live HTML in our email (HTML injection). Footers named no company, address or policy, and only the refund email had a support address. If sending threw, a KYC email was never tried again.
+- **Change:**
+  - `server/src/services/email/` holds the shared layout (layout.ts) and one sender (index.ts).
+  - Layout: branded header; card with a coloured status bar; summary box; button with a copyable link; plain-text part; preheader.
+  - Footer: support contact, the "we never ask for your password/OTP" line, why the email was sent, "service email, not marketing", © legal name · address · GSTIN (from Admin > Business details), and Privacy · Terms · website links.
+  - Every value is escaped. Buttons accept https links only.
+  - Moved to the layout: the KYC document emails (verified, needs action), the business verification emails (approved, needs attention), the refund email, the invoice email and the proforma email. They now have clear subjects, a details box and a link to the right dashboard page. A failed KYC send is now retried.
+  - Supabase sign-in emails: `npm run email:supabase-templates` builds sign-up, reset-password, magic-link and change-email templates in the same layout (docs/email-templates/supabase/, with paste-in steps).
+- **Not changed:** internal team emails (contact form, website leads, CRM reminders and digest, carrier balance alerts) keep their simple format; they go to the team, not customers.
+- **Resend key:** the code cannot see Render's settings. Admin console > System status shows "email: configured / not_configured".
+- **Tests:** new `test:customer-emails` (in test:security) 10/10. Before the fix it cannot load: the shared module did not exist, and the old KYC code built the HTML unescaped. Existing tests still pass: invoice-email 8/8, invoicing 14/14, security-hardening 22/22, kyc-individual-path 8/8, vobiz-kyc-docs 5/5, carrier-balance 6/6.
+- **Proof:** docs/proof/emails/ (invoice, KYC needs-action and Supabase sign-up at 1440 and 390).
+- **Not verifiable here:** delivery to real inboxes (Gmail, Outlook) and spam placement; Supabase templates pasted in (owner step 78).
