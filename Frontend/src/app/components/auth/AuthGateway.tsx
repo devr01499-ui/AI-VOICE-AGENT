@@ -3,7 +3,13 @@ import { supabase } from '../../lib/supabaseClient';
 import { apiClient } from '../../api';
 import { initialAuthRedirect } from '../../lib/authRedirect';
 import { usePlatformState, AUTH_NOTICE_KEY } from '../../lib/plans';
-import { normalizePhoneNumber, isValidEmailFormat, passwordPolicyError } from '../../lib/phone';
+import { isValidEmailFormat, passwordPolicyError, suggestEmailCorrection } from '../../lib/phone';
+import { SmoothSelect } from './SignupFields';
+
+// Every-country phone rules are loaded only when the sign-up form is used (first-load budget).
+type PhoneIntlModule = typeof import('../../lib/phoneIntl');
+const loadPhoneIntl = () => import('../../lib/phoneIntl');
+const CountryPhoneInput = React.lazy(() => import('./CountryPhoneInput'));
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Mail, Lock, ShieldAlert, LogIn, UserPlus, Eye, EyeOff,
@@ -252,6 +258,14 @@ export default function AuthGateway({ onSuccess, forceReset = false }: AuthGatew
   const [fullName, setFullName] = useState('');
   const [accountType, setAccountType] = useState('Individual');
   const [contactNumber, setContactNumber] = useState('');
+  const [contactCountry, setContactCountry] = useState('IN');
+  const [phoneIntl, setPhoneIntl] = useState<PhoneIntlModule | null>(null);
+  // Field checks are shown once the customer leaves a field (not while typing).
+  const [emailTouched, setEmailTouched] = useState(false);
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  // "Resend verification link": the address waiting for confirmation, and a 60 s cooldown.
+  const [pendingVerifyEmail, setPendingVerifyEmail] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [loading, setLoading] = useState(false);
   // A failed or expired email/OAuth link is explained once, on arrival.
   // A notice left by the dashboard (a new account refused while sign-ups are paused) wins.
@@ -310,15 +324,17 @@ export default function AuthGateway({ onSuccess, forceReset = false }: AuthGatew
     try {
       // 1. Authoritative Pre-validation Gate (Normalization, Duplicate Detection, Disposable Email Blocking & Honeypot)
       // (apiClient throws on any non-success response, so reaching the next line means it passed.)
+      const intl = phoneIntl || await loadPhoneIntl();
+      const localPhone = intl.validateContactNumber(contactNumber, contactCountry);
       const validateRes = await apiClient.post('/api/v2/user/validate-signup', {
         email: email.trim(),
         fullName: fullName.trim(),
-        contactNumber: contactNumber.trim(),
+        contactNumber: localPhone.ok ? localPhone.e164 : contactNumber.trim(),
+        contactCountry,
         honeypot: honeypot.trim(),
       });
 
       const canonicalEmail = validateRes.data?.data?.normalizedEmail || email.trim().toLowerCase();
-      const localPhone = normalizePhoneNumber(contactNumber);
       const canonicalPhone: string = validateRes.data?.data?.normalizedContactNumber || (localPhone.ok ? localPhone.e164 : '');
 
       // 2. Record legal consent with canonical email
@@ -359,6 +375,7 @@ export default function AuthGateway({ onSuccess, forceReset = false }: AuthGatew
         if (onSuccess) onSuccess();
       } else {
         setMessage('A verification link has been sent to your email. Please confirm to activate your workspace.');
+        setPendingVerifyEmail(canonicalEmail);
         setMode('signin');
       }
     } catch (err: any) {
@@ -380,13 +397,17 @@ export default function AuthGateway({ onSuccess, forceReset = false }: AuthGatew
         setError('Please enter your full name.');
         return;
       }
+      // Field problems are shown under the field itself (one message, next to what needs fixing).
       if (!isValidEmailFormat(email)) {
-        setError('Please enter a valid email address, for example you@company.com.');
+        setEmailTouched(true);
+        document.getElementById('auth-email')?.focus();
         return;
       }
-      const phoneCheck = normalizePhoneNumber(contactNumber);
+      const intl = phoneIntl || await loadPhoneIntl();
+      const phoneCheck = intl.validateContactNumber(contactNumber, contactCountry);
       if (!phoneCheck.ok) {
-        setError(phoneCheck.error);
+        setPhoneTouched(true);
+        document.getElementById('auth-contact-number')?.focus();
         return;
       }
       const policyError = passwordPolicyError(password);
@@ -417,7 +438,11 @@ export default function AuthGateway({ onSuccess, forceReset = false }: AuthGatew
     try {
       if (mode === 'signin') {
         const { error: signInError } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
-        if (signInError) throw signInError;
+        if (signInError) {
+          // Signed up but never clicked the link: offer to send it again.
+          if (/Email not confirmed/i.test(signInError.message || '')) setPendingVerifyEmail(cleanEmail);
+          throw signInError;
+        }
         if (onSuccess) onSuccess();
       } else if (mode === 'forgot') {
         const { error: resetError } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
@@ -450,6 +475,36 @@ export default function AuthGateway({ onSuccess, forceReset = false }: AuthGatew
     }
   };
 
+  useEffect(() => {
+    if (mode !== 'signup' || phoneIntl) return;
+    let alive = true;
+    loadPhoneIntl().then((m) => { if (alive) setPhoneIntl(m); }).catch(() => { /* retried on submit */ });
+    return () => { alive = false; };
+  }, [mode, phoneIntl]);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = setTimeout(() => setResendCooldown((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendCooldown]);
+
+  const handleResendVerification = async () => {
+    if (!pendingVerifyEmail || resendCooldown > 0) return;
+    setError('');
+    setResendCooldown(60);
+    const { error: resendError } = await supabase.auth.resend({
+      type: 'signup',
+      email: pendingVerifyEmail,
+      options: { emailRedirectTo: `${window.location.origin}/dashboard` },
+    });
+    if (resendError && /rate limit|429|too many|seconds/i.test(resendError.message || '')) {
+      setError('Please wait a minute before asking for another link.');
+      return;
+    }
+    // Same answer either way, so this cannot reveal which addresses have accounts.
+    setMessage(`If ${pendingVerifyEmail} is waiting for confirmation, a new verification link is on its way. Check your inbox and spam folder.`);
+  };
+
   const handleGoogleOAuth = async () => {
     setError('');
     try {
@@ -467,6 +522,10 @@ export default function AuthGateway({ onSuccess, forceReset = false }: AuthGatew
       setError(friendlyAuthError(err, 'Google sign-in failed. Please try again.'));
     }
   };
+
+  const phoneStatus = contactNumber.trim() && phoneIntl ? phoneIntl.validateContactNumber(contactNumber, contactCountry) : null;
+  const emailInvalid = emailTouched && email.trim() !== '' && !isValidEmailFormat(email);
+  const emailSuggestion = mode === 'signup' || mode === 'signin' ? suggestEmailCorrection(email) : null;
 
   const inputClass = "w-full px-4 py-3 text-sm bg-[#FAF8F5] border border-[#EADEC9] rounded-2xl text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#059669]/40 focus:border-[#059669]/50 transition-all font-medium";
   const labelClass = "text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1.5 font-mono";
@@ -567,6 +626,28 @@ export default function AuthGateway({ onSuccess, forceReset = false }: AuthGatew
                     className="bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-2xl p-3.5 text-xs font-semibold leading-relaxed"
                   >
                     ✅ {message}
+                    {pendingVerifyEmail && mode === 'signin' && (
+                      <button
+                        type="button"
+                        onClick={handleResendVerification}
+                        disabled={resendCooldown > 0}
+                        className="mt-2 block text-[#047857] underline underline-offset-2 disabled:no-underline disabled:opacity-60"
+                      >
+                        {resendCooldown > 0 ? `Resend link in ${resendCooldown}s` : 'Didn\'t get the email? Resend verification link'}
+                      </button>
+                    )}
+                  </motion.div>
+                )}
+                {!message && error && pendingVerifyEmail && mode === 'signin' && (
+                  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="-mt-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={handleResendVerification}
+                      disabled={resendCooldown > 0}
+                      className="font-semibold text-[#059669] hover:underline disabled:opacity-60 disabled:no-underline"
+                    >
+                      {resendCooldown > 0 ? `Resend link in ${resendCooldown}s` : 'Resend verification link'}
+                    </button>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -593,24 +674,47 @@ export default function AuthGateway({ onSuccess, forceReset = false }: AuthGatew
                       className="space-y-4 overflow-hidden"
                     >
                       <div>
-                        <label className={labelClass}>Full Name</label>
-                        <input type="text" required placeholder="e.g. John Doe" value={fullName}
+                        <label htmlFor="auth-full-name" className={labelClass}>Full Name</label>
+                        <input id="auth-full-name" type="text" required autoComplete="name" maxLength={100} value={fullName}
                           onChange={e => setFullName(e.target.value)} className={inputClass} />
                       </div>
                       <div>
-                        <label className={labelClass}>Account Type</label>
-                        <select value={accountType} onChange={e => setAccountType(e.target.value)} className={inputClass}>
-                          <option value="Individual">Individual</option>
-                          <option value="Company">Company / Enterprise</option>
-                          <option value="Agency">Agency / Partner</option>
-                        </select>
+                        <label htmlFor="auth-account-type" className={labelClass}>Account Type</label>
+                        <SmoothSelect
+                          id="auth-account-type"
+                          value={accountType}
+                          onChange={setAccountType}
+                          className={inputClass}
+                          options={[
+                            { value: 'Individual', label: 'Individual' },
+                            { value: 'Company', label: 'Company / Enterprise' },
+                            { value: 'Agency', label: 'Agency / Partner' },
+                          ]}
+                        />
                       </div>
                       <div>
-                        <label className={labelClass}>Contact Number</label>
-                        <input type="tel" required inputMode="tel" autoComplete="tel" maxLength={32}
-                          placeholder="+91 98765 43210" value={contactNumber}
-                          onChange={e => setContactNumber(e.target.value)} className={inputClass} />
-                        <p className="text-[11px] text-slate-500 mt-1">10-digit mobile number. Add the country code if outside India.</p>
+                        <label htmlFor="auth-contact-number" className={labelClass}>Contact Number</label>
+                        <React.Suspense fallback={<div className={inputClass} aria-hidden="true">&nbsp;</div>}>
+                        <CountryPhoneInput
+                          id="auth-contact-number"
+                          country={contactCountry}
+                          national={contactNumber}
+                          onCountryChange={(c) => { setContactCountry(c); }}
+                          onNationalChange={setContactNumber}
+                          onBlur={() => setPhoneTouched(true)}
+                          invalid={phoneTouched && phoneStatus !== null && !phoneStatus.ok}
+                          inputClass={inputClass}
+                        />
+                        </React.Suspense>
+                        {phoneTouched && phoneStatus && !phoneStatus.ok ? (
+                          <p role="alert" className="text-[11px] text-rose-600 mt-1 font-medium">{phoneStatus.error}</p>
+                        ) : phoneStatus?.ok ? (
+                          <p className="text-[11px] text-emerald-700 mt-1 font-medium flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> Valid number: {phoneStatus.e164}</p>
+                        ) : (
+                          <p className="text-[11px] text-slate-500 mt-1">
+                            {contactCountry === 'IN' ? '10-digit mobile number.' : 'Your number without the country code.'} Pick another country from the code list.
+                          </p>
+                        )}
                       </div>
                     </motion.div>
                   )}
@@ -618,20 +722,31 @@ export default function AuthGateway({ onSuccess, forceReset = false }: AuthGatew
 
                 {mode !== 'reset' && (
                   <div>
-                    <label className={labelClass}>Email Address</label>
+                    <label htmlFor="auth-email" className={labelClass}>Email Address</label>
                     <div className="relative">
                       <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-                      <input type="email" required placeholder="you@company.com" value={email}
+                      <input id="auth-email" type="email" required autoComplete="email" maxLength={254} value={email}
                         onChange={e => setEmail(e.target.value)}
-                        className={`${inputClass} pl-10`} />
+                        onBlur={() => setEmailTouched(true)}
+                        aria-invalid={emailInvalid || undefined}
+                        className={`${inputClass} pl-10 ${emailInvalid ? 'border-rose-300' : ''}`} />
                     </div>
+                    {emailInvalid && (
+                      <p role="alert" className="text-[11px] text-rose-600 mt-1 font-medium">Please enter a valid email address, like name@example.com.</p>
+                    )}
+                    {!emailInvalid && emailSuggestion && (
+                      <p className="text-[11px] text-amber-700 mt-1 font-medium">
+                        Did you mean{' '}
+                        <button type="button" onClick={() => setEmail(emailSuggestion)} className="font-bold underline underline-offset-2">{emailSuggestion}</button>?
+                      </p>
+                    )}
                   </div>
                 )}
 
                 {(mode === 'signin' || mode === 'signup' || mode === 'reset') && (
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className={labelClass} style={{ marginBottom: 0 }}>
+                      <label htmlFor="auth-password" className={labelClass} style={{ marginBottom: 0 }}>
                         {mode === 'reset' ? 'New Password' : 'Password'}
                       </label>
                       {mode === 'signin' && (
@@ -647,9 +762,10 @@ export default function AuthGateway({ onSuccess, forceReset = false }: AuthGatew
                     <div className="relative">
                       <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                       <input
+                        id="auth-password"
                         type={showPassword ? 'text' : 'password'}
                         required
-                        placeholder="••••••••••"
+                        autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
                         value={password}
                         onChange={e => setPassword(e.target.value)}
                         className={`${inputClass} pl-10 pr-11`}

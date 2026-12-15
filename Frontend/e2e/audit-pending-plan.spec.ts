@@ -56,8 +56,8 @@ test('a plan picked while signed out opens checkout right after sign-in', async 
   expect(stored?.planName).toBe('Startup');
   expect(typeof stored?.at).toBe('number');
 
-  await page.getByPlaceholder('you@company.com').fill(TEST_USER.email);
-  await page.getByPlaceholder('••••••••••').fill('Str0ngPass99');
+  await page.getByLabel('Email Address', { exact: true }).fill(TEST_USER.email);
+  await page.locator('#auth-password').fill('Str0ngPass99');
   await page.getByRole('button', { name: /Sign In to Dashboard/ }).click();
 
   await expect.poll(() => seen.filter((r) => r.url.includes('/api/v2/billing/create-plan-order')).length, { timeout: 20_000 }).toBe(1);

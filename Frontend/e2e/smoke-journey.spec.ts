@@ -92,10 +92,10 @@ test('smoke: sign up → agent → plan → number → call → history + record
   // ── 1. Sign up ──
   await page.goto('/signup');
   await expect(page.getByRole('heading', { name: /Create Workspace/ })).toBeVisible({ timeout: 30_000 });
-  await page.getByPlaceholder('e.g. John Doe').fill('Asha Verma');
-  await page.getByPlaceholder('+91 98765 43210').fill('98765 43210');
-  await page.getByPlaceholder('you@company.com').fill('Asha.Verma@Example.org');
-  await page.getByPlaceholder('••••••••••').fill('Str0ngPass99');
+  await page.getByLabel('Full Name', { exact: true }).fill('Asha Verma');
+  await page.getByLabel('Contact Number', { exact: true }).fill('98765 43210');
+  await page.getByLabel('Email Address', { exact: true }).fill('Asha.Verma@Example.org');
+  await page.locator('#auth-password').fill('Str0ngPass99');
   await page.getByRole('button', { name: /Create Account/ }).click();
   await page.locator('label', { hasText: 'Terms and Conditions' }).getByRole('checkbox').check();
   await page.locator('label', { hasText: 'explicit consent' }).getByRole('checkbox').check();

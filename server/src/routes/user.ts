@@ -1,11 +1,12 @@
 import { Router, type RequestHandler } from 'express';
 import { prisma } from '../lib/prisma';
-import { normalizePhoneNumber } from '../utils/phoneValidator';
+import { validateContactNumber } from '../utils/contactNumber';
+import { checkEmailDomain } from '../utils/emailDomainCheck';
 import { requireAuth, requireRole, AuthenticatedRequest } from '../middleware/auth';
 import { logger } from '../utils/logger';
 import { logAuditEvent } from '../utils/auditLogger';
 import { CallOrchestrator } from '../core/orchestrator/CallOrchestrator';
-import { normalizeEmail, isDisposableEmail, isValidEmail } from '../utils/emailNormalizer';
+import { normalizeEmail, isThrowawayEmailForSignup, isValidEmail } from '../utils/emailNormalizer';
 import { signupLimiter, authIpThrottleDelay, sensitiveOperationsLimiter, notificationActionLimiter } from '../middleware/rateLimiter';
 import { ADMIN_EMAIL } from '../config/constants';
 import { EncryptionService } from '../utils/EncryptionService';
@@ -496,7 +497,7 @@ router.post('/concurrency', requireAuth, requireRole(['admin']), sensitiveOperat
  */
 publicUserRouter.post('/validate-signup', signupLimiter, authIpThrottleDelay, async (req, res) => {
   try {
-    const { email, honeypot, contactNumber } = req.body || {};
+    const { email, honeypot, contactNumber, contactCountry } = req.body || {};
 
     // 1. Honeypot check: If the hidden honeypot input contains any text, drop silently
     if (honeypot && String(honeypot).trim() !== '') {
@@ -527,8 +528,8 @@ publicUserRouter.post('/validate-signup', signupLimiter, authIpThrottleDelay, as
       return;
     }
 
-    // 2. Disposable Email Blocking
-    if (isDisposableEmail(email)) {
+    // 2. Disposable Email Blocking (short list + the maintained public list of throwaway domains)
+    if (isThrowawayEmailForSignup(email)) {
       res.status(403).json({
         success: false,
         error: 'DISPOSABLE_EMAIL_PROHIBITED',
@@ -537,10 +538,22 @@ publicUserRouter.post('/validate-signup', signupLimiter, authIpThrottleDelay, as
       return;
     }
 
-    // 2b. Contact number: validated and normalised server-side (never trust the client format)
-    const phone = normalizePhoneNumber(contactNumber);
+    // 2b. Contact number: validated and normalised server-side (never trust the client format).
+    // Any country; checked against that country's numbering plan; India needs a 6-9 mobile.
+    const phone = validateContactNumber(contactNumber, contactCountry);
     if (!phone.ok) {
       res.status(400).json({ success: false, error: phone.error, code: 'INVALID_CONTACT_NUMBER' });
+      return;
+    }
+
+    // 2c. The email's domain must be able to receive mail (DNS: exists, not a null MX).
+    // A DNS failure lets the sign-up through; the verification link is still required.
+    if ((await checkEmailDomain(email.trim())) === 'no_mail') {
+      res.status(400).json({
+        success: false,
+        error: 'This email address cannot receive mail: its domain does not exist or does not accept email. Please check it for typos.',
+        code: 'EMAIL_DOMAIN_NO_MAIL',
+      });
       return;
     }
 
@@ -606,7 +619,7 @@ publicUserRouter.post('/consent', signupLimiter, authIpThrottleDelay, async (req
     }
 
     // Disposable email check
-    if (isDisposableEmail(email)) {
+    if (isThrowawayEmailForSignup(email)) {
       res.status(403).json({
         success: false,
         error: 'DISPOSABLE_EMAIL_PROHIBITED',

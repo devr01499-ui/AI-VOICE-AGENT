@@ -32,7 +32,7 @@ test.describe('Dashboard Authentication Gate', () => {
     const loginHeading = page.getByRole('heading', { name: /Welcome Back|Create Workspace/i });
     await expect(loginHeading).toBeVisible();
 
-    const emailInput = page.getByPlaceholder('you@company.com');
+    const emailInput = page.getByLabel('Email Address', { exact: true });
     await expect(emailInput).toBeVisible();
   });
 
@@ -43,7 +43,7 @@ test.describe('Dashboard Authentication Gate', () => {
       ['/signup', 'Sign up — Claritiy Voice'],
     ] as const) {
       await page.goto(path);
-      await expect(page.getByPlaceholder('you@company.com')).toBeVisible();
+      await expect(page.getByLabel('Email Address', { exact: true })).toBeVisible();
       await expect.poll(() => page.title()).toBe(title);
     }
   });
@@ -61,8 +61,8 @@ test.describe('Dashboard Authentication Gate', () => {
     await page.goto('/login');
 
     // Fill credentials
-    await page.getByPlaceholder('you@company.com').fill(testEmail);
-    await page.getByPlaceholder('••••••••••').fill(testPassword);
+    await page.getByLabel('Email Address', { exact: true }).fill(testEmail);
+    await page.locator('#auth-password').fill(testPassword);
 
     // Submit login form
     const submitBtn = page.getByRole('button', { name: /Sign In to Dashboard/i });
