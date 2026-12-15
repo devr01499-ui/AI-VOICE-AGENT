@@ -24,6 +24,7 @@ import {
 import { SellerProfile, getSellerProfile, hasInvoiceDetails } from './seller';
 import { PdfModel, istDate, renderInvoicePdf } from './pdf';
 import { sendInvoiceEmail } from './email';
+import { proformaEmail } from '../../services/email/templates';
 import { emailInvoice } from '../../services/InvoiceEmailService';
 
 export interface InvCtx { staff: StaffContext; ip?: string; userAgent?: string; requestId?: string }
@@ -331,23 +332,15 @@ export async function sendProforma(id: string, input: any, ctx: InvCtx) {
 
   const email = await sendInvoiceEmail({
     to,
-    subject: `Proforma invoice ${current.number} from ${(current.sellerSnapshot as any)?.tradeName || 'Claritiy Voice'}`,
-    heading: `Proforma invoice ${current.number}`,
-    preheader: `Amount due ₹ ${formatPaise(current.totalPaise)}${current.linkExpiresAt ? `, payable until ${istDate(current.linkExpiresAt)}` : ''}.`,
-    greetingName: current.buyerName,
-    paragraphs: [
-      `Please find attached proforma invoice ${current.number} for ₹ ${formatPaise(current.totalPaise)}${current.gstMode === 'none' ? '' : ' (GST included)'}.`,
-    ],
-    details: [
-      { label: 'Proforma invoice', value: current.number },
-      { label: 'Amount due', value: `₹ ${formatPaise(current.totalPaise)}${current.gstMode === 'none' ? '' : ' (GST included)'}` },
-      { label: 'Pay by', value: current.linkExpiresAt ? istDate(current.linkExpiresAt) : '' },
-    ],
-    link: current.payUrl ? { label: `Pay ₹ ${formatPaise(current.totalPaise)} securely`, url: current.payUrl } : null,
-    afterLink: [
-      `${current.payUrl ? 'The payment is processed by Razorpay. ' : ''}${current.gstMode === 'none' ? 'The final invoice' : 'A GST tax invoice'} is emailed to you as soon as the payment is received. A proforma invoice is not a tax invoice.`,
-      'Reply to this email if you have any questions.',
-    ],
+    ...proformaEmail({
+      number: current.number,
+      tradeName: (current.sellerSnapshot as any)?.tradeName || 'Claritiy Voice',
+      totalText: `₹ ${formatPaise(current.totalPaise)}`,
+      gstIncluded: current.gstMode !== 'none',
+      payBy: current.linkExpiresAt ? istDate(current.linkExpiresAt) : null,
+      payUrl: current.payUrl,
+      buyerName: current.buyerName,
+    }),
     replyTo: (current.sellerSnapshot as any)?.email || null,
     attachment: { filename: `${current.number}.pdf`, content: await proformaPdf(current) },
   });

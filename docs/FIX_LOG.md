@@ -1606,3 +1606,15 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
 - **Tests:** new `test:customer-emails` (in test:security) 10/10. Before the fix it cannot load: the shared module did not exist, and the old KYC code built the HTML unescaped. Existing tests still pass: invoice-email 8/8, invoicing 14/14, security-hardening 22/22, kyc-individual-path 8/8, vobiz-kyc-docs 5/5, carrier-balance 6/6.
 - **Proof:** docs/proof/emails/ (invoice, KYC needs-action and Supabase sign-up at 1440 and 390).
 - **Not verifiable here:** delivery to real inboxes (Gmail, Outlook) and spam placement; Supabase templates pasted in (owner step 78).
+
+## Owner "Send sample emails" + email status card (2026-12-15, fix/email-samples)
+- **Owner asked:** send demo emails to the owner's inbox to check the new templates.
+- **Why not from Claude:** the only Resend key on the dev machine is in `.env`, which the project rules treat as compromised (never use). Samples must come from the live server, using Render's own key.
+- **Also found:** FIX_LOG "Customer emails" and step 78 said Admin > System status shows the email setup. The API returned it, but the Health page never displayed it. Now it does.
+- **Change:**
+  - `services/email/templates.ts`: the words of every customer email, built in one place. KYC, refund, invoice and proforma code now call these builders, so a sample is exactly what a customer gets.
+  - `services/email/samples.ts`: sends the 7 emails (KYC document verified and needs action, verification approved and needs attention, refund, paid invoice, proforma). Subjects start with "[Sample]"; the invoice and proforma PDFs say SAMPLE. One batch per 2 minutes; if email is not configured, it reports that and lifts the limit.
+  - Route `POST /api/v2/admin/email/samples` with new permission `email:samples`, owner only.
+  - Admin console > System Health gets a "Customer emails (Resend)" card: CONFIGURED / NOT CONFIGURED, plus (owner only) an address box (defaults to the login email) and a "Send sample emails" button.
+- **Tests:** test:customer-emails 13/13 (new C8: 7 samples from the real templates, [Sample] subjects, real PDFs, 2-minute limit, bad address, not-configured, owner-only route); invoice-email 8/8; invoicing 14/14; admin-panel 17/17; new admin e2e `email-samples.spec.ts` 2/2 (owner sends; not configured shown; non-owner has no button). Proof: docs/proof/emails/admin-email-card-1440.png, -390.png.
+- **Not verifiable here:** the emails actually arriving in Gmail (needs the deployed server with RESEND_API_KEY; owner step 78a).

@@ -44,7 +44,8 @@ export type PermissionName =
   | 'invoices:create'
   | 'invoices:record_payment'
   | 'invoices:settings'
-  | 'data:test_cleanup';
+  | 'data:test_cleanup'
+  | 'email:samples';
 
 export const PERMISSION_ROLE_MAP: Record<PermissionName, readonly StaffRole[]> = {
   // Customer & CRM visibility
@@ -114,6 +115,9 @@ export const PERMISSION_ROLE_MAP: Record<PermissionName, readonly StaffRole[]> =
   // Deleting test accounts and test payments (owner request 2026-12-12, docs/TEST_DATA_CLEANUP.md):
   // permanent, so owner only, typed confirmation, audited.
   'data:test_cleanup': ['owner'],
+
+  // Send one of every customer email to an address the owner chooses (System health page).
+  'email:samples': ['owner'],
 } as const;
 
 /**

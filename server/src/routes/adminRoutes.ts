@@ -29,6 +29,7 @@ import { computedDiscountPercent, createPlanPaymentLink, resolveSellablePlan } f
 import { adminCrmRouter } from './adminCrm';
 import { adminInvoicingRouter } from './adminInvoicing';
 import { adminCleanupRouter, adminCustomerDeleteRouter } from './adminCleanup';
+import { sendSampleEmails, SampleEmailError } from '../services/email/samples';
 import { carrierBalanceView, saveLowBalanceThreshold } from '../services/CarrierBalanceService';
 import { createSupportLink, SupportViewError, SUPPORT_LINK_TTL_MS } from '../services/SupportViewService';
 import { env } from '../config/env';
@@ -60,6 +61,25 @@ adminRouter.use('/crm', adminCrmRouter);
 adminRouter.use('/invoicing', adminInvoicingRouter);
 adminRouter.use('/cleanup', adminCleanupRouter);
 adminRouter.use('/customers', adminCustomerDeleteRouter);
+
+/**
+ * POST /api/v2/admin/email/samples  { to? }
+ * Owner only: sends one of every customer email (subjects start with [Sample]) to `to`, or to the
+ * owner's own login email. One batch per 2 minutes. Built by the same code as the real emails.
+ */
+adminRouter.post('/email/samples', requireStaff('email:samples'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const to = typeof req.body?.to === 'string' && req.body.to.trim() ? req.body.to : req.staff!.email;
+    const result = await sendSampleEmails(to, req.staff!.id);
+    logger.info('[ADMIN] sample customer emails sent', { staffId: req.staff!.id, sent: result.sent, failed: result.failed.length });
+    res.status(200).json({ success: true, data: result });
+  } catch (err: any) {
+    if (err instanceof SampleEmailError) { res.status(err.status).json({ error: err.code, message: err.message }); return; }
+    logger.error('[ADMIN] sample emails failed', { error: err?.message });
+    res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Could not send the sample emails.' });
+  }
+});
+
 
 // ─── Shared input rules ─────────────────────────
 /** Largest number of minutes one admin action may add or remove. */

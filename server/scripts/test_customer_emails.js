@@ -14,6 +14,8 @@ require('./lib/testDbGuard.cjs'); // MUST stay first: blocks any non-test databa
  *  C5  Refund email: amount, refund reference, billing link, layout
  *  C6  Invoice and proforma emails use the layout; dashboard links become absolute https links
  *  C7  Source guard: no customer email is sent outside the shared module
+ *  C8  Owner "Send sample emails": 7 samples from the real templates, [Sample] subjects, SAMPLE
+ *      PDFs, 2-minute limit, bad address refused, not-configured reported, owner-only route
  *
  * Run: npm run test:customer-emails   (part of npm run test:security)
  */
@@ -29,6 +31,8 @@ const layout = require('../dist/services/email/layout');
 const kyc = require('../dist/routes/kyc');
 const { notifyCustomerOfRefund } = require('../dist/services/PaymentIssueService');
 const invoiceEmail = require('../dist/admin/invoicing/email');
+const samples = require('../dist/services/email/samples');
+const { PERMISSION_ROLE_MAP } = require('../dist/admin/permissions');
 
 let total = 0;
 let passed = 0;
@@ -39,11 +43,12 @@ async function test(name, fn) {
 
 const sent = [];
 let failNext = false;
-email.setEmailTransportForTests(async (msg) => {
+const transportFn = async (msg) => {
   if (failNext) { failNext = false; throw new Error('provider down'); }
   sent.push(msg);
   return { id: `em_${crypto.randomBytes(4).toString('hex')}` };
-});
+};
+email.setEmailTransportForTests(transportFn);
 const invoiceSent = [];
 invoiceEmail.setInvoiceEmailTransportForTests(async (msg) => { invoiceSent.push(msg); });
 
@@ -195,6 +200,47 @@ function assertLayout(msg, { reasonPart } = {}) {
       assertLayout(m);
       assert.ok(m.html.includes('href="https://www.claritiy.com/dashboard/billing"'), 'absolute link');
       assert.ok(m.html.includes('CLR-1.pdf') && m.attachments[0].filename === 'CLR-1.pdf', 'attachment');
+    });
+
+    console.log('\nC8 Owner sample emails');
+    await test('sends 7 samples built by the real templates; 2-minute limit; bad address refused', async () => {
+      samples.clearSampleCooldownForTests();
+      sent.length = 0;
+      const r = await samples.sendSampleEmails('Owner.Inbox@Example.test', 'staff-1');
+      assert.strictEqual(r.sent, 7, JSON.stringify(r.failed));
+      assert.strictEqual(r.to, 'owner.inbox@example.test');
+      assert.ok(sent.every((m) => m.to === 'owner.inbox@example.test' && m.subject.startsWith('[Sample] ')), 'all to the address, all marked [Sample]');
+      const subjects = sent.map((m) => m.subject);
+      for (const s of ['[Sample] Your PAN Card is verified', '[Sample] Action needed: we could not verify your GST Certificate', '[Sample] Your business verification is approved', '[Sample] Action needed: complete your business verification', '[Sample] Your refund of Rs 2,999 has been issued']) {
+        assert.ok(subjects.includes(s), `has: ${s}`);
+      }
+      assert.ok(subjects.some((s) => /^\[Sample\] (Tax invoice|Invoice) CLR-SAMPLE-0001: payment received$/.test(s)), 'invoice');
+      assert.ok(subjects.some((s) => /^\[Sample\] Proforma invoice PF-SAMPLE-0001 from /.test(s)), 'proforma');
+      const withPdf = sent.filter((m) => m.attachments && m.attachments.length);
+      assert.strictEqual(withPdf.length, 2, 'invoice and proforma carry a PDF');
+      assert.ok(withPdf.every((m) => m.attachments[0].content.slice(0, 4).toString() === '%PDF'), 'real PDF files');
+      sent.forEach((m) => assertLayout(m));
+      await assert.rejects(samples.sendSampleEmails('owner.inbox@example.test', 'staff-1'), (e) => e.status === 429);
+      await assert.rejects(samples.sendSampleEmails('not-an-email', 'staff-2'), (e) => e.status === 400);
+    });
+    await test('email not configured: every sample reported as not sent, and the limit is lifted', async () => {
+      samples.clearSampleCooldownForTests();
+      email.setEmailTransportForTests(null);
+      try {
+        const r = await samples.sendSampleEmails('owner@example.test', 'staff-3');
+        assert.strictEqual(r.sent, 0);
+        assert.strictEqual(r.failed.length, 7);
+        assert.ok(/RESEND_API_KEY is not set on Render/.test(r.failed[0].error));
+        const again = await samples.sendSampleEmails('owner@example.test', 'staff-3');
+        assert.strictEqual(again.failed.length, 7, 'can retry at once after fixing the setup');
+      } finally {
+        email.setEmailTransportForTests(transportFn);
+      }
+    });
+    await test('owner only: permission and route', async () => {
+      assert.deepStrictEqual([...PERMISSION_ROLE_MAP['email:samples']], ['owner']);
+      const routes = fs.readFileSync(path.join(__dirname, '..', 'src', 'routes', 'adminRoutes.ts'), 'utf8');
+      assert.ok(/adminRouter\.post\('\/email\/samples', requireStaff\('email:samples'\)/.test(routes), 'route gated by email:samples');
     });
 
     console.log('\nC7 Source guard');
