@@ -149,12 +149,36 @@ test.describe('Country code dropdown', () => {
     expect(seen.find((r) => r.url.includes('/auth/v1/signup'))!.body.data.account_type_selected).toBe('Agency');
   });
 
+  test('the country button is built once (it used to be rebuilt just after it appeared, losing a fast tap)', async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as any;
+      w.__countryButtonInserts = 0;
+      w.__countryButtonRemovals = 0;
+      const matches = (n: Node) => n instanceof HTMLElement && (n.matches('[data-testid=country-code-button]') || !!n.querySelector('[data-testid=country-code-button]'));
+      new MutationObserver((ms) => {
+        for (const m of ms) {
+          m.addedNodes.forEach((n) => { if (matches(n)) w.__countryButtonInserts++; });
+          m.removedNodes.forEach((n) => { if (matches(n)) w.__countryButtonRemovals++; });
+        }
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await stubNetwork(page);
+    await openAuth(page, '/signup');
+    await expect(page.getByTestId('country-code-button')).toBeVisible();
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => [(window as any).__countryButtonInserts, (window as any).__countryButtonRemovals])).toEqual([1, 0]);
+    // Toggle: the button opens and closes the list.
+    await page.getByTestId('country-code-button').click();
+    await expect(page.getByRole('listbox')).toBeVisible();
+    await page.getByTestId('country-code-button').click();
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+  });
+
   for (const [name, width, height] of [['1440', 1440, 900], ['390', 390, 844]] as const) {
     test(`country list fits the screen at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await stubNetwork(page);
       await openAuth(page, '/signup');
-      await page.getByTestId('country-code-button').scrollIntoViewIfNeeded();
       await page.getByTestId('country-code-button').click();
       await page.getByRole('combobox', { name: 'Search country or code' }).fill('uni');
       const panel = page.getByRole('listbox');

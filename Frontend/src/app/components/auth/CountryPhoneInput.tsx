@@ -29,6 +29,9 @@ export default function CountryPhoneInput({
   );
   const current = options.find((o) => o.value === country);
   const inputRef = useRef<HTMLInputElement>(null);
+  // A plain button (not Radix Trigger): with a custom anchor, Trigger re-wraps its child after the
+  // first render, which rebuilt the button a moment after it appeared.
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   const handleChange = (raw: string) => {
     const split = splitInternationalNumber(raw);
@@ -50,20 +53,20 @@ export default function CountryPhoneInput({
             invalid && 'border-rose-300',
           )}
         >
-          <PopoverPrimitive.Trigger asChild>
-            <button
-              type="button"
-              aria-label={`Country code: ${current ? `${current.label} ${current.hint}` : 'choose'}`}
-              aria-haspopup="listbox"
-              aria-expanded={open}
-              data-testid="country-code-button"
-              className="flex shrink-0 items-center gap-1.5 rounded-l-2xl border-r border-[#EADEC9] pl-3 pr-2.5 text-sm font-semibold text-[#0F172A] transition-colors hover:bg-[#F3EEE6] focus:outline-none"
-            >
-              <span className="inline-flex h-5 w-7 items-center justify-center rounded bg-[#F1E7D6] font-mono text-[10px] font-bold text-slate-600">{current?.badge}</span>
-              <span className="font-mono">{current?.hint}</span>
-              <ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
-            </button>
-          </PopoverPrimitive.Trigger>
+          <button
+            ref={buttonRef}
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            aria-label={`Country code: ${current ? `${current.label} ${current.hint}` : 'choose'}`}
+            aria-haspopup="listbox"
+            aria-expanded={open}
+            data-testid="country-code-button"
+            className="flex shrink-0 items-center gap-1.5 rounded-l-2xl border-r border-[#EADEC9] pl-3 pr-2.5 text-sm font-semibold text-[#0F172A] transition-colors hover:bg-[#F3EEE6] focus:outline-none"
+          >
+            <span className="inline-flex h-5 w-7 items-center justify-center rounded bg-[#F1E7D6] font-mono text-[10px] font-bold text-slate-600">{current?.badge}</span>
+            <span className="font-mono">{current?.hint}</span>
+            <ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+          </button>
           <input
             ref={inputRef}
             id={id}
@@ -87,6 +90,7 @@ export default function CountryPhoneInput({
           collisionPadding={12}
           className={panelClass}
           onCloseAutoFocus={(e) => { e.preventDefault(); inputRef.current?.focus(); }}
+          onInteractOutside={(e) => { if (buttonRef.current?.contains(e.target as Node)) e.preventDefault(); }}
         >
           <OptionList
             options={options}
