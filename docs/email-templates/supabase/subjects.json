@@ -1,0 +1,18 @@
+{
+  "Confirm signup": {
+    "file": "confirm-signup.html",
+    "subject": "Confirm your email for Claritiy Voice"
+  },
+  "Reset password": {
+    "file": "reset-password.html",
+    "subject": "Reset your Claritiy Voice password"
+  },
+  "Magic link": {
+    "file": "magic-link.html",
+    "subject": "Your Claritiy Voice sign-in link"
+  },
+  "Change email address": {
+    "file": "change-email.html",
+    "subject": "Confirm your new email address for Claritiy Voice"
+  }
+}

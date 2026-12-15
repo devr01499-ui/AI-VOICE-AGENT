@@ -1,12 +1,12 @@
 /**
- * Emails a proforma or tax invoice PDF to the buyer (docs/INVOICING.md). Same verified sender as
- * every other Claritiy email; replies go to the seller email when one is set. Without
- * RESEND_API_KEY nothing is pretended: the caller is told the email was not sent.
+ * Emails a proforma or tax invoice PDF to the buyer (docs/INVOICING.md), in the shared customer
+ * email layout (services/email/layout.ts). Same verified sender as every other Claritiy email;
+ * replies go to the seller email when one is set. Without RESEND_API_KEY nothing is pretended:
+ * the caller is told the email was not sent.
  */
 import { Resend } from 'resend';
 import { logger } from '../../utils/logger';
-
-const FROM = process.env.RESEND_FROM_EMAIL || 'Claritiy Voice <notifications@claritiy.com>';
+import { appUrl, emailFrom, getEmailCompany, renderEmail } from '../../services/email';
 
 export interface EmailResult { sent: boolean; error?: string }
 
@@ -17,21 +17,34 @@ export function setInvoiceEmailTransportForTests(t: typeof transport): void { tr
 /** True when an email can actually go out (provider key set, or a test transport). */
 export function invoiceEmailConfigured(): boolean { return Boolean(transport || process.env.RESEND_API_KEY); }
 
-const esc =(v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
-
 export async function sendInvoiceEmail(p: {
   to: string;
   subject: string;
+  heading: string;
+  preheader: string;
+  greetingName?: string | null;
   paragraphs: string[];
+  details?: { label: string; value: string }[];
   link?: { label: string; url: string } | null;
+  afterLink?: string[];
   replyTo?: string | null;
   attachment: { filename: string; content: Buffer };
 }): Promise<EmailResult> {
-  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#121212;line-height:1.5">${p.paragraphs.map((t) => `<p>${esc(t)}</p>`).join('')}${
-    p.link ? `<p><a href="${esc(p.link.url)}" style="display:inline-block;background:#121212;color:#ffffff;padding:10px 18px;text-decoration:none;border-radius:2px">${esc(p.link.label)}</a></p><p style="font-size:12px;color:#5E5A52">${esc(p.link.url)}</p>` : ''
-  }<p style="font-size:12px;color:#5E5A52">The document is attached as a PDF.</p></div>`;
-  const text = [...p.paragraphs, p.link ? `${p.link.label}: ${p.link.url}` : '', 'The document is attached as a PDF.'].filter(Boolean).join('\n\n');
-  const msg = { from: FROM, to: p.to, subject: p.subject, html, text, replyTo: p.replyTo || undefined, attachments: [p.attachment] };
+  const company = await getEmailCompany();
+  const { html, text } = renderEmail({
+    preheader: p.preheader,
+    heading: p.heading,
+    tone: 'info',
+    greetingName: p.greetingName,
+    paragraphs: p.paragraphs,
+    details: p.details,
+    // A link starting with / is a page on our website (www.claritiy.com/dashboard/...).
+    cta: p.link ? { label: p.link.label, url: p.link.url.startsWith('/') ? appUrl(p.link.url, company) : p.link.url } : null,
+    afterCta: p.afterLink,
+    note: `The document is attached as a PDF (${p.attachment.filename}).`,
+    reason: 'You are receiving this email because of a purchase or a quote from us.',
+  }, company);
+  const msg = { from: emailFrom(), to: p.to, subject: p.subject, html, text, replyTo: p.replyTo || company.supportEmail, attachments: [p.attachment] };
   try {
     if (transport) { await transport(msg); return { sent: true }; }
     if (!process.env.RESEND_API_KEY) {
