@@ -8,6 +8,7 @@
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { WebhookDispatcher } from '../utils/WebhookDispatcher';
+import { ownerHasActivePaidPlan } from '../middleware/planValidation';
 import crypto from 'crypto';
 
 export class AlertEvaluator {
@@ -81,8 +82,9 @@ export class AlertEvaluator {
               },
             });
 
-            // Dispatch Webhook with X-Claritiy-Signature header if URL configured
-            if (rule.notificationWebhookUrl) {
+            // Dispatch Webhook with X-Claritiy-Signature header if URL configured. Webhooks are a
+            // paid-plan feature (owner decision 2026-12-15); the alert email is unaffected.
+            if (rule.notificationWebhookUrl && (await ownerHasActivePaidPlan(rule.userId).catch(() => false))) {
               WebhookDispatcher.sendSignedWebhook(rule.notificationWebhookUrl, secretKey, 'alert_triggered', {
                 incidentId: newIncident.id,
                 ruleId: rule.id,

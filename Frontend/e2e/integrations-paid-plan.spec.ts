@@ -67,7 +67,18 @@ for (const paid of [false, true]) {
     await expect(page.getByText(/n8n Webhook node/)).toBeVisible();
     await expect(page.getByTestId('webhooks-paid-plan-notice')).toHaveCount(paid ? 0 : 1);
     await expect(page.getByTestId('mcp-paid-plan-notice')).toHaveCount(paid ? 0 : 1);
-    if (!paid) await page.screenshot({ path: 'test-results/integrations-agent-locked-1440.png' });
+    if (!paid) {
+      // The editor covers the dashboard: "See plans" opens Billing in a new tab and keeps the editor (and unsaved edits).
+      const link = page.getByTestId('webhooks-paid-plan-notice').getByRole('link', { name: 'See plans' });
+      await expect(link).toHaveAttribute('href', '/dashboard/billing');
+      await expect(link).toHaveAttribute('target', '_blank');
+      const [tab] = await Promise.all([page.context().waitForEvent('page'), link.click()]);
+      await tab.waitForLoadState('domcontentloaded');
+      expect(new URL(tab.url()).pathname).toBe('/dashboard/billing');
+      await tab.close();
+      await expect(page.getByTestId('webhooks-paid-plan-notice')).toBeVisible(); // still in the editor
+      await page.screenshot({ path: 'test-results/integrations-agent-locked-1440.png' });
+    }
   });
 }
 

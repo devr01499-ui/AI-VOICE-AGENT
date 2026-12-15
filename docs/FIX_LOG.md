@@ -1559,3 +1559,12 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
   - Real-server check (scratch, not in repo): our client against official `@modelcontextprotocol/sdk` 1.32.2 servers (stateful Streamable HTTP with SSE replies, stateless JSON, HTTP+SSE, HTTP+SSE configured as HTTP, wrong token): 31/31; the old client: 0 tools found.
   - `e2e/integrations-paid-plan.spec.ts` 6/6 (locked/unlocked API tab at 1440 and 390, agent editor notices, docs content).
 - **Not verifiable here:** a live n8n cloud or Zapier MCP account, and a real phone call using an MCP tool (owner step 75).
+
+## Integrations self-review (2026-12-15, fix/integrations-review)
+- **Owner asked:** double-check the integrations work for errors. Four found and fixed:
+  1. Agent editor "See plans" did nothing: it switched the dashboard section hidden behind the editor. Now opens Billing in a new tab (closing the editor would lose unsaved edits). e2e checks the new tab and that the editor stays.
+  2. Alert-rule webhooks (`AlertEvaluator`) were still sent for accounts without a paid plan, contrary to the published rule. Now gated the same way; the incident and alert email are unchanged. New test fails on the previous code.
+  3. MCP: "SSE" chosen for a Streamable HTTP server that answers GET with an open stream waited the whole 5 s budget and never fell back. The endpoint event now has 2 s; then Streamable HTTP is tried. New test fails on the previous code.
+  4. Docs said "we retry up to 3 times"; it is 3 attempts in total.
+- Test robustness: the source checks in `test_integrations_paid_only.js` now ignore CRLF line endings (Windows checkouts).
+- **Tests:** test:integrations-paid 11/11, test:mcp-live 9/9, test_agent_tools 13/13, e2e/integrations-paid-plan 6/6, real MCP SDK servers 31/31.
