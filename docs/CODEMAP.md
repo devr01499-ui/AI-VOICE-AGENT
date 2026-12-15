@@ -70,7 +70,7 @@ Sizes: App.tsx 8378 · SinglePromptStudio.tsx 4636 · VisualFlowCanvas.tsx 1648 
 - S/services/BatchService.ts: counters L44-137, calling window L211-255, `processBatch` L277-717 (concurrency L386-397, retry L399-403, dialer loop L417-700, claim L553), `recoverStaleBatches` L728-771; boot recovery S/index.ts L729-745
 - Routes are in S/routes/calendar.ts: GET L895, L958, POST `/batches` L1059-1333 (consent L1112, opt-out filter L1160-1186, dedupe L1197-1215), pause L1334, resume L1381, cancel L1439
 - FE/App.tsx `DashBatch` L3025-3627 (CSV parse L3101-3165, launch L3196); api.ts L788-830
-- LEADS [UNCHECKED]: no national DND registry check; `ALLOW_OFFHOURS_BATCH_CALLS` bypasses calling hours.
+- LEADS [UNCHECKED]: no national DND registry check; batch campaigns have no platform calling-hours window (owner decision 2026-12-15, COMPLIANCE_NOTES).
 
 ## B11 Calling Configuration
 - FE/components/calling/DashCallingConfig.tsx (318 lines): `loadData` L34-55, `handleUpdate` L59-80; rendered App.tsx L7282

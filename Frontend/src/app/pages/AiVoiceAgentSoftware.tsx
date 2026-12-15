@@ -457,7 +457,7 @@ export default function AiVoiceAgentSoftware({ setPage }: PageProps) {
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="w-4 h-4 text-[#121212]" />
-                    <span>Calls only between 9 am and 9 pm IST</span>
+                    <span>Opted-out numbers skipped automatically</span>
                   </li>
                 </ul>
               </div>
@@ -583,7 +583,7 @@ export default function AiVoiceAgentSoftware({ setPage }: PageProps) {
               Is AI voice calling software compliant with Indian telecom and DPDP rules?
             </h3>
             <p className="text-sm text-[#262523] leading-relaxed font-sans">
-              Yes. Claritiy Voice is fully aligned with India's Digital Personal Data Protection (DPDP) Act and TRAI guidelines. Call recording is off unless you switch it on (with a spoken notice and automatic deletion after the retention period), personal data is redacted in transcripts, and campaigns respect TRAI calling hours and your opt-out list. Scrubbing lists against the national DND/NCPR registry remains your responsibility.
+              Yes. Claritiy Voice is fully aligned with India's Digital Personal Data Protection (DPDP) Act and TRAI guidelines. Call recording is off unless you switch it on (with a spoken notice and automatic deletion after the retention period), personal data is redacted in transcripts, and campaigns skip everyone on your opt-out list. Keeping campaigns within TRAI calling hours (9 am to 9 pm IST) and scrubbing lists against the national DND/NCPR registry remain your responsibility.
             </p>
           </div>
         </div>

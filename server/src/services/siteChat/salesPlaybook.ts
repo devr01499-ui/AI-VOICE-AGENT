@@ -25,7 +25,7 @@ export const SELLING_POINTS: readonly SellingPoint[] = [
   { claim: 'Can send WhatsApp messages from your own WhatsApp Business number.', source: { id: 'faq-11', mustContain: 'WhatsApp Business number' } },
   { claim: 'Hands the call to a person when needed (on every paid plan).', source: { id: 'faq-9', mustContain: 'every paid plan' } },
   { claim: 'Answers callers from your own price list, policies or FAQ uploaded to the Knowledge Base, instead of guessing.', source: { id: 'faq-8', mustContain: 'Knowledge Base' } },
-  { claim: 'Batch campaigns of up to 5,000 contacts, within TRAI calling hours (9 am to 9 pm IST), skipping your opt-out list, with automatic retries.', source: { id: 'faq-12', mustContain: '5,000 contacts' } },
+  { claim: 'Batch campaigns of up to 5,000 contacts, skipping your opt-out list, with automatic retries. The customer keeps campaigns within legal calling hours (TRAI: 9 am to 9 pm IST for Indian numbers).', source: { id: 'faq-12', mustContain: '5,000 contacts' } },
   { claim: 'Callers can interrupt the agent and it listens, like a person would.', source: { id: 'faq-7', mustContain: 'interrupt' } },
   { claim: 'Every call gets a report: Call Reports labels the outcome and Analytics shows the trend.', source: { id: 'guide-quickstart#2', mustContain: 'Call Reports labels the outcome' } },
 ];

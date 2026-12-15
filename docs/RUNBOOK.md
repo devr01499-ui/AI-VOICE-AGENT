@@ -46,7 +46,7 @@ Email: `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `CONTACT_TO_EMAIL` (where website 
 
 Google Calendar: `GOOGLE_CALENDAR_ENABLED`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`
 
-Call behaviour / feature flags: `GLOBAL_MAX_CONCURRENT_CALLS`, `ALLOW_OFFHOURS_BATCH_CALLS`, `FAREWELL_AUTOHANGUP`, `FAREWELL_HANGUP_SILENCE_MS`, `SHUTDOWN_DRAIN_SECONDS`, `PLAYOUT_LEAD_MS`, `PLAYOUT_PACING_V2`, `RESAMPLER_V2`, `INBOUND_FORMAT_V2`, `VOICE_PERSONAS_V1`, `CORE_SKILLS_ENABLED`, `EVENT_LOOP_MONITOR`
+Call behaviour / feature flags: `GLOBAL_MAX_CONCURRENT_CALLS`, `FAREWELL_AUTOHANGUP`, `FAREWELL_HANGUP_SILENCE_MS`, `SHUTDOWN_DRAIN_SECONDS`, `PLAYOUT_LEAD_MS`, `PLAYOUT_PACING_V2`, `RESAMPLER_V2`, `INBOUND_FORMAT_V2`, `VOICE_PERSONAS_V1`, `CORE_SKILLS_ENABLED`, `EVENT_LOOP_MONITOR`
 
 SIP / dev tooling: `SIP_ENCRYPTION_KEY` (still a fallback encryption key — do not remove), `NGROK_AUTH_TOKEN`
 
@@ -57,7 +57,7 @@ SIP / dev tooling: `SIP_ENCRYPTION_KEY` (still a fallback encryption key — do 
 - `render.yaml` declares only 15 keys; `RAZORPAY_*`, `RESEND_*`, `ENCRYPTION_KEY` and `FRONTEND_URL` are not listed there.
 - `server/.env.example` has no `RAZORPAY_*`; `Frontend/.env.example` lists only `VITE_API_BASE_URL`.
 - `Admin/.env.example` was not scanned.
-- `ALLOW_OFFHOURS_BATCH_CALLS` bypasses the calling-hours window — must stay off in production (TRAI).
+- Batch campaigns have no platform calling-hours window since 2026-12-15 (owner decision; `ALLOW_OFFHOURS_BATCH_CALLS` removed). See COMPLIANCE_NOTES "Batch calling".
 - Stale names still referenced: `NEXTAUTH_SECRET`, `NEXT_PUBLIC_*` (no Next.js in this project).
 
 ## Carriers (accuracy rules, docs checked 2026-11-19)

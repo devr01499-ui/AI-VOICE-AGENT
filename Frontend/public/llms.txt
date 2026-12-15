@@ -17,7 +17,7 @@
 ## Features
 - Agents: single-prompt agents or visual conversational flows; 17 templates (clinic receptionist, COD confirmation, EMI reminder, lead qualifier and more); Prompt Coach; Test LLM, Test Audio and Test Lab.
 - Knowledge base: upload PDF, TXT, CSV or Markdown files or a web page; the agent answers from them; a Retrieval Inspector shows what it would find.
-- Batch campaigns: up to 5,000 contacts per campaign from a CSV; calls only between 9 am and 9 pm IST; opt-out list skipped; busy and unanswered numbers retried up to 3 times, at least 10 minutes apart; consent confirmed before launch.
+- Batch campaigns: up to 5,000 contacts per campaign from a CSV; the platform does not limit calling hours (the customer keeps campaigns within legal hours, e.g. 9 am to 9 pm IST for Indian numbers under TRAI); opt-out list skipped; busy and unanswered numbers retried up to 3 times, at least 10 minutes apart; consent confirmed before launch.
 - Call data: transcripts, summaries, outcome labels, sentiment and extracted fields for every call; Call History with CSV export; Call Reports; Analytics; Live Monitoring; AI Quality Assurance scoring; Alerting by email or signed webhook.
 - Integrations: REST API with API keys; post-call webhooks signed with HMAC-SHA256 (X-Claritiy-Signature); Functions that call the customer's own API during a call; Google Calendar booking.
 - Privacy: TLS-encrypted call audio; sensitive credentials encrypted; recording off by default, with a spoken notice when switched on; recordings deleted after 90 days at the latest; workspace data retention setting; optional PII redaction in transcripts; team roles (admin, developer, analyst, viewer).
@@ -38,7 +38,7 @@
 - Voices and languages: https://www.claritiy.com/voices
 - AI voice agent software: https://www.claritiy.com/ai-voice-agent-software
 - AI receptionist (inbound calls, bookings, messages, transfers): https://www.claritiy.com/ai-receptionist
-- AI telecaller (outbound follow-ups, reminders and confirmations within TRAI calling hours): https://www.claritiy.com/ai-telecaller
+- AI telecaller (outbound follow-ups, reminders and confirmations): https://www.claritiy.com/ai-telecaller
 - Hindi and Hinglish AI voice agent: https://www.claritiy.com/hindi-ai-voice-agent
 - Conversational IVR alternative (IVR menu vs AI voice agent): https://www.claritiy.com/conversational-ivr
 - What an AI voice agent costs in India (per-minute pricing explained): https://www.claritiy.com/blog/ai-voice-agent-cost-india

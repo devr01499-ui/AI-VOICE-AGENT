@@ -62,7 +62,7 @@ Watch for separate charges for speech, AI tokens and telephony. Claritiy Voice s
 Check whether a +91 number is included and what KYC is needed. Every Claritiy Voice plan includes one local +91 number after KYC.
 
 ### 6. What about compliance?
-Look for recording that is off by default with a spoken notice, data retention you control, an opt-out list, and campaigns that respect TRAI calling hours. DND scrubbing and DLT registration usually stay your responsibility.
+Look for recording that is off by default with a spoken notice, data retention you control, and an opt-out list that campaigns skip. Calling hours, DND scrubbing and DLT registration usually stay your responsibility.
 
 ### 7. Can you try it before paying?
 You should be able to build an agent and talk to it before you commit. On Claritiy Voice, creating an account and chatting with your agent in Test LLM is free.`
@@ -201,7 +201,7 @@ Every enquiry has a transcript, a summary, an outcome label and the answers abov
 - Confirm identity first. Never mention an amount to anyone but the borrower.
 - Say who is calling and why, and that it is an automated call.
 - Never threaten, shame or pressure.
-- Respect opt-outs, and keep recovery calls within the hours RBI expects (8 am to 7 pm). Claritiy Voice campaigns never dial outside 9 am to 9 pm IST.
+- Respect opt-outs, and keep recovery calls within the hours RBI expects (8 am to 7 pm): start and pause your campaigns accordingly.
 
 ### What to record
 The promised payment date, any hardship mentioned, and whether a call-back from your team is needed. These come through as fields on a signed webhook, ready for your loan system.`
@@ -223,7 +223,7 @@ The promised payment date, any hardship mentioned, and whether a call-back from 
 Only call people who have agreed to hear from you, and use their data only for the purpose they agreed to. Claritiy Voice asks you to confirm consent before every campaign.
 
 ### Calling hours and DND (TRAI)
-Commercial calls belong in permitted hours. Claritiy Voice campaigns dial only between 9 am and 9 pm IST and skip your opt-out list. Scrubbing against the national DND (NCPR) registry and DLT registration remain your responsibility.
+Commercial calls to Indian numbers belong between 9 am and 9 pm IST. Claritiy Voice campaigns skip your opt-out list; running them within those hours is your responsibility, as are scrubbing against the national DND (NCPR) registry and DLT registration remain your responsibility.
 
 ### Call recording
 Tell people when a call is recorded. In Claritiy Voice, recording is off by default; when you switch it on, the agent plays a notice at the start of the call. Recordings are deleted after 90 days at the latest.

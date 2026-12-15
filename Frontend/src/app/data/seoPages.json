@@ -18,7 +18,7 @@
     },
     "use-cases/finance": {
       "title": "AI EMI Reminder Calls for Lenders and NBFCs | Claritiy Voice",
-      "description": "AI voice agents that remind borrowers before the EMI is due, confirm identity first, record the promised date and call only between 9 am and 9 pm IST.",
+      "description": "AI voice agents that remind borrowers before the EMI is due, confirm identity first, record the promised date and skip anyone who opted out.",
       "h1": "AI EMI Reminder and KYC Follow-Up Calls for Lenders"
     },
     "use-cases/ecommerce": {
@@ -153,7 +153,7 @@
     },
     "ai-telecaller": {
       "title": "AI Telecaller for Outbound Calls in India | Claritiy Voice",
-      "description": "An AI telecaller that follows up leads, confirms orders and sends reminders in Hindi and English, only between 9 am and 9 pm IST. Free to build.",
+      "description": "An AI telecaller that follows up leads, confirms orders and sends reminders in Hindi and English, from a CSV list. Free to build.",
       "h1": "AI Telecaller for Follow-Ups, Reminders and Confirmations"
     },
     "conversational-ivr": {

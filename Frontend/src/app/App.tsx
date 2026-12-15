@@ -2457,7 +2457,7 @@ function DashBatch({ onNavigate }: DashBatchProps) {
                   Mode: {form.dialMode === 'sequential' ? `Sequential Pacing (${form.interCallDelaySeconds}s delay between calls)` : 'Concurrent Dialing'}
                 </p>
                 <p className="text-muted-foreground">
-                  Statutory calling hours (09:00 - 21:00 IST) and your opt-out list are enforced automatically. Scrubbing against the national DND/NCPR registry is your responsibility.
+                  Your opt-out list is enforced automatically. The campaign dials at any hour once started, so start it within the calling hours the law allows where your contacts live (for Indian numbers, TRAI: 9 am to 9 pm IST). Calling hours and scrubbing against the national DND/NCPR registry are your responsibility.
                 </p>
               </div>
 
@@ -2502,7 +2502,7 @@ function DashBatch({ onNavigate }: DashBatchProps) {
                   </span>
                 </label>
                 <p className="text-[11px] text-muted-foreground pl-7">
-                  Regulatory compliance: Mandatory Do Not Call (DNC) filters and statutory calling hours (09:00 - 21:00 IST) will be automatically enforced.
+                  Regulatory compliance: your Do Not Call (opt-out) list is filtered automatically. Calling hours are not limited by the platform; keeping calls within the legal hours (for Indian numbers, 9 am to 9 pm IST) is your responsibility.
                 </p>
               </div>
 
@@ -4651,7 +4651,7 @@ function DashSettings({ profile }: { profile: ApiProfile | null }) {
                 </div>
               )}
 
-              <DField label="Display timezone (this browser)" hint="Dates and times in the dashboard are shown in this timezone on this device. Calling hours always follow India time (TRAI).">
+              <DField label="Display timezone (this browser)" hint="Dates and times in the dashboard are shown in this timezone on this device.">
                   <DSelect value={timezone} onChange={e => setTimezone(e.target.value)}>
                     <option value="Asia/Kolkata">Asia/Kolkata (UTC+5:30) — India Standard Time (Default)</option>
                     <option value="America/New_York">America/New_York (UTC-5 / UTC-4) — Eastern Time</option>

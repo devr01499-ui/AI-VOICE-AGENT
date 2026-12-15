@@ -150,7 +150,7 @@ function BentoCapabilitySection({ setPage }: { setPage: (p: Page) => void }) {
     },
     {
       title: "Batch Calling & Smart Retry",
-      desc: "Upload up to 5,000 contacts per campaign. Calls go out at your plan's capacity between 9 am and 9 pm IST, and busy or unanswered numbers are retried automatically.",
+      desc: "Upload up to 5,000 contacts per campaign. Calls go out at your plan's capacity, opted-out numbers are skipped, and busy or unanswered numbers are retried automatically.",
       icon: RefreshCw,
     },
     {
@@ -478,14 +478,14 @@ export default function Home({ setPage }: HomeProps) {
               </p>
             </div>
             <ul className="space-y-2 border-t border-[#CBC8BE]/60 pt-4">
-              {["Batch campaigns of up to 5,000 contacts", "Automatic retries for busy and unanswered numbers", "Calls only between 9 am and 9 pm IST", "Outcome label and score for every call", "COD order confirmation", "EMI and appointment reminders"].map((f, i) => (
+              {["Batch campaigns of up to 5,000 contacts", "Automatic retries for busy and unanswered numbers", "Opted-out numbers skipped automatically", "Outcome label and score for every call", "COD order confirmation", "EMI and appointment reminders"].map((f, i) => (
                 <li key={i} className="flex items-center gap-2.5 text-xs font-mono text-[#262523]">
                   <CheckCircle2 className="w-3.5 h-3.5 text-[#121212] flex-shrink-0" /> {f}
                 </li>
               ))}
             </ul>
             <div className="grid grid-cols-3 gap-3 pt-4 border-t border-[#CBC8BE]">
-              {[{ v: "5,000", l: "Contacts per campaign" }, { v: "3", l: "Attempts per person" }, { v: "9–9", l: "IST calling hours" }].map((m, i) => (
+              {[{ v: "5,000", l: "Contacts per campaign" }, { v: "3", l: "Attempts per person" }, { v: "0", l: "Opted-out numbers called" }].map((m, i) => (
                 <div key={i} className="text-center p-3 rounded-[2px] bg-[#DFDCD4] border border-[#CBC8BE]">
                   <p className="text-base font-bold font-mono text-[#121212]">{m.v}</p>
                   <p className="text-[10px] font-mono text-[#262523] mt-0.5">{m.l}</p>
@@ -560,7 +560,7 @@ export default function Home({ setPage }: HomeProps) {
               Calls stream over encrypted connections. Recording is off until you switch it on, and then callers hear a notice. Transcripts can hide personal details, data is deleted after the retention period you choose, and every campaign asks you to confirm consent before it dials.
             </p>
             <div className="flex flex-wrap justify-center gap-2 pt-2">
-              {["🔒 TLS ENCRYPTED", "🔑 ENCRYPTED CREDENTIALS", "🎙️ RECORDING OFF BY DEFAULT", "⏰ 9 AM–9 PM IST CAMPAIGNS", "📋 CONSENT CONFIRMED PER CAMPAIGN"].map((b, i) => (
+              {["🔒 TLS ENCRYPTED", "🔑 ENCRYPTED CREDENTIALS", "🎙️ RECORDING OFF BY DEFAULT", "🚫 OPT-OUT LIST ENFORCED","📋 CONSENT CONFIRMED PER CAMPAIGN"].map((b, i) => (
                 <span key={i} className="text-[11px] font-mono text-[#121212] bg-[#DFDCD4] border border-[#CBC8BE] rounded-[2px] px-3 py-1.5 uppercase font-medium">
                   {b}
                 </span>

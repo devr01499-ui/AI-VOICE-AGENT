@@ -50,7 +50,7 @@ export default function Compare({ setPage }: { setPage: (p: Page) => void }) {
       free: "No free call minutes. Creating an account and building agents is free; calls need a plan.",
       concurrency: `${concurrencyText(plans)}.`,
       languages: OUR_LANGUAGES,
-      security: "No third-party certification (SOC 2 / ISO) published yet. Batch calls only 9 am–9 pm IST, opt-out list, recording off by default with a spoken notice when on.",
+      security: "No third-party certification (SOC 2 / ISO) published yet. Batch calls skip your opt-out list, recording off by default with a spoken notice when on.",
       signup: "Self-serve sign-up; pay online in INR.",
     },
     sources: [{ label: "Claritiy Voice pricing", url: "/pricing" }],

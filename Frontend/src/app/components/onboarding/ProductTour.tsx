@@ -53,7 +53,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     target: "batch",
     title: "7. Batch Call",
-    body: "Upload a contact list (CSV) to call many people with one agent. Calls run only within permitted hours (9 AM to 9 PM IST).",
+    body: "Upload a contact list (CSV) to call many people with one agent. Start campaigns within the legal calling hours for your contacts (9 AM to 9 PM IST for Indian numbers).",
   },
   {
     target: "calls",
