@@ -49,6 +49,7 @@ async function fakeSandboxSocket(page: Page): Promise<void> {
       addEventListener() {} removeEventListener() {}
     }
     w.__serverSays = (msg: unknown) => w.__sandbox?.onmessage?.({ data: JSON.stringify(msg) });
+    w.__serverCloses = (code: number, reason: string) => { const s = w.__sandbox; if (!s) return; s.readyState = 3; s.onclose?.({ code, reason }); };
     w.WebSocket = new Proxy(Real, {
       construct(target, args: any[]) {
         return String(args[0]).includes('/api/v2/sandbox/test-stream') ? new FakeSandbox(args[0]) : new (target as any)(...args);
@@ -128,4 +129,45 @@ test('desktop test call: when the agent ends the call, the mic stops and the cal
   expect(await page.evaluate(() => (window as any).__audioStops)).toBe(0);
   await expect(page.getByText('Thank you for your time, goodbye.')).toBeVisible();
   await page.screenshot({ path: 'test-results/desktop-test-call-agent-ended-1440.png' });
+});
+
+/**
+ * Live client 2026-12-15 ("run test error"): an account with no plan and no minutes pressed Run Test.
+ * The server refuses with {event:'error', error:'Subscription required: ...'} then closes 4403; the page
+ * read only `message`, so the reason was dropped and the client never learned a plan was needed.
+ */
+const NO_PLAN_TEXT = 'Run Test needs an active plan or calling minutes.';
+
+test('desktop test call: an account without a plan is told why Run Test was refused', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginAsTestUser(page);
+  await fakeSandboxSocket(page);
+  await stubBackend(page, {
+    [`/api/v2/agents/${AGENT.id}`]: (route) => ok(route, AGENT),
+    '/api/v2/agents': (route) => ok(route, [AGENT]),
+  });
+  await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'Edit Studio' }).click({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Run Test', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'End Test Call' })).toBeVisible();
+
+  // Exactly what production sends today (SandboxStreamHandler entitlement gate).
+  await page.evaluate(() => {
+    (window as any).__serverSays({ event: 'error', error: 'Subscription required: You need an active plan, calling minutes, or a configured Gemini API key to use the live audio sandbox.' });
+    (window as any).__serverCloses(4403, 'Subscription or Gemini API key required');
+  });
+  await expect(page.getByText(NO_PLAN_TEXT)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Run Test', exact: true })).toBeVisible();
+  await page.screenshot({ path: 'test-results/desktop-test-call-no-plan-1440.png' });
+
+  // A refusal that arrives only as the close code still explains itself.
+  await page.getByRole('button', { name: 'Run Test', exact: true }).click();
+  await expect(page.getByText(NO_PLAN_TEXT)).toHaveCount(0);
+  await page.evaluate(() => (window as any).__serverCloses(4403, 'Subscription or Gemini API key required'));
+  await expect(page.getByText(NO_PLAN_TEXT)).toBeVisible();
+
+  // An expired sign-in is described as such, not as raw server text.
+  await page.getByRole('button', { name: 'Run Test', exact: true }).click();
+  await page.evaluate(() => (window as any).__serverSays({ event: 'error', message: 'Invalid or expired authentication token' }));
+  await expect(page.getByText('Your session has expired. Please sign in again.')).toBeVisible();
 });
