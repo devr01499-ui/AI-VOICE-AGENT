@@ -119,6 +119,14 @@ if (!process.env.VERCEL) {
   for (const cfg of ['../vercel.json', '../../vercel.json']) {
     const f = path.resolve(here, cfg);
     if (fs.existsSync(f) && !/"destination": "\/app\.html"/.test(fs.readFileSync(f, 'utf-8'))) problems.push(`${path.relative(path.resolve(here, '../..'), f)}: SPA rewrite does not point at /app.html`);
+    // A redirect runs before any page: one whose source is a page we build hides that page
+    // (2026-12-15: an old "/compare -> /solutions" redirect hid the new /compare page in production).
+    if (fs.existsSync(f)) {
+      for (const r of JSON.parse(fs.readFileSync(f, 'utf-8')).redirects || []) {
+        const src = String(r.source || '').replace(/^\//, '');
+        if (src && !/[:(*]/.test(src) && fs.existsSync(path.join(distDir, src, 'index.html'))) problems.push(`${path.relative(path.resolve(here, '../..'), f)}: redirect "${r.source}" hides the page /${src}`);
+      }
+    }
   }
 }
 

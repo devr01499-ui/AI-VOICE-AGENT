@@ -24,11 +24,6 @@
       "permanent": true
     },
     {
-      "source": "/compare",
-      "destination": "https://www.claritiy.com/solutions",
-      "permanent": true
-    },
-    {
       "source": "/industries",
       "destination": "https://www.claritiy.com/use-cases",
       "permanent": true
