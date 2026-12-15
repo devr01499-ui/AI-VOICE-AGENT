@@ -5,6 +5,10 @@
  * +tag manipulation, dot-aliasing bypasses, and disposable email registrations.
  */
 
+import { blacklist as mailcheckerBlacklist } from 'mailchecker';
+
+const MAILCHECKER_BLOCKLIST: Set<string> = mailcheckerBlacklist();
+
 // Comprehensive disposable email provider blacklist
 export const DISPOSABLE_EMAIL_DOMAINS = new Set([
   '10minutemail.com',
@@ -162,5 +166,23 @@ export function isDisposableEmail(email: string): boolean {
     }
   }
 
+  return false;
+}
+
+/**
+ * New sign-ups only: the short list above plus the maintained public list of throwaway
+ * domains (mailchecker, about 56,000 domains), checked for the domain and its parent domains.
+ * Existing accounts are judged by isDisposableEmail alone, so a domain newly added to the
+ * public list can never lock out a customer who already has an account.
+ */
+export function isThrowawayEmailForSignup(email: string): boolean {
+  if (isDisposableEmail(email)) return true;
+  if (!email || typeof email !== 'string') return false;
+  const parts = email.trim().toLowerCase().split('@');
+  if (parts.length !== 2 || !parts[1]) return false;
+  const labels = parts[1].replace(/\.$/, '').split('.');
+  for (let i = 0; i < labels.length - 1; i++) {
+    if (MAILCHECKER_BLOCKLIST.has(labels.slice(i).join('.'))) return true;
+  }
   return false;
 }

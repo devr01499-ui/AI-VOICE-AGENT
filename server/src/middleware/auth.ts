@@ -7,8 +7,8 @@ import { env } from '../config/env';
 import { ADMIN_EMAIL } from '../config/constants';
 import { isIpAllowed, getTrustedClientIp } from '../utils/ipChecker';
 import { sharedLoginMonitor } from '../services/SharedLoginMonitor';
-import { normalizeEmail, isDisposableEmail } from '../utils/emailNormalizer';
-import { normalizePhoneNumber } from '../utils/phoneValidator';
+import { normalizeEmail, isDisposableEmail, isThrowawayEmailForSignup } from '../utils/emailNormalizer';
+import { validateContactNumber } from '../utils/contactNumber';
 import { isTransientDbError, isTransientAuthProviderError, describeDbError } from '../utils/transientErrors';
 import { PlatformConfigService } from '../services/PlatformConfigService';
 import {
@@ -188,8 +188,9 @@ async function resolveSession(token: string): Promise<SessionResult> {
     const fullName = typeof userMetadata.full_name === 'string' && userMetadata.full_name.trim()
       ? userMetadata.full_name
       : (normalizedEmail ? normalizedEmail.split('@')[0] : 'Supabase User');
-    // Sign-up metadata is client-controlled: store the contact number only if it is a valid phone number.
-    const phoneCheck = normalizePhoneNumber(userMetadata.contact_number);
+    // Sign-up metadata is client-controlled: store the contact number only if it is a valid phone number
+    // (the same check the sign-up form passed: any country, India mobile rule for +91).
+    const phoneCheck = validateContactNumber(userMetadata.contact_number);
     const contactNumber = phoneCheck.ok ? phoneCheck.e164 : null;
 
     if (!userProfile) {
@@ -202,6 +203,18 @@ async function resolveSession(token: string): Promise<SessionResult> {
           kind: 'deny',
           status: 403,
           body: { success: false, error: 'SIGNUPS_PAUSED', message: PlatformConfigService.getSwitches().signupsPausedMessage },
+        };
+      }
+      // New accounts only (Google sign-up included): the full public list of throwaway email domains.
+      if (rawEmail && normalizedEmail !== ADMIN_EMAIL && isThrowawayEmailForSignup(rawEmail)) {
+        return {
+          kind: 'deny',
+          status: 403,
+          body: {
+            success: false,
+            error: 'DISPOSABLE_EMAIL_PROHIBITED',
+            message: 'Signups using temporary or disposable email domains are blocked. Please use a permanent email address.',
+          },
         };
       }
       phase = 'database_upsert';

@@ -37,10 +37,10 @@ async function openAuth(page: Page, path: string) {
 }
 
 async function fillSignup(page: Page, v: { name?: string; phone?: string; email?: string; password?: string }) {
-  await page.getByPlaceholder('e.g. John Doe').fill(v.name ?? 'Asha Verma');
-  await page.getByPlaceholder('+91 98765 43210').fill(v.phone ?? '98765 43210');
-  await page.getByPlaceholder('you@company.com').fill(v.email ?? 'Asha.Verma@Example.org');
-  await page.getByPlaceholder('••••••••••').fill(v.password ?? 'Str0ngPass99');
+  await page.getByLabel('Full Name', { exact: true }).fill(v.name ?? 'Asha Verma');
+  await page.getByLabel('Contact Number', { exact: true }).fill(v.phone ?? '98765 43210');
+  await page.getByLabel('Email Address', { exact: true }).fill(v.email ?? 'Asha.Verma@Example.org');
+  await page.locator('#auth-password').fill(v.password ?? 'Str0ngPass99');
   await page.getByRole('button', { name: /Create Account/ }).click();
 }
 
@@ -55,7 +55,7 @@ test.describe('Sign-up', () => {
     const seen = await stubNetwork(page);
     await openAuth(page, '/signup');
     await fillSignup(page, { phone: '12345' });
-    await expect(page.getByText(/valid mobile number/i)).toBeVisible();
+    await expect(page.getByText(/valid Indian mobile number/i)).toBeVisible();
     await expect(page.getByText('I Agree & Create Account')).not.toBeVisible();
     expect(seen.filter((r) => r.url.includes('validate-signup') || r.url.includes('/auth/v1/signup'))).toHaveLength(0);
   });
@@ -85,7 +85,8 @@ test.describe('Sign-up', () => {
     await expect(page.getByText(/verification link has been sent/i)).toBeVisible();
 
     const validate = seen.find((r) => r.url.includes('validate-signup'))!;
-    expect(validate.body.contactNumber).toBe('98765 43210');
+    expect(validate.body.contactNumber).toBe('+919876543210');
+    expect(validate.body.contactCountry).toBe('IN');
     const signup = seen.find((r) => r.url.includes('/auth/v1/signup'))!;
     expect(signup.body.email).toBe('asha.verma@example.org');
     expect(signup.body.data.contact_number).toBe('+919876543210');
@@ -115,8 +116,8 @@ test.describe('Sign-in', () => {
         json(route, 400, { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' }),
     });
     await openAuth(page, '/login');
-    await page.getByPlaceholder('you@company.com').fill('  Asha.Verma@Example.org ');
-    await page.getByPlaceholder('••••••••••').fill('wrong-password1');
+    await page.getByLabel('Email Address', { exact: true }).fill('  Asha.Verma@Example.org ');
+    await page.locator('#auth-password').fill('wrong-password1');
     await page.getByRole('button', { name: /Sign In to Dashboard/ }).click();
 
     await expect(page.getByText('Incorrect email or password.')).toBeVisible();
@@ -154,7 +155,7 @@ test.describe('Forgot and reset password', () => {
       });
       await openAuth(page, '/login');
       await page.getByRole('button', { name: 'Forgot password?' }).click();
-      await page.getByPlaceholder('you@company.com').fill('Someone@Example.org');
+      await page.getByLabel('Email Address', { exact: true }).fill('Someone@Example.org');
       await page.getByRole('button', { name: /Send Reset Link/ }).click();
 
       await expect(page.getByText(/If an account exists for that email/i)).toBeVisible();
@@ -171,7 +172,7 @@ test.describe('Forgot and reset password', () => {
     await expect(page.getByRole('heading', { name: 'Set New Password' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('Total Calls')).not.toBeVisible();
 
-    await page.getByPlaceholder('••••••••••').fill('short1');
+    await page.locator('#auth-password').fill('short1');
     await page.getByRole('button', { name: /Update Password/ }).click();
     await expect(page.getByText(/at least 8 characters/i)).toBeVisible();
     expect(seen.filter((r) => r.method === 'PUT' && r.url.includes('/auth/v1/user'))).toHaveLength(0);
@@ -192,7 +193,7 @@ test.describe('Sign-up form layout', () => {
       await stubNetwork(page);
       await openAuth(page, '/signup');
       await fillSignup(page, { phone: '12345' });
-      const message = page.getByText(/valid mobile number/i);
+      const message = page.getByText(/valid Indian mobile number/i);
       await message.scrollIntoViewIfNeeded();
       await expect(message).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
