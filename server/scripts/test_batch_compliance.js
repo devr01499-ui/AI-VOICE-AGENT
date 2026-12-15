@@ -1,12 +1,13 @@
 require('./lib/testDbGuard.cjs'); // MUST stay first: blocks any non-test database
 /**
  * Phase 8 (issue B10): batch calling compliance and restart safety.
- *  - TRAI calling hours 09:00–21:00 IST: a campaign may narrow them, never switch them off or widen them;
- *    the developer bypass switch is ignored in production.
+ *  - Calling hours: no platform-wide window (owner decision 2026-12-15); a campaign that sets its
+ *    own hours is held to them.
  *  - Retries: at most 3 attempts per person, at least 10 minutes apart, whatever the campaign says.
  *  - After a restart, a recipient whose call is still going on is never dialled again; an ended
  *    call decides the outcome; only a call that was never placed goes back to pending.
- *  - Campaigns paused because calling hours closed resume by themselves when they reopen.
+ *  - Campaigns paused because their own calling hours closed resume by themselves when they reopen;
+ *    campaigns paused under the old 09:00–21:00 rule resume at once.
  *
  * Production BatchService against the local TEST database; no calls are placed (dispatch off).
  * Run: npm run test:batch-compliance   (part of npm run test:security)
@@ -35,34 +36,28 @@ const allowed = (cfg, h, m) => BatchService.isWithinCallingWindow(cfg === undefi
 async function main() {
   console.log('\n--- BATCH CALLING COMPLIANCE (B10) ---');
 
-  await test('calling hours: 09:00–21:00 IST by default', async () => {
-    assert.strictEqual(allowed(undefined, 8, 59), false);
-    assert.strictEqual(allowed(undefined, 9, 0), true);
-    assert.strictEqual(allowed(undefined, 20, 59), true);
-    assert.strictEqual(allowed(undefined, 21, 0), false);
-    assert.strictEqual(allowed(undefined, 2, 0), false);
-  });
-
-  await test('a campaign can narrow calling hours but never switch them off or widen them', async () => {
-    assert.strictEqual(allowed({ ignoreCallingHours: true }, 23, 0), false, 'ignoreCallingHours must be ignored');
-    assert.strictEqual(allowed({ startHour: 0, endHour: 24 }, 22, 30), false, 'cannot widen past 21:00');
-    assert.strictEqual(allowed({ startHour: 0, endHour: 24 }, 7, 0), false, 'cannot widen before 09:00');
-    assert.strictEqual(allowed({ startHour: 10, endHour: 18 }, 9, 30), false, 'narrower start respected');
-    assert.strictEqual(allowed({ startHour: 10, endHour: 18 }, 17, 59), true);
-    assert.strictEqual(allowed({ startHour: 10, endHour: 18 }, 18, 0), false, 'narrower end respected');
-    assert.strictEqual(allowed({ startHour: 20, endHour: 10 }, 12, 0), false, 'empty window never allows calls');
-  });
-
-  await test('the developer bypass switch is ignored in production', async () => {
-    process.env.ALLOW_OFFHOURS_BATCH_CALLS = 'true';
+  await test('calling hours: no platform window, campaigns dial at any hour (owner decision 2026-12-15)', async () => {
+    const saved = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production'; // no hidden switch: same answer in production
     try {
-      assert.strictEqual(allowed(undefined, 23, 0), true, 'works in test');
-      process.env.NODE_ENV = 'production';
-      assert.strictEqual(allowed(undefined, 23, 0), false, 'must not work in production');
+      for (const [h, m] of [[2, 0], [8, 59], [9, 0], [20, 59], [21, 0], [23, 30]]) {
+        assert.strictEqual(allowed(undefined, h, m), true, `default must allow ${h}:${m} IST`);
+      }
+      assert.strictEqual(allowed({ ignoreCallingHours: true }, 23, 0), true);
+      assert.strictEqual(allowed({}, 3, 0), true);
     } finally {
-      process.env.NODE_ENV = 'test';
-      delete process.env.ALLOW_OFFHOURS_BATCH_CALLS;
+      process.env.NODE_ENV = saved;
     }
+  });
+
+  await test('a campaign that sets its own hours is held to them; invalid or empty hours mean no limit', async () => {
+    assert.strictEqual(allowed({ startHour: 10, endHour: 18 }, 9, 30), false, 'own start respected');
+    assert.strictEqual(allowed({ startHour: 10, endHour: 18 }, 17, 59), true);
+    assert.strictEqual(allowed({ startHour: 10, endHour: 18 }, 18, 0), false, 'own end respected');
+    assert.strictEqual(allowed({ startHour: 0, endHour: 24 }, 23, 59), true);
+    assert.strictEqual(allowed({ startHour: 20, endHour: 10 }, 12, 0), true, 'an empty window must not block a campaign forever');
+    assert.strictEqual(allowed({ startHour: -5, endHour: 30 }, 3, 0), true, 'out-of-range hours ignored');
+    assert.strictEqual(BatchService.isWithinCallingWindow('not json', ist(3, 0)).allowed, true);
   });
 
   await test('retries: at most 3 attempts, at least 10 minutes apart', async () => {
@@ -123,16 +118,20 @@ async function main() {
     assert.strictEqual((await get(rLiveNoId)).status, 'in_progress', 'a live call found by number must not be re-dialled');
   });
 
-  await test('a campaign paused by closed calling hours resumes when they reopen; a user pause does not', async () => {
+  await test('a campaign paused by its own closed hours resumes when they reopen; old 9-9 pauses resume at once; a user pause does not', async () => {
     const reason = `${CALLING_WINDOW_PAUSE_PREFIX} (09:00 - 21:00 IST). Resumes automatically when calling hours open.`;
-    const byWindow = await prisma.batch.create({ data: { userId, agentId: agent.id, name: 'Night', status: 'paused', statusReason: reason } });
+    const ownHours = JSON.stringify({ startHour: 9, endHour: 21 });
+    const byWindow = await prisma.batch.create({ data: { userId, agentId: agent.id, name: 'Night', status: 'paused', statusReason: reason, scheduleConfig: ownHours } });
+    const legacy = await prisma.batch.create({ data: { userId, agentId: agent.id, name: 'Old rule', status: 'paused', statusReason: reason } });
     const byUser = await prisma.batch.create({ data: { userId, agentId: agent.id, name: 'Manual', status: 'paused', statusReason: 'Paused by user' } });
+    const status = async (b) => (await prisma.batch.findUnique({ where: { id: b.id } })).status;
     await BatchService.recoverStaleBatches({ now: ist(22, 0), dispatch: false });
-    assert.strictEqual((await prisma.batch.findUnique({ where: { id: byWindow.id } })).status, 'paused', 'still night');
+    assert.strictEqual(await status(byWindow), 'paused', 'still outside its own hours');
+    assert.strictEqual(await status(legacy), 'running', 'paused only by the removed platform window: resumes at night too');
     await BatchService.recoverStaleBatches({ now: ist(9, 5), dispatch: false });
-    assert.strictEqual((await prisma.batch.findUnique({ where: { id: byWindow.id } })).status, 'running');
-    assert.strictEqual((await prisma.batch.findUnique({ where: { id: byUser.id } })).status, 'paused', 'a user pause is never resumed automatically');
-    await prisma.batch.update({ where: { id: byWindow.id }, data: { status: 'cancelled' } });
+    assert.strictEqual(await status(byWindow), 'running');
+    assert.strictEqual(await status(byUser), 'paused', 'a user pause is never resumed automatically');
+    await prisma.batch.updateMany({ where: { id: { in: [byWindow.id, legacy.id] } }, data: { status: 'cancelled' } });
   });
 
   console.log(`\nBATCH COMPLIANCE: ${passed === total ? 'PASS' : 'FAIL'} — ${passed}/${total} tests passed\n`);

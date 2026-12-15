@@ -216,7 +216,7 @@
           "id": "f2",
           "stage": "STAGE 2",
           "label": "Calling Rules",
-          "desc": "Campaigns dial only inside 9 am–9 pm IST and skip your opt-out list. Lenders should keep recovery calls within RBI's expected hours.",
+          "desc": "Campaigns skip your opt-out list. Lenders should run recovery campaigns only within RBI's expected hours (8 am to 7 pm).",
           "latency": "Every call",
           "protocol": "Campaign rules",
           "accent": "#F59E0B"
@@ -389,7 +389,7 @@
           "id": "e2",
           "stage": "STAGE 2",
           "label": "Call Placed",
-          "desc": "The agent calls the buyer from your +91 number, between 9 am and 9 pm IST.",
+          "desc": "The agent calls the buyer from your +91 number.",
           "latency": "Live",
           "protocol": "Your +91 number",
           "accent": "#10B981"

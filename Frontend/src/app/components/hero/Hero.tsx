@@ -349,7 +349,7 @@ const TICKER = [
   "Answers from your documents",
   "Callers can interrupt",
   "Transcripts and call summaries",
-  "Batch calls within TRAI calling hours",
+  "Batch calls from a CSV list",
   "Recording off by default",
 ];
 

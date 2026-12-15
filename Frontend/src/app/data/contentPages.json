@@ -21,7 +21,7 @@
         { "ul": [
           "**Trigger:** your store or OMS sends each new COD order to the agent through the Claritiy Voice API, or you upload the day's COD orders as a batch campaign.",
           "**Conversation:** the agent calls from your +91 number, in the buyer's language, and confirms the order, the address and landmark, and a good delivery time.",
-          "**Retries:** busy and unanswered numbers are tried again automatically, up to 3 attempts at least 10 minutes apart, only between 9 am and 9 pm IST.",
+          "**Retries:** busy and unanswered numbers are tried again automatically, up to 3 attempts at least 10 minutes apart.",
           "**Result:** confirmed, cancelled or unreachable, with any address note, goes back to your store or shipping tool through a signed webhook, so your team decides what to ship."
         ] },
         { "h2": "What to put in the agent's instructions" },
@@ -91,7 +91,7 @@
           "**Identity first:** confirm you are speaking to the borrower before mentioning any amount. If not, end the call politely.",
           "**Be clear:** say who is calling, that it is an automated call, and why.",
           "**No pressure:** never threaten, shame or use words like \"default\" in a courtesy reminder.",
-          "**Permitted hours:** keep recovery calls within the hours RBI expects (8 am to 7 pm). Claritiy Voice campaigns never dial outside 9 am to 9 pm IST.",
+          "**Permitted hours:** keep recovery calls within the hours RBI expects (8 am to 7 pm). Claritiy Voice dials whenever a campaign is running, so start and pause your campaigns within those hours.",
           "**Respect opt-outs:** anyone on your opt-out list is skipped automatically."
         ] },
         { "h2": "How to set it up in Claritiy Voice" },
@@ -169,7 +169,7 @@
           "**Answer inbound calls** on your +91 number day and night, with timings, prices and policies taken from your own documents.",
           "**Book appointments** on Google Calendar during the call, within the working hours you set.",
           "**Confirm orders:** call cash-on-delivery buyers before dispatch to confirm the order and the address. [See COD confirmation calls](/use-cases/ecommerce).",
-          "**Send reminders** for EMIs, appointments, renewals and site visits as batch campaigns, only between 9 am and 9 pm IST.",
+          "**Send reminders** for EMIs, appointments, renewals and site visits as batch campaigns.",
           "**Hand over to a person:** transfer the call to your team's number when the caller asks for someone."
         ] },
         { "h2": "An example call in Hinglish" },
@@ -270,7 +270,7 @@
     "ai-telecaller": {
       "kind": "landing",
       "eyebrow": "Outbound calls · Batch campaigns · TRAI calling hours",
-      "summary": "An AI telecaller is a voice agent that places outbound calls for you. Claritiy Voice calls your contacts one after another from your +91 number, in Hindi, English or their own language, asks the questions you set and records each answer, such as confirmed, interested, call back later or not reachable. Campaigns dial only between 9 am and 9 pm IST and skip anyone on your opt-out list.",
+      "summary": "An AI telecaller is a voice agent that places outbound calls for you. Claritiy Voice calls your contacts one after another from your +91 number, in Hindi, English or their own language, asks the questions you set and records each answer, such as confirmed, interested, call back later or not reachable. Campaigns skip anyone on your opt-out list.",
       "blocks": [
         { "h2": "What an AI telecaller is good at" },
         { "p": "Telecalling teams spend most of the day on short, repetitive calls: confirming an order, reminding someone of a due date, asking a new enquiry two or three qualifying questions. These calls follow a script and need to happen on time, which is exactly the work an AI voice agent does well. Your team then spends its time on the conversations that need a person." },
@@ -284,14 +284,14 @@
         { "h2": "How a calling campaign runs" },
         { "ol": [
           "Upload a CSV of up to 5,000 contacts, or send each contact through the REST API as it arrives.",
-          "Confirm that the contacts agreed to be called. The campaign then dials one contact after another, only between 9 am and 9 pm IST.",
+          "Confirm that the contacts agreed to be called. The campaign then dials one contact after another until the list is done or you pause it.",
           "Busy and unanswered numbers are retried automatically, up to 3 attempts at least 10 minutes apart.",
           "Each answered call ends with an outcome and the details you asked for, such as a promised date or a preferred time, taken from the conversation.",
           "Results appear in the campaign overview and Call History, and can be sent to your CRM through a signed webhook."
         ] },
         { "h2": "Calling rules built in" },
         { "ul": [
-          "**Calling hours:** campaigns never dial outside 9 am to 9 pm IST. A campaign still running at 9 pm pauses and carries on the next morning.",
+          "**Calling hours:** TRAI allows commercial calls to Indian numbers only between 9 am and 9 pm IST. Campaigns dial whenever they are running, so start them in the morning and pause any campaign still running at 9 pm; keeping to these hours is your responsibility.",
           "**Opt-outs:** anyone on your workspace's opt-out list is skipped.",
           "**Consent:** you confirm consent before a campaign starts.",
           "**Your part:** checking your list against the national DND (NCPR) registry and DLT registration remain your responsibility under TRAI rules."
@@ -305,7 +305,7 @@
         { "h2": "Pricing" },
         { "p": "One-time minute plans valid {validity} days: {plans}. Each answered call uses its started minutes, with a minimum of one minute, and calls that are never answered use nothing. [Work out how many minutes you need](/blog/ai-voice-agent-cost-india)." },
         { "faq": [
-          { "q": "How many calls can it make in a day?", "a": "Calls run one after another between 9 am and 9 pm IST, so the number per day depends on how long each call lasts and how many people answer. A short confirmation call usually uses one minute." },
+          { "q": "How many calls can it make in a day?", "a": "Calls run one after another while the campaign is running (for Indian numbers, keep it between 9 am and 9 pm IST), so the number per day depends on how long each call lasts and how many people answer. A short confirmation call usually uses one minute." },
           { "q": "Can it call in Hindi?", "a": "Yes. The agent speaks English, Hindi, Bengali, Kannada, Malayalam, Gujarati and Tamil, and with automatic detection it follows callers who mix Hindi and English." },
           { "q": "Does it work with my CRM?", "a": "Yes, through webhooks and the API. Every finished call (outcome, extracted details, transcript) can be sent to your system with an HMAC-signed webhook, and Functions let the agent call your own APIs during the call." },
           { "q": "Do unanswered calls use minutes?", "a": "No. Calls that are never answered use nothing; only answered calls use their started minutes." }

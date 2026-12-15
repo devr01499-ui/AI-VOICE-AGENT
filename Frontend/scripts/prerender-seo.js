@@ -155,7 +155,7 @@ const corePages = [
       ${h2('What the agents do')}
       ${ul([
         'Answer inbound calls on your number, day and night, and book appointments on Google Calendar.',
-        'Place outbound calls one by one or as batch campaigns of up to 5,000 contacts, only between 9 am and 9 pm IST.',
+        'Place outbound calls one by one or as batch campaigns of up to 5,000 contacts, skipping anyone on your opt-out list.',
         'Answer questions from your own documents (price lists, policies, FAQs) through a built-in knowledge base.',
         'Send every finished call, with its outcome, extracted details and transcript, to your systems through signed webhooks.',
         'Label call outcomes, score call quality and alert you when something goes wrong.',
@@ -294,7 +294,7 @@ const corePages = [
           free: 'No free call minutes. Creating an account and building agents is free; calls need a plan.',
           concurrency: `${callsAtOnce(Math.max(...PLANS.map((pl) => pl.concurrency))).replace(/^./, (c) => c.toUpperCase())} per account.`,
           languages: `${LANGUAGES}.`,
-          security: 'No third-party certification (SOC 2 / ISO) published yet. Batch calls only 9 am–9 pm IST, opt-out list, recording off by default with a spoken notice when on.',
+          security: 'No third-party certification (SOC 2 / ISO) published yet. Batch calls skip your opt-out list, recording off by default with a spoken notice when on.',
           signup: 'Self-serve sign-up; pay online in INR.',
         },
         sources: [],

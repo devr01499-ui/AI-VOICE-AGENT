@@ -130,7 +130,7 @@ export default function Footer({ setPage }: FooterProps) {
             <span className="text-[10px] font-mono font-bold text-[#121212] bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] px-2.5 py-1">TLS ENCRYPTED</span>
             <span className="text-[10px] font-mono font-bold text-[#121212] bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] px-2.5 py-1">SIGNED WEBHOOKS</span>
             <span className="text-[10px] font-mono font-bold text-[#121212] bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] px-2.5 py-1">RECORDING OFF BY DEFAULT</span>
-            <span className="text-[10px] font-mono font-bold text-[#121212] bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] px-2.5 py-1">9 AM–9 PM IST CAMPAIGNS</span>
+            <span className="text-[10px] font-mono font-bold text-[#121212] bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] px-2.5 py-1">OPT-OUT LIST ENFORCED</span>
           </div>
         </div>
 

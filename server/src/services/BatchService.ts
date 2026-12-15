@@ -39,9 +39,13 @@ export interface BatchCounters {
   totalBilledMinutes: number;
 }
 
-/** Commercial calls in India: 09:00–21:00 IST (TRAI). Campaigns can narrow, never widen this. */
-export const LEGAL_CALLING_START_HOUR = 9;
-export const LEGAL_CALLING_END_HOUR = 21;
+/**
+ * Calling hours: the platform no longer imposes a window (owner decision 2026-12-15, so clients
+ * abroad can run campaigns in their own day). Customers stay responsible for the calling-hour
+ * rules of every place they call (Terms §7; TRAI 09:00–21:00 IST for Indian numbers) — see
+ * docs/COMPLIANCE_NOTES.md. A campaign that sets its own hours (scheduleConfig.startHour/endHour,
+ * IST) is still held to them.
+ */
 export const CALLING_WINDOW_PAUSE_PREFIX = 'Outside permitted calling window';
 /** Never ring the same person more than 3 times per campaign, at least 10 minutes apart. */
 export const MAX_ATTEMPTS_CAP = 3;
@@ -296,30 +300,24 @@ export class BatchService {
   }
 
   /**
-   * Checks if current time is within permitted calling hours.
-   * Default: 09:00 - 21:00 IST (UTC+5:30).
+   * Whether the campaign may dial now. No platform-wide window (see CALLING_WINDOW_PAUSE_PREFIX
+   * note): calls are allowed at any hour unless the campaign set its own valid hours
+   * (0 <= startHour < endHour <= 24, IST); a missing, malformed or empty setting means no limit.
    */
   static isWithinCallingWindow(scheduleConfigRaw?: string | null, nowOverride?: Date): { allowed: boolean; reason?: string } {
-    // Developer-only switch for local testing. It is ignored in production: TRAI calling hours
-    // (09:00–21:00 IST for commercial calls) can never be switched off on the live service.
-    if (process.env.ALLOW_OFFHOURS_BATCH_CALLS === 'true' && process.env.NODE_ENV !== 'production') {
-      return { allowed: true };
-    }
-
-    // A campaign may only NARROW the legal window. "ignoreCallingHours" and hours outside
-    // 09:00–21:00 sent by a customer used to switch the protection off; they are now ignored.
-    let startHour = LEGAL_CALLING_START_HOUR;
-    let endHour = LEGAL_CALLING_END_HOUR;
+    let startHour: number | null = null;
+    let endHour: number | null = null;
     if (scheduleConfigRaw) {
       try {
         const config = typeof scheduleConfigRaw === 'string' ? JSON.parse(scheduleConfigRaw) : scheduleConfigRaw;
-        if (typeof config.startHour === 'number' && Number.isFinite(config.startHour)) startHour = Math.max(LEGAL_CALLING_START_HOUR, config.startHour);
-        if (typeof config.endHour === 'number' && Number.isFinite(config.endHour)) endHour = Math.min(LEGAL_CALLING_END_HOUR, config.endHour);
+        const ok = (h: unknown): h is number => typeof h === 'number' && Number.isFinite(h) && h >= 0 && h <= 24;
+        if (config && ok(config.startHour) && ok(config.endHour) && config.startHour < config.endHour) {
+          startHour = config.startHour;
+          endHour = config.endHour;
+        }
       } catch {}
     }
-    if (endHour <= startHour) {
-      return { allowed: false, reason: 'The campaign calling hours are empty. Choose hours between 09:00 and 21:00 IST.' };
-    }
+    if (startHour === null || endHour === null) return { allowed: true };
 
     const now = nowOverride || new Date();
     // Convert UTC to IST (+5:30)
@@ -963,7 +961,7 @@ export class BatchService {
   /**
    * Starts 'scheduled' campaigns whose scheduledAt has passed. The status change is a conditional
    * claim (scheduled -> running), so two servers never start the same campaign. Calling-hours rules
-   * still apply inside processBatch (outside 09:00–21:00 IST the batch pauses and resumes itself).
+   * still apply inside processBatch (outside a campaign's own hours, if it set any, the batch pauses and resumes itself).
    */
   static async startDueScheduledBatches(opts: { now?: Date; dispatch?: boolean } = {}): Promise<number> {
     const now = opts.now || new Date();

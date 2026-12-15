@@ -75,7 +75,7 @@ const FAQS: FAQItem[] = [
   {
     category: "Calls & Languages",
     q: "How many calls can run at the same time?",
-    a: "One call at a time per account on every plan for now, so every conversation gets full quality. Batch campaigns of up to 5,000 contacts dial one after another (the next call starts when the previous one ends) within TRAI calling hours, with automatic retries for unanswered or busy lines.",
+    a: "One call at a time per account on every plan for now, so every conversation gets full quality. Batch campaigns of up to 5,000 contacts dial one after another (the next call starts when the previous one ends), with automatic retries for unanswered or busy lines.",
   },
   {
     category: "Pricing & Plans",
@@ -105,7 +105,7 @@ const FAQS: FAQItem[] = [
   {
     category: "Compliance & Data",
     q: "Does Claritiy Voice follow TRAI calling hours and DND rules?",
-    a: "Batch campaigns only dial between 9 am and 9 pm IST, skip everyone on your workspace's opt-out list, and ask you to confirm consent before they start. Checking your list against the national DND (NCPR) registry and DLT registration remain your responsibility under TRAI rules.",
+    a: "Batch campaigns skip everyone on your workspace's opt-out list and ask you to confirm consent before they start. The platform does not limit the hours a campaign dials, so you start and pause campaigns yourself: TRAI allows commercial calls to Indian numbers only between 9 am and 9 pm IST. Keeping to those hours, checking your list against the national DND (NCPR) registry and DLT registration remain your responsibility under TRAI rules.",
   },
   {
     category: "Compliance & Data",

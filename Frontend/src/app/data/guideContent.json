@@ -160,7 +160,7 @@
         "Start now or schedule a start time, confirm that you have the contacts' consent, and launch."
       ],
       "tips": [
-        "Calls are placed only between 9 am and 9 pm IST. A campaign that reaches 9 pm pauses on its own and continues the next morning.",
+        "Calls are placed whenever the campaign is running; it does not pause at night. For Indian numbers TRAI allows commercial calls only from 9 am to 9 pm IST, so start and pause campaigns within those hours.",
         "Anyone on your workspace's opt-out list is skipped. Scrubbing your list against the national DND (NCPR) registry and DLT registration remain your responsibility under TRAI rules.",
         "Unanswered and busy numbers are retried automatically, at most 3 attempts per person and at least 10 minutes apart.",
         "You can pause, resume or stop a campaign at any time. Results shows every call it placed."

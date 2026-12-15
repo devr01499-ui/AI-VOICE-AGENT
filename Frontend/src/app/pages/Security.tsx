@@ -28,7 +28,7 @@ export default function Security() {
     {
       title: "TRAI Calling Hours & Opt-Outs",
       authority: "Telecom Regulatory Authority of India",
-      desc: "Batch campaigns dial only between 9 am and 9 pm IST, skip everyone on your opt-out list and ask you to confirm consent before they start. DND (NCPR) scrubbing and DLT registration remain your responsibility."
+      desc: "Batch campaigns skip everyone on your opt-out list and ask you to confirm consent before they start. Running campaigns within TRAI calling hours (9 am to 9 pm IST for Indian numbers), DND (NCPR) scrubbing and DLT registration remain your responsibility."
     },
     {
       title: "Digital Personal Data Protection (DPDP)",
