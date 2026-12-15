@@ -7,6 +7,7 @@ import {
   HelpCircle, Globe2, PhoneForwarded, MessageCircle
 } from "lucide-react";
 import { effectiveRate, usePublicPlans, bestRatePlan } from '../lib/plans';
+import { API_BASE } from '../api';
 
 type Page = any;
 
@@ -515,13 +516,13 @@ export default function AiVoiceAgentSoftware({ setPage }: PageProps) {
                 <span className="text-[10px] text-[#121212] bg-[#EBE9E2] px-2 py-0.5 rounded-[1px] border border-[#CBC8BE]">v2/calls/outbound</span>
               </div>
               <pre className="text-[#121212] leading-relaxed overflow-x-auto">
-{`curl -X POST https://api.claritiy.com/api/v2/calls/outbound \\
-  -H "Authorization: Bearer cv_live_token_9918" \\
+{`curl -X POST ${API_BASE}/api/v2/calls/outbound \\
+  -H "Authorization: Bearer claritiy_live_..." \\
   -H "Content-Type: application/json" \\
   -d '{
-    "agentId": "ag_cod_confirmation",
+    "agentId": "YOUR_AGENT_ID",
     "phoneNumber": "+919876543210",
-    "variables": {
+    "userData": {
       "customer_name": "Rohan Sharma",
       "order_number": "#88912",
       "amount": "₹2,499",

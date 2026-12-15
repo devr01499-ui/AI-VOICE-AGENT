@@ -167,6 +167,27 @@ total++;
   else { failures++; console.error(`  ✗ FAIL: /compare competitor data\n    ${bad.join('\n    ')}`); }
 }
 
+// Developer docs (owner request 2026-12-15): examples must work when copied. api.claritiy.com does not
+// exist (DNS NXDOMAIN), the API reads `userData` (not `variables`), and webhooks are verified with
+// X-Claritiy-Signature-V2 over `${timestamp}.${body}` (utils/WebhookDispatcher.ts).
+total++;
+{
+  const bad = [];
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+  for (const f of walk(path.join(root, 'src')).filter((f) => /\.(tsx?|json)$/.test(f))) {
+    if (fs.readFileSync(f, 'utf8').includes('api.claritiy.com')) bad.push(`${path.relative(root, f)} uses api.claritiy.com (that host does not exist; use API_BASE)`);
+  }
+  const docs = fs.readFileSync(path.join(root, 'src/app/pages/Docs.tsx'), 'utf8');
+  if (!docs.includes("import { API_BASE } from \"../api\"")) bad.push('Docs.tsx must build URLs from API_BASE');
+  if (/"variables"|\bvariables:\s*\{|Variables\s+map/.test(docs)) bad.push('Docs.tsx sends "variables"; the API reads userData');
+  if (!docs.includes('X-Claritiy-Signature-V2') || !docs.includes('timingSafeEqual')) bad.push('Docs.tsx webhook receiver must verify X-Claritiy-Signature-V2 with a timing-safe compare');
+  const dispatcher = fs.readFileSync(path.join(__dirname, '../src/utils/WebhookDispatcher.ts'), 'utf8');
+  if (!dispatcher.includes("'X-Claritiy-Signature-V2'") || !dispatcher.includes('`${unixTs}.${body}`')) bad.push('WebhookDispatcher signature changed: update the docs receiver');
+  for (const ev of ['call_started', 'call_ended', 'call_analyzed', 'transcript_updated']) if (!docs.includes(`'${ev}'`)) bad.push(`Docs.tsx receiver misses the ${ev} event`);
+  if (bad.length === 0) console.log('  ✓ developer docs: live API address, real request fields, real webhook signature and events');
+  else { failures++; console.error(`  ✗ FAIL: developer docs accuracy\n    ${bad.join('\n    ')}`); }
+}
+
 for (const [label, re] of FALSE_CLAIMS) {
   total++;
   const offenders = files.filter((f) => fs.existsSync(f) && re.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(root, f));

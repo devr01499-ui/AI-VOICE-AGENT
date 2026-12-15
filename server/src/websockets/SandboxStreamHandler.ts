@@ -4,6 +4,7 @@ import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
 import { GeminiLiveProvider } from '../providers/gemini/GeminiLiveProvider';
 import { McpService, DiscoveredMcpTool } from '../services/McpService';
+import { ownerHasActivePaidPlan } from '../middleware/planValidation';
 import { verifySupabaseToken } from '../utils/auth';
 import { ADMIN_EMAIL } from '../config/constants';
 import { CalendarService } from '../core/orchestrator/CalendarService';
@@ -213,7 +214,8 @@ export class SandboxStreamHandler {
             });
           }
 
-          if (Array.isArray(parsedCfg?.mcpServers) && parsedCfg.mcpServers.length > 0) {
+          // MCP is a paid-plan feature (owner decision 2026-12-15), judged on the agent owner's account.
+          if (Array.isArray(parsedCfg?.mcpServers) && parsedCfg.mcpServers.length > 0 && (await ownerHasActivePaidPlan(agent.userId).catch(() => false))) {
             const mcpDiscovery = await McpService.fetchMcpTools(parsedCfg.mcpServers);
             mcpToolMap = mcpDiscovery.mcpToolMap;
             if (mcpDiscovery.functionDeclarations.length > 0) {

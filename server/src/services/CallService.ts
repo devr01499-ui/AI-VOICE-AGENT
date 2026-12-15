@@ -19,7 +19,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import { configuredTextModel } from '../config/geminiModels';
 import { prisma } from '../lib/prisma';
 import { ADMIN_EMAIL } from '../config/constants';
-import { WebhookDispatcher } from '../utils/WebhookDispatcher';
+import { WebhookDispatcher, WEBHOOK_TRANSCRIPT_MAX_CHARS } from '../utils/WebhookDispatcher';
 import { ContactsController } from '../controllers/ContactsController';
 import { applyPiiRedaction, piiCategoriesForCall } from '../repositories/TranscriptRepository';
 import { countActiveCalls, countGlobalActiveCalls, GLOBAL_TELEPHONY_CAP, withUserCallLock } from '../utils/concurrency';
@@ -613,6 +613,8 @@ ${transcriptText}`;
           sentiment,
           summary,
           extractedFields,
+          // The saved transcript (already redacted per the agent's PII settings), capped at 50k chars.
+          transcript: transcriptText.slice(0, WEBHOOK_TRANSCRIPT_MAX_CHARS),
         },
       });
 

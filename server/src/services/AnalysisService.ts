@@ -11,7 +11,7 @@
 
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
-import { WebhookDispatcher } from '../utils/WebhookDispatcher';
+import { WebhookDispatcher, WEBHOOK_TRANSCRIPT_MAX_CHARS } from '../utils/WebhookDispatcher';
 import { textModelCandidates as geminiTextModelCandidates } from '../config/geminiModels';
 import { generateText, TextModelError } from './ai/textModel';
 import { REPORT_BLUEPRINTS, ReportBlueprint } from '../config/reportBlueprints';
@@ -694,7 +694,13 @@ export class AnalysisService {
       },
     }).catch((e) => logger.warn('AnalysisService: Failed to update legacy call summary', { error: String(e) }));
 
-    // 4. Dispatch call_analyzed webhook with idempotency key
+    // 4. Dispatch call_analyzed webhook with idempotency key. It carries the saved transcript
+    // (already redacted per the agent's PII settings when stored), so a CRM/n8n/Zapier flow gets the
+    // whole call in one event.
+    const transcript = await prisma.transcriptSegment
+      .findMany({ where: { callId }, orderBy: { sequenceNumber: 'asc' }, select: { speaker: true, content: true } })
+      .then((rows) => rows.map((r) => `${r.speaker === 'agent' ? 'Agent' : 'Caller'}: ${r.content}`).join('\n').slice(0, WEBHOOK_TRANSCRIPT_MAX_CHARS))
+      .catch(() => undefined);
     WebhookDispatcher.dispatch({
       agentId: call.agentId,
       userId: call.userId,
@@ -708,6 +714,7 @@ export class AnalysisService {
         extractedFields: outcome.fields,
         status: outcome.status,
         reanalysis: existing ? true : false,
+        transcript,
       },
     });
 

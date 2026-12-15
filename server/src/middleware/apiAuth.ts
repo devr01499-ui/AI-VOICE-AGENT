@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { prisma } from '../lib/prisma';
 import crypto from 'crypto';
+import { hasActivePaidPlan, INTEGRATIONS_PAID_PLAN_MESSAGE } from './planValidation';
 
 export interface ApiAuthenticatedRequest extends Request {
   userId?: string;
@@ -57,8 +58,13 @@ export const requireApiKey = async (req: ApiAuthenticatedRequest, res: Response,
     // Check account status of the API key owner
     const ownerUser = await prisma.user.findUnique({
       where: { id: apiKey.userId },
-      select: { accountStatus: true, suspendedReason: true },
+      select: { accountStatus: true, suspendedReason: true, accountType: true, email: true, planExpiresAt: true },
     });
+
+    if (!ownerUser) {
+      res.status(401).json({ success: false, error: 'Invalid or revoked API key' });
+      return;
+    }
 
     if (ownerUser?.accountStatus === 'suspended') {
       res.status(403).json({
@@ -78,6 +84,14 @@ export const requireApiKey = async (req: ApiAuthenticatedRequest, res: Response,
         message: 'The account owning this API key is currently restricted. Mutating actions are blocked.',
         contactSupport: 'support@claritiy.com',
       });
+      return;
+    }
+
+    // API access is a paid-plan feature (owner decision 2026-12-15): a key stops working when the
+    // plan lapses and works again after the next purchase. Listing/revoking keys in the dashboard
+    // stays possible.
+    if (!hasActivePaidPlan(ownerUser)) {
+      res.status(403).json({ success: false, code: 'PAID_PLAN_REQUIRED', error: INTEGRATIONS_PAID_PLAN_MESSAGE });
       return;
     }
 

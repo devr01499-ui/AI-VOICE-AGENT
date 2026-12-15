@@ -3,7 +3,7 @@ import { requireAuth, requireRole, AuthenticatedRequest } from '../middleware/au
 import { prisma } from '../lib/prisma';
 import crypto from 'crypto';
 import { sensitiveOperationsLimiter } from '../middleware/rateLimiter';
-import { requireActivePlan } from '../middleware/planValidation';
+import { requirePaidPlanForIntegrations } from '../middleware/planValidation';
 
 const router = Router();
 
@@ -39,7 +39,7 @@ router.get('/', requireAuth, async (req: AuthenticatedRequest, res) => {
 });
 
 // Generate a new API key
-router.post('/', requireAuth, canManageKeys, sensitiveOperationsLimiter, requireActivePlan, async (req: AuthenticatedRequest, res) => {
+router.post('/', requireAuth, canManageKeys, sensitiveOperationsLimiter, requirePaidPlanForIntegrations, async (req: AuthenticatedRequest, res) => {
   try {
     const { name } = req.body;
     

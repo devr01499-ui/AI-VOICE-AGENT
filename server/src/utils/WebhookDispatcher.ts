@@ -9,6 +9,8 @@
  *  - X-Claritiy-Timestamp: unix seconds
  *  - X-Claritiy-Signature-V2: HMAC-SHA256(secret, `${timestamp}.${body}`)  [lets receivers reject replays]
  *
+ * Paid plans only: nothing is sent unless the account has an active paid plan (hasActivePaidPlan).
+ *
  * Delivery: SSRF-checked URL, no redirects, 8 s timeout per attempt, up to 3 attempts with backoff
  * on network errors / 5xx / 429 (never on other 4xx), all targets in parallel.
  */
@@ -20,6 +22,7 @@ import { prisma } from '../lib/prisma';
 import { assertSafeUrl } from './ssrfValidator';
 import { revealSecret } from './agentSecrets';
 import { parseToolHeaders } from '../runtime/agentTools';
+import { ownerHasActivePaidPlan, clearPaidPlanCacheForTests } from '../middleware/planValidation';
 
 export type WebhookEventType = 'call_started' | 'call_ended' | 'call_analyzed' | 'transcript_updated';
 
@@ -31,17 +34,19 @@ export interface DispatchWebhookParams {
 }
 
 export const WEBHOOK_TIMEOUT_MS = 8_000;
+/** call_analyzed carries the call transcript, capped to keep the request small. */
+export const WEBHOOK_TRANSCRIPT_MAX_CHARS = 50_000;
 export const WEBHOOK_MAX_ATTEMPTS = 3;
 const RETRY_DELAYS_MS = [1_000, 3_000];
 
 /** Short cache of each agent's webhook settings (transcript events fire once per turn). */
-const agentWebhookCache = new Map<string, { at: number; cfg: any }>();
+const agentWebhookCache = new Map<string, { at: number; cfg: any; ownerId: string | null }>();
 const CACHE_MS = 30_000;
 
-async function agentWebhookConfig(agentId: string): Promise<any> {
+async function agentWebhookConfig(agentId: string): Promise<{ cfg: any; ownerId: string | null }> {
   const hit = agentWebhookCache.get(agentId);
-  if (hit && Date.now() - hit.at < CACHE_MS) return hit.cfg;
-  const agent = await prisma.agent.findUnique({ where: { id: agentId }, select: { agentConfig: true } });
+  if (hit && Date.now() - hit.at < CACHE_MS) return { cfg: hit.cfg, ownerId: hit.ownerId };
+  const agent = await prisma.agent.findUnique({ where: { id: agentId }, select: { agentConfig: true, userId: true } });
   let cfg: any = null;
   if (agent?.agentConfig) {
     try {
@@ -51,13 +56,15 @@ async function agentWebhookConfig(agentId: string): Promise<any> {
       cfg = null;
     }
   }
-  agentWebhookCache.set(agentId, { at: Date.now(), cfg });
-  return cfg;
+  const ownerId = agent?.userId || null;
+  agentWebhookCache.set(agentId, { at: Date.now(), cfg, ownerId });
+  return { cfg, ownerId };
 }
 
 /** Tests only. */
 export function clearWebhookCacheForTests(): void {
   agentWebhookCache.clear();
+  clearPaidPlanCacheForTests();
 }
 
 export class WebhookDispatcher {
@@ -65,8 +72,17 @@ export class WebhookDispatcher {
     const { agentId, userId, eventType, payload } = params;
     const deliveries: Array<Promise<boolean>> = [];
     try {
-      if (agentId) {
-        const webhookCfg = await agentWebhookConfig(agentId);
+      const agentHook = agentId ? await agentWebhookConfig(agentId) : null;
+      // Webhooks are a paid-plan feature (owner decision 2026-12-15): nothing is sent for an account
+      // without an active paid plan. The account is the call's owner, else the agent's owner.
+      const ownerId = userId || agentHook?.ownerId || null;
+      if (!ownerId || !(await ownerHasActivePaidPlan(ownerId))) {
+        if (agentHook?.cfg?.url) logger.info('WebhookDispatcher: skipped, no active paid plan', { eventType, agentId });
+        return;
+      }
+
+      if (agentHook) {
+        const webhookCfg = agentHook.cfg;
         if (webhookCfg && typeof webhookCfg.url === 'string' && webhookCfg.url && (!Array.isArray(webhookCfg.events) || webhookCfg.events.includes(eventType))) {
           deliveries.push(WebhookDispatcher.sendSignedWebhook(webhookCfg.url, revealSecret(webhookCfg.secret), eventType, payload, parseToolHeaders(webhookCfg.headers)));
         }
