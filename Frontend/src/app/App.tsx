@@ -135,6 +135,7 @@ const Guide = lazy(() => import("./pages/Guide"));
 const ContactUs = lazy(() => import("./pages/ContactUs"));
 const UseCases = lazy(() => import("./pages/UseCases"));
 const AiVoiceAgentSoftware = lazy(() => import("./pages/AiVoiceAgentSoftware"));
+const Compare = lazy(() => import("./pages/Compare"));
 const ContentPage = lazy(() => import("./pages/ContentPage"));
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -6188,15 +6189,8 @@ export default function App() {
           window.history.replaceState(null, '', window.location.pathname);
         }
 
-        // Part 2: Read provider_refresh_token on first dashboard load after Google sign-in and link calendar
-        if ((currentSession as any)?.provider_refresh_token) {
-          const providerRefreshToken = (currentSession as any).provider_refresh_token;
-          apiClient.post('/api/v2/calendar/link-from-signin', {
-            providerRefreshToken
-          }).catch((err) => {
-            console.warn('[Calendar Auto-Link] Notice:', err?.message);
-          });
-        }
+        // Google sign-in no longer asks for calendar access (owner 2026-12-15); Google Calendar is
+        // connected from Dashboard > Integrations only.
         // A plan chosen while signed out opens checkout right at sign-in, never later on a token
         // refresh (audit #114).
         if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && readPendingPlan()) {
@@ -6297,6 +6291,7 @@ export default function App() {
             {page === "voice-ai-index" && <VoiceAIIndex setPage={setPage} initialTopicId={currentTopicId} />}
             {page === "not-found" && <NotFound setPage={handleNavigate} />}
             {page === "ai-voice-agent-software" && <AiVoiceAgentSoftware setPage={handleNavigate} />}
+            {page === "compare" && <Compare setPage={handleNavigate} />}
             {page === "content" && currentContentId && <ContentPage key={currentContentId} slug={currentContentId} setPage={handleNavigate} />}
             {(page === "use-cases" || page === "industries") && (
               <UseCases setPage={handleNavigate} initialIndustryId={currentIndustryId} />

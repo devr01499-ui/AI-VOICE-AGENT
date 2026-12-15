@@ -50,6 +50,7 @@ const baseUrls = [
   'https://www.claritiy.com/contact',
   'https://www.claritiy.com/voice-ai-index',
   'https://www.claritiy.com/ai-voice-agent-software',
+  'https://www.claritiy.com/compare',
   ...USE_CASES.map((t) => `https://www.claritiy.com/use-cases/${t.id}`),
   ...Object.keys(CONTENT).filter((slug) => !baseHas(slug)).map((slug) => `https://www.claritiy.com/${slug}`),
 ];
