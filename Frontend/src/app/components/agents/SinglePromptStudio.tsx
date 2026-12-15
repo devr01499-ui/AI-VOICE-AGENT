@@ -250,6 +250,19 @@ function formatTestLabDate(iso: string): string {
   return isNaN(d.getTime()) ? '' : formatDateTime(d, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', showZone: false });
 }
 
+const SANDBOX_NO_PLAN_TEXT = 'Run Test needs an active plan or calling minutes. Choose a plan, or add your own Gemini API key in Settings, then try again.';
+const SANDBOX_SESSION_EXPIRED_TEXT = 'Your session has expired. Please sign in again.';
+
+/** Turns the test-call server's refusal or failure into words a customer can act on. */
+function sandboxErrorText(raw: string): string {
+  if (raw === 'INSUFFICIENT_FUNDS_OR_MISSING_KEY' || raw === 'INSUFFICIENT_BALANCE') {
+    return "You're out of calling minutes. Add minutes or your own Gemini API key in Settings.";
+  }
+  if (/^Subscription required/i.test(raw)) return SANDBOX_NO_PLAN_TEXT;
+  if (/Invalid or expired authentication token|Missing token/i.test(raw)) return SANDBOX_SESSION_EXPIRED_TEXT;
+  return raw;
+}
+
 export default function SinglePromptStudio({
   initialAgent,
   agentName: initialAgentName = 'Single-Prompt Agent',
@@ -1376,12 +1389,9 @@ export default function SinglePromptStudio({
             micRef.current?.stop();
             micRef.current = null;
             void whenPlaybackDone(playerRef.current).then(() => { if (wsRef.current === ws) stopWebsocketsTestCall(); });
-          } else if (msg.event === 'error' && msg.message) {
-            const rawMsg: string = msg.message;
-            const friendlyMsg = rawMsg === 'INSUFFICIENT_FUNDS_OR_MISSING_KEY' || rawMsg === 'INSUFFICIENT_BALANCE'
-              ? "You're out of calling minutes. Add minutes or your own Gemini API key in Settings."
-              : rawMsg;
-            setTestError(friendlyMsg);
+          } else if (msg.event === 'error' && (msg.message || msg.error)) {
+            // The entitlement refusal arrives as `error`, the other failures as `message`.
+            setTestError(sandboxErrorText(String(msg.message || msg.error)));
           } else if (msg.event === 'latency' && typeof msg.latencyMs === 'number') {
             setLatency(msg.latencyMs);
           }
@@ -1395,7 +1405,10 @@ export default function SinglePromptStudio({
         setTestError('WebSocket sandbox connection error.');
       };
 
-      ws.onclose = () => {
+      ws.onclose = (ev: CloseEvent) => {
+        // A refusal that arrives only as the close code still tells the user why.
+        if (ev?.code === 4403) setTestError((prev) => prev || SANDBOX_NO_PLAN_TEXT);
+        else if (ev?.code === 1008) setTestError((prev) => prev || SANDBOX_SESSION_EXPIRED_TEXT);
         // Closed by the server too: never leave the microphone open; let queued audio finish.
         if (wsRef.current === ws) {
           micRef.current?.stop();

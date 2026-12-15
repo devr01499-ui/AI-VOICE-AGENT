@@ -1618,3 +1618,11 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
   - Admin console > System Health gets a "Customer emails (Resend)" card: CONFIGURED / NOT CONFIGURED, plus (owner only) an address box (defaults to the login email) and a "Send sample emails" button.
 - **Tests:** test:customer-emails 13/13 (new C8: 7 samples from the real templates, [Sample] subjects, real PDFs, 2-minute limit, bad address, not-configured, owner-only route); invoice-email 8/8; invoicing 14/14; admin-panel 17/17; new admin e2e `email-samples.spec.ts` 2/2 (owner sends; not configured shown; non-owner has no button). Proof: docs/proof/emails/admin-email-card-1440.png, -390.png.
 - **Not verifiable here:** the emails actually arriving in Gmail (needs the deployed server with RESEND_API_KEY; owner step 78a).
+
+## Live client 2026-12-15 — "Run Test" refused with no reason shown (branch fix/sandbox-test-error-text)
+- Issue: a new client (no plan, no minutes yet) pressed Run Test in the agent editor and got an error with no usable explanation.
+- Root cause: the sandbox entitlement gate (server/src/websockets/SandboxStreamHandler.ts) sends its refusal as {event:'error', error:'Subscription required: ...'} and closes with code 4403. The editor (SinglePromptStudio.tsx) only read `msg.message`, and its close handler ignored the close code, so the reason was dropped. New accounts start with 0 minutes, so every client without a plan hit this.
+- Files: Frontend/src/app/components/agents/SinglePromptStudio.tsx (reads `message` or `error`; close code 4403 = no plan, 1008 = session expired; one sandboxErrorText mapping), Frontend/e2e/desktop-test-call-audio.spec.ts.
+- Tests: new e2e "an account without a plan is told why Run Test was refused" (replays the exact production payload and close code; failed before, passes after); the 2 existing test-call tests still pass.
+- Verified: Playwright 3/3 on desktop-test-call-audio.spec.ts; frontend tsc 0 errors; server typecheck 0; root build OK. Screenshot test-results/desktop-test-call-no-plan-1440.png.
+- Not verified here: the client's own browser after deploy (ask the owner to have the client press Run Test again). Server still sends `error` instead of `message` (harmless now, frontend reads both); align it in a later backend change when no calls are live.
