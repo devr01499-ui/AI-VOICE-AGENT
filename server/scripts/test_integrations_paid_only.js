@@ -173,6 +173,24 @@ async function main() {
       assert.strictEqual(bodies[0].data.summary, 'Booked Saturday.');
     });
 
+    await test('alert webhooks follow the same rule: sent for a paid account, not for a free one', async () => {
+      const { AlertEvaluator } = require('../dist/services/AlertEvaluator');
+      const rule = (userId, tag) => prisma.alertRule.create({ data: { userId, name: `always ${tag}`, metric: 'call_volume', comparator: 'greater_than', thresholdValue: -1, notificationWebhookUrl: `https://93.184.216.34/alert-${tag}` } });
+      await rule(legacyPaid, 'paid');
+      await rule(free, 'free');
+      const urls = [];
+      clearWebhookCacheForTests();
+      globalThis.fetch = async (url) => { urls.push(String(url)); return new Response('ok', { status: 200 }); };
+      try {
+        await AlertEvaluator.evaluateAllRules(legacyPaid);
+        await AlertEvaluator.evaluateAllRules(free);
+        for (let i = 0; i < 50 && urls.length === 0; i++) await new Promise((r) => setTimeout(r, 20));
+        await new Promise((r) => setTimeout(r, 100));
+      } finally { globalThis.fetch = realFetch; }
+      assert.deepStrictEqual(urls, ['https://93.184.216.34/alert-paid']);
+      assert.strictEqual(await prisma.alertIncident.count({ where: { userId: free } }), 1, 'the free account still gets the incident (and email)');
+    });
+
     // ── MCP ───────────────────────────────────────────────────────────────────
     await test('MCP: ownerHasActivePaidPlan is true only for an active paid plan (unknown account fails closed)', async () => {
       clearPaidPlanCacheForTests();
@@ -185,10 +203,10 @@ async function main() {
     });
 
     await test('MCP: live calls and browser test calls connect MCP servers only for a paid account', async () => {
-      const orch = fs.readFileSync(path.join(__dirname, '../src/core/orchestrator/CallOrchestrator.ts'), 'utf-8');
+      const orch = fs.readFileSync(path.join(__dirname, '../src/core/orchestrator/CallOrchestrator.ts'), 'utf-8').replace(/\r\n/g, '\n');
       assert.ok(/const mcpAllowed = hasMcpServers && \(await ownerHasActivePaidPlan\(String\(agent\.userId/.test(orch), 'live call checks the agent owner');
       assert.ok(/if \(mcpAllowed\) \{\s*try \{\s*const discovery = await Promise\.race\(\[\s*McpService\.fetchMcpTools/.test(orch), 'discovery runs only when allowed');
-      const sandbox = fs.readFileSync(path.join(__dirname, '../src/websockets/SandboxStreamHandler.ts'), 'utf-8');
+      const sandbox = fs.readFileSync(path.join(__dirname, '../src/websockets/SandboxStreamHandler.ts'), 'utf-8').replace(/\r\n/g, '\n');
       assert.ok(sandbox.includes('parsedCfg.mcpServers.length > 0 && (await ownerHasActivePaidPlan(agent.userId).catch(() => false))) {\n            const mcpDiscovery = await McpService.fetchMcpTools'), 'test calls check the agent owner');
     });
   } finally {

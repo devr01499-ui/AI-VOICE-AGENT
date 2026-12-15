@@ -3279,7 +3279,7 @@ export default function SinglePromptStudio({
             </button>
             {accordionState.webhooks && (
               <div className="mt-3 space-y-3.5 text-xs text-slate-600 dark:text-slate-400">
-                {hasPaidPlan === false && <PaidPlanNotice feature="Webhooks" testId="webhooks-paid-plan-notice" />}
+                {hasPaidPlan === false && <PaidPlanNotice feature="Webhooks" testId="webhooks-paid-plan-notice" newTab />}
                 <p className="text-[11px] text-slate-500">
                   Sends call events to any URL, for example an n8n Webhook node, a Zapier &quot;Catch Hook&quot; or a Make custom webhook.
                 </p>
@@ -3422,7 +3422,7 @@ export default function SinglePromptStudio({
             </button>
             {accordionState.mcps && (
               <div className="mt-3 space-y-3.5 text-xs text-slate-600 dark:text-slate-400">
-                {hasPaidPlan === false && <PaidPlanNotice feature="MCP connections" testId="mcp-paid-plan-notice" />}
+                {hasPaidPlan === false && <PaidPlanNotice feature="MCP connections" testId="mcp-paid-plan-notice" newTab />}
                 <p className="text-[11px] text-slate-500">
                   Connect external Model Context Protocol (MCP) servers for live dynamic tool discovery, for example an n8n MCP Server Trigger or Zapier MCP.
                 </p>

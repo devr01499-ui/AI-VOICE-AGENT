@@ -512,7 +512,7 @@ app.listen(4000);`;
               <div className="bg-[#DFDCD4] p-4 rounded-[2px] border border-[#CBC8BE] space-y-1">
                 <span className="text-[10px] font-mono font-bold text-[#121212] uppercase tracking-wider block">STEP 3: CHECK THE SIGNATURE</span>
                 <p className="text-xs text-[#262523]">
-                  With a secret set, each request carries <code>X-Claritiy-Timestamp</code> and <code>X-Claritiy-Signature-V2</code> = HMAC-SHA256(secret, timestamp + "." + body), hex. Answer 2xx within 8 s; we retry up to 3 times on errors.
+                  With a secret set, each request carries <code>X-Claritiy-Timestamp</code> and <code>X-Claritiy-Signature-V2</code> = HMAC-SHA256(secret, timestamp + "." + body), hex. Answer 2xx within 8 s; on a timeout, network error, 5xx or 429 we try again (3 attempts in total).
                 </p>
               </div>
             </div>

@@ -159,6 +159,29 @@ async function main() {
     } finally { globalThis.fetch = realFetch; }
   });
 
+  await test('"SSE" chosen for a Streamable HTTP server: no endpoint event in time, falls back to HTTP', async () => {
+    const methods = [];
+    globalThis.fetch = async (url, init) => {
+      if (init.method === 'GET') {
+        // A Streamable HTTP server may answer GET with an open stream that never names an endpoint.
+        const body = new ReadableStream({ start(c) { init.signal.addEventListener('abort', () => c.error(new DOMException('aborted', 'AbortError'))); } });
+        return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+      }
+      const msg = JSON.parse(init.body);
+      methods.push(msg.method);
+      if (msg.method === 'notifications/initialized') return new Response(null, { status: 202 });
+      const result = msg.method === 'tools/list' ? { tools: [TOOL] } : { protocolVersion: '2025-06-18' };
+      return new Response(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result }), { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+    const started = Date.now();
+    let d;
+    try { d = await McpService.fetchMcpTools([{ ...SERVER, name: 'Shop', transport: 'sse' }]); } finally { globalThis.fetch = realFetch; }
+    assert.strictEqual(d.functionDeclarations.length, 1, 'tools found over HTTP');
+    assert.strictEqual(d.mcpToolMap.get('mcp_shop_lookup_order').transport, 'http');
+    assert.deepStrictEqual(methods, ['initialize', 'notifications/initialized', 'tools/list']);
+    assert.ok(Date.now() - started < 4500, 'well inside the 5 s discovery budget');
+  });
+
   await test('tools are made safe for the voice model: schema subset, valid unique names, isError surfaced', async () => {
     const p = toGeminiParameters(TOOL.inputSchema);
     assert.deepStrictEqual(p, { type: 'OBJECT', properties: { orderId: { type: 'STRING' }, urgent: { type: 'BOOLEAN', nullable: true } }, required: ['orderId'] });

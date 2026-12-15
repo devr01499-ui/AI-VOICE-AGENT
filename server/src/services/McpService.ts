@@ -48,6 +48,8 @@ export const MCP_PROTOCOL_VERSION = '2025-06-18';
 export const MCP_DISCOVERY_TIMEOUT_MS = 5_000;
 export const MCP_CALL_TIMEOUT_MS = 10_000;
 export const MCP_MAX_TOOLS_PER_SERVER = 20;
+/** How long an HTTP+SSE server may take to name its POST endpoint. */
+export const MCP_SSE_ENDPOINT_WAIT_MS = 2_000;
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const CLIENT_INFO = { name: 'Claritiy Voice', version: '1.1' };
 
@@ -204,11 +206,27 @@ function streamableConnection(
 
 /** Older HTTP+SSE transport: GET the stream, POST to the endpoint it names, replies come on the stream. */
 async function legacySseConnection(url: string, apiKey: string | undefined, signal: AbortSignal): Promise<McpConnection> {
+  // The stream has its own abort: if no `endpoint` event arrives quickly this is not an HTTP+SSE
+  // server (a Streamable HTTP server can also answer GET with a stream), and the caller must still
+  // have time to try Streamable HTTP.
+  const streamAbort = new AbortController();
+  const onParentAbort = () => streamAbort.abort();
+  if (signal.aborted) streamAbort.abort();
+  else signal.addEventListener('abort', onParentAbort, { once: true });
+  const endpointTimer = setTimeout(() => streamAbort.abort(), MCP_SSE_ENDPOINT_WAIT_MS);
+  try {
+    return await openLegacySse(url, apiKey, signal, streamAbort.signal);
+  } finally {
+    clearTimeout(endpointTimer);
+  }
+}
+
+async function openLegacySse(url: string, apiKey: string | undefined, signal: AbortSignal, streamSignal: AbortSignal): Promise<McpConnection> {
   const stream = await fetch(url, {
     ...({ dispatcher: ssrfSafeDispatcher } as object),
     method: 'GET',
     headers: { ...baseHeaders(apiKey), Accept: 'text/event-stream' },
-    signal,
+    signal: streamSignal,
     redirect: 'error',
   });
   if (!stream.ok || !stream.body) {
