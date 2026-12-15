@@ -119,6 +119,58 @@ export async function requirePaidPlan(req: AuthenticatedRequest, res: Response, 
 }
 
 /**
+ * Integrations (owner decision 2026-12-15): API keys, the agent webhooks (n8n, Zapier, Make, any URL)
+ * and MCP servers work only while the account has an active paid plan (same test as phone numbers:
+ * hasActivePaidPlan). Leftover free minutes do not count.
+ */
+export const INTEGRATIONS_PAID_PLAN_MESSAGE =
+  'API keys, webhooks and MCP connections need an active paid plan. Please buy a plan to use them.';
+
+/** Route gate: an active paid plan on the workspace (owner's account) is required. */
+export async function requirePaidPlanForIntegrations(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const userId = req.effectiveWorkspaceId || req.userId || req.user?.id;
+    if (!userId) {
+      res.status(401).json({ success: false, error: 'Unauthorized: Missing user authentication context' });
+      return;
+    }
+    if (!(await ownerHasActivePaidPlan(userId, { fresh: true }))) {
+      res.status(403).json({ success: false, code: 'PAID_PLAN_REQUIRED', error: INTEGRATIONS_PAID_PLAN_MESSAGE });
+      return;
+    }
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Runtime check for integrations that fire often (a webhook per transcript turn, MCP per call).
+ * Cached 30 s per account; `fresh` skips the cache. Unknown account → false (fail closed).
+ */
+const paidPlanCache = new Map<string, { at: number; paid: boolean }>();
+const PAID_PLAN_CACHE_MS = 30_000;
+
+export async function ownerHasActivePaidPlan(userId: string, opts: { fresh?: boolean } = {}): Promise<boolean> {
+  if (!userId) return false;
+  const hit = paidPlanCache.get(userId);
+  if (!opts.fresh && hit && Date.now() - hit.at < PAID_PLAN_CACHE_MS) return hit.paid;
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { accountType: true, email: true, accountStatus: true, planExpiresAt: true },
+  });
+  const paid = !!user && hasActivePaidPlan(user);
+  paidPlanCache.set(userId, { at: Date.now(), paid });
+  if (paidPlanCache.size > 5000) paidPlanCache.delete(paidPlanCache.keys().next().value as string);
+  return paid;
+}
+
+/** Tests only. */
+export function clearPaidPlanCacheForTests(): void {
+  paidPlanCache.clear();
+}
+
+/**
  * Enforces that an authenticated user possesses an active paid plan or trial credits
  * before initiating metered or provider-cost operations (such as KYC verification or number provisioning).
  */

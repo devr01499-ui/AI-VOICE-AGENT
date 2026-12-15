@@ -197,6 +197,7 @@ export class AgentRepository {
           maxConcurrentCalls: true,
           hasConsentedTerms: true,
           accountStatus: true,
+          planExpiresAt: true,
           companyGstin: true,
           createdAt: true,
           updatedAt: true,

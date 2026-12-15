@@ -4807,7 +4807,7 @@ function DashSettings({ profile }: { profile: ApiProfile | null }) {
       {stab === "api" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-7 space-y-6">
-            <ApiKeyManagement />
+            <ApiKeyManagement hasPaidPlan={(profile as any)?.hasPaidPlan} />
           </div>
           <div className="lg:col-span-5 space-y-6">
             <div className="nm-card p-6 md:p-8 space-y-4 rounded-3xl border border-border-soft/60">
@@ -4819,16 +4819,17 @@ function DashSettings({ profile }: { profile: ApiProfile | null }) {
                   <h3 className="text-base font-bold text-[var(--nm-text)]" style={{ fontFamily: "'Outfit', sans-serif" }}>
                     cURL Quickstart
                   </h3>
-                  <p className="text-xs text-ink-muted">Initiate outbound voice agent calls via REST API</p>
+                  <p className="text-xs text-ink-muted">Start an outbound call from n8n, Zapier, Make or your own code</p>
                 </div>
               </div>
               <div className="nm-pressed rounded-2xl p-4 overflow-x-auto bg-slate-950 text-emerald-400 font-mono text-xs leading-relaxed border border-slate-800">
-                <pre>{`curl -X POST ${window.location.origin}/api/v2/calls \\
+                <pre>{`curl -X POST ${API_BASE}/api/v2/calls/outbound \\
   -H "Authorization: Bearer claritiy_live_..." \\
   -H "Content-Type: application/json" \\
   -d '{
-    "agentId": "YOUR_AGENT_UUID",
-    "phoneNumber": "+919876543210"
+    "agentId": "YOUR_AGENT_ID",
+    "phoneNumber": "+919876543210",
+    "userData": { "customerName": "Rahul" }
   }'`}</pre>
               </div>
             </div>
@@ -4841,7 +4842,7 @@ function DashSettings({ profile }: { profile: ApiProfile | null }) {
                 API Rate Limits & Authentication
               </h4>
               <p className="text-xs text-ink-muted leading-relaxed">
-                Standard accounts are provisioned with <strong>120 requests/minute</strong> burst rate limits. Bearer keys carry identical permissions to workspace owners. Store keys securely in environment variables.
+                Starting calls: <strong>30 requests per 15 minutes</strong> per account. All API requests: <strong>300 per 15 minutes</strong>. A key can start calls and read call status and history for your workspace, and works only while you have an active paid plan. Keep keys in environment variables, never in public code. Full guide for n8n, Zapier, Make, webhooks and MCP: <a href="/docs" className="underline font-bold">Developer docs</a>.
               </p>
             </div>
           </div>
@@ -5635,6 +5636,7 @@ function DashboardPage({ session }: { session: Session }) {
           }
         }}
         onBack={() => setSinglePromptStudioAgent(null)}
+        hasPaidPlan={profile?.hasPaidPlan}
       />
     );
   }

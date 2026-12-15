@@ -151,7 +151,10 @@ async function main() {
     assert.ok(src.includes('buildAgentTools([functionDef]'), 'sandbox must build tools with buildAgentTools');
     assert.ok(!/fetch\(fetchUrl/.test(src), 'sandbox must not fetch customer URLs directly');
     const mcp = fs.readFileSync(path.join(__dirname, '../src/services/McpService.ts'), 'utf8');
-    assert.strictEqual((mcp.match(/redirect: 'error'/g) || []).length, 2, 'both MCP requests must refuse redirects');
+    const fetches = (mcp.match(/await fetch\(/g) || []).length;
+    assert.ok(fetches >= 3, 'Streamable HTTP POST, SSE GET and SSE POST');
+    assert.strictEqual((mcp.match(/redirect: 'error'/g) || []).length, fetches, 'every MCP request must refuse redirects');
+    assert.strictEqual((mcp.match(/dispatcher: ssrfSafeDispatcher/g) || []).length, fetches, 'every MCP request uses the connect-time SSRF check');
   });
 
   console.log('\n--- CALL ORCHESTRATOR ---');

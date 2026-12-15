@@ -121,6 +121,8 @@ export interface ApiProfile {
   callingBalanceMinutes?: number | null;
   workspaceRole?: string;
   accountType?: string;
+  /** Server-decided: API keys, webhooks and MCP need an active paid plan. */
+  hasPaidPlan?: boolean;
 }
 
 

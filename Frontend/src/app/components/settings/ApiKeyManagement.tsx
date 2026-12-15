@@ -2,6 +2,7 @@ import { formatDateTime, formatDate } from '../../lib/dateFormat';
 import { useState, useEffect } from 'react';
 import { Copy, RefreshCw, Trash2, Plus } from 'lucide-react';
 import { apiClient } from '../../api';
+import { PaidPlanNotice } from '../common/PaidPlanNotice';
 
 interface ApiKey {
   id: string;
@@ -14,7 +15,9 @@ interface ApiKey {
   createdAt: string;
 }
 
-export function ApiKeyManagement() {
+/** hasPaidPlan comes from the server (profile.hasPaidPlan); undefined while the profile loads. */
+export function ApiKeyManagement({ hasPaidPlan }: { hasPaidPlan?: boolean } = {}) {
+  const locked = hasPaidPlan === false;
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [loading, setLoading] = useState(true);
   const [newKeyData, setNewKeyData] = useState<{ name: string; key: string } | null>(null);
@@ -84,9 +87,9 @@ export function ApiKeyManagement() {
   return (
     <div className="space-y-6">
       <div className="nm-card p-6 space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-base font-bold text-[var(--nm-text)]" style={{fontFamily:"'Figtree',sans-serif"}}>Active API Keys</p>
-          <div className="flex gap-2 items-center">
+          <div className="flex flex-wrap gap-2 items-center">
             <input 
               type="text" 
               placeholder="Key Name (optional)" 
@@ -97,14 +100,17 @@ export function ApiKeyManagement() {
             />
             <button 
               onClick={handleGenerate} 
-              disabled={isGenerating}
-              className="flex items-center gap-2 px-3 py-1.5 nm-raised hover:nm-pressed rounded-lg text-sm font-bold transition-all"
+              disabled={isGenerating || locked}
+              data-testid="api-key-generate"
+              className="flex items-center gap-2 px-3 py-1.5 nm-raised hover:nm-pressed rounded-lg text-sm font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isGenerating ? <RefreshCw className="w-4 h-4 animate-spin"/> : <Plus className="w-4 h-4"/>}
               Generate New Key
             </button>
           </div>
         </div>
+
+        {locked && <PaidPlanNotice feature="API keys" testId="api-keys-paid-plan-notice" />}
 
         {newKeyData && (
           <div className="p-4 bg-[var(--nm-success)]/10 border border-[var(--nm-success)] rounded-xl space-y-3">
@@ -134,7 +140,11 @@ export function ApiKeyManagement() {
                 <p className="text-xs text-gray-400 mt-1">Created: {formatDate(k.createdAt)}</p>
                 {k.lastUsedAt && <p className="text-xs text-gray-400">Last Used: {formatDateTime(k.lastUsedAt)}</p>}
               </div>
-              <span className="text-[10px] font-bold px-2 py-1 bg-[var(--nm-success)]/20 text-[var(--nm-success)] rounded uppercase">Active</span>
+              {locked ? (
+                <span className="text-[10px] font-bold px-2 py-1 bg-amber-500/20 text-amber-700 rounded uppercase" title="Works again when you buy a plan">Paused</span>
+              ) : (
+                <span className="text-[10px] font-bold px-2 py-1 bg-[var(--nm-success)]/20 text-[var(--nm-success)] rounded uppercase">Active</span>
+              )}
             </div>
             <div className="flex items-center gap-3 mt-2">
               <div className="flex-1 nm-pressed rounded-xl px-4 py-3 text-sm font-bold text-gray-400 overflow-hidden" style={{fontFamily:"'DM Mono',monospace"}}>

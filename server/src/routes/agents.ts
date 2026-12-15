@@ -11,7 +11,7 @@ import { AgentRepository } from '../repositories/AgentRepository';
 import { validateParams, validateQuery } from '../middleware/validation';
 import { prisma } from '../lib/prisma';
 import { requireAuth, requireEditor } from '../middleware/auth';
-import { requireActivePlanOrBYOK, requireAgentQuota } from '../middleware/planValidation';
+import { requireActivePlanOrBYOK, requireAgentQuota, hasActivePaidPlan } from '../middleware/planValidation';
 import { logger } from '../utils/logger';
 import { logAuditEvent } from '../utils/auditLogger';
 import { ADMIN_EMAIL } from '../config/constants';
@@ -152,13 +152,15 @@ router.get(
         data: user ? {
           ...user,
           isAdmin: user.accountType === 'admin' || user.email === ADMIN_EMAIL,
+          // Decided here, never in the browser: API keys, webhooks and MCP need an active paid plan.
+          hasPaidPlan: hasActivePaidPlan(user),
           workspaceRole: (req as any).workspaceRole || 'owner',
         } : null,
       });
       return;
     } catch (error: any) {
-      logger.error("Error optimizing prompt", { error: error?.message || String(error) });
-      res.status(500).json({ success: false, error: 'Failed to optimize prompt' });
+      logger.error("Error loading profile", { error: error?.message || String(error) });
+      res.status(500).json({ success: false, error: 'Failed to load profile' });
       return;
     }
   }

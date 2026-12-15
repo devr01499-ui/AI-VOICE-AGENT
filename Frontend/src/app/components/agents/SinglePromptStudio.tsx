@@ -5,6 +5,7 @@ import { TransferCallFields, AgentTransferFields, WhatsAppFields, transferNumber
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { MicStream, PcmPlayer, whenPlaybackDone } from '../../lib/voiceAudio';
 import { CONVERSATION_STYLE_OPTIONS, normalizeConversationStyle, type ConversationStyleId } from '../../lib/conversationStyles';
+import { PaidPlanNotice } from '../common/PaidPlanNotice';
 
 /** 40 ms of 16 kHz audio per message to the voice model (was 8 ms fragments). */
 const TEST_CALL_CHUNK_SAMPLES = 640;
@@ -239,6 +240,8 @@ interface SinglePromptStudioProps {
   onDeleteAgent?: (agentId?: string) => Promise<void>;
   onDuplicateAgent?: (agent?: any) => void;
   kbList?: ApiKnowledgeBase[];
+  /** From the server (profile.hasPaidPlan): webhooks and MCP work only on an active paid plan. */
+  hasPaidPlan?: boolean;
 }
 
 /** Short date-time for Test Lab runs, in the workspace timezone (audit #104). */
@@ -257,6 +260,7 @@ export default function SinglePromptStudio({
   onDeleteAgent,
   onDuplicateAgent,
   kbList: initialKbList = [],
+  hasPaidPlan,
 }: SinglePromptStudioProps) {
   const [currentAgentId, setCurrentAgentId] = useState<string | undefined>(initialAgent?.id);
 
@@ -3275,6 +3279,10 @@ export default function SinglePromptStudio({
             </button>
             {accordionState.webhooks && (
               <div className="mt-3 space-y-3.5 text-xs text-slate-600 dark:text-slate-400">
+                {hasPaidPlan === false && <PaidPlanNotice feature="Webhooks" testId="webhooks-paid-plan-notice" />}
+                <p className="text-[11px] text-slate-500">
+                  Sends call events to any URL, for example an n8n Webhook node, a Zapier &quot;Catch Hook&quot; or a Make custom webhook.
+                </p>
                 {/* Webhook Endpoint URL */}
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -3414,8 +3422,9 @@ export default function SinglePromptStudio({
             </button>
             {accordionState.mcps && (
               <div className="mt-3 space-y-3.5 text-xs text-slate-600 dark:text-slate-400">
+                {hasPaidPlan === false && <PaidPlanNotice feature="MCP connections" testId="mcp-paid-plan-notice" />}
                 <p className="text-[11px] text-slate-500">
-                  Connect external Model Context Protocol (MCP) servers for live dynamic tool discovery.
+                  Connect external Model Context Protocol (MCP) servers for live dynamic tool discovery, for example an n8n MCP Server Trigger or Zapier MCP.
                 </p>
 
                 {mcpServers.length === 0 ? (

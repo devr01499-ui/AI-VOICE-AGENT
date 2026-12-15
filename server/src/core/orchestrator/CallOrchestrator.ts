@@ -11,6 +11,7 @@ import { CallRepository } from '../../repositories/CallRepository';
 import { ToolExecutor } from '../../runtime/ToolExecutor';
 import { buildAgentTools, toModelDeclaration, isReservedToolName, endCallToolDeclarations } from '../../runtime/agentTools';
 import { McpService, type DiscoveredMcpTool } from '../../services/McpService';
+import { ownerHasActivePaidPlan } from '../../middleware/planValidation';
 import { WebhookDispatcher } from '../../utils/WebhookDispatcher';
 import type { ToolDefinition } from '../../types';
 import { CallStatus, AgentConfig } from '../../types';
@@ -449,7 +450,13 @@ export class CallOrchestrator extends EventEmitter {
 
       // MCP servers (they used to work only in browser test calls). Discovery runs during the
       // pre-warm while the phone rings; it is capped so a slow server can never block the call.
-      if (Array.isArray(rawConfig.mcpServers) && rawConfig.mcpServers.length > 0) {
+      // Paid plans only (owner decision 2026-12-15): no MCP tools for an account without an active paid plan.
+      const hasMcpServers = Array.isArray(rawConfig.mcpServers) && rawConfig.mcpServers.length > 0;
+      const mcpAllowed = hasMcpServers && (await ownerHasActivePaidPlan(String(agent.userId || '')).catch(() => false));
+      if (hasMcpServers && !mcpAllowed) {
+        logger.info('CallOrchestrator: MCP servers skipped, no active paid plan', { callId });
+      }
+      if (mcpAllowed) {
         try {
           const discovery = await Promise.race([
             McpService.fetchMcpTools(rawConfig.mcpServers.slice(0, 5)),
