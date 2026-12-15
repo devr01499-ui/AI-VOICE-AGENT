@@ -74,17 +74,23 @@ export function KycComplianceSettings({ onStatusChange }: { onStatusChange?: (st
 
   const [notification, setNotification] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
 
+  const [hostedError, setHostedError] = useState<string | null>(null);
+
+  // The carrier's hosted KYC session is its documented live path (PAN + Aadhaar via DigiLocker for
+  // individuals, PAN + GST for companies). The on-page checks use endpoints it documents only for
+  // test mode, so this is offered first (live client, 2026-12-15).
   const handleContinueHosted = async () => {
     setInitiatingHosted(true);
+    setHostedError(null);
     try {
       const res = await apiClient.post('/api/v2/kyc/initiate-session');
       if (res.data?.success && res.data.data?.redirectUrl) {
         window.location.href = res.data.data.redirectUrl;
       } else {
-        setPanError('Unable to generate hosted verification session link. Please contact support.');
+        setHostedError('We could not open the secure verification page. Please try again in a minute or contact support.');
       }
     } catch (err: any) {
-      setPanError(err?.message || 'Failed to start hosted verification.');
+      setHostedError(err?.message || 'We could not open the secure verification page. Please try again in a minute.');
     } finally {
       setInitiatingHosted(false);
     }
@@ -301,11 +307,13 @@ export function KycComplianceSettings({ onStatusChange }: { onStatusChange?: (st
         setPanError((res.data as any)?.error || 'Verification failed. Please try again.');
       }
     } catch (err: any) {
+      // apiFetch throws a plain Error (no `response`), so the provider failure is recognised by the
+      // server's own wording; any of these means "this check cannot be done here".
       const errData = err?.response?.data;
-      if (errData?.outcome === 'error' || err?.response?.status === 502 || err?.response?.status === 503) {
-        setSystemErrorMessage(
-          errData?.error || 'Verification is temporarily undergoing maintenance. Please retry shortly or proceed with carrier hosted verification.'
-        );
+      const msg = String(errData?.error || err?.message || '');
+      if (errData?.outcome === 'error' || err?.response?.status === 502 || err?.response?.status === 503
+        || /temporarily unavailable|verification provider|contacting verification|live verification required|hosted verification/i.test(msg)) {
+        setSystemErrorMessage('This check could not be completed on this page.');
         setShowHostedFallback(true);
       } else {
         setPanError(errData?.error || err.message || 'PAN verification request failed.');
@@ -423,7 +431,7 @@ export function KycComplianceSettings({ onStatusChange }: { onStatusChange?: (st
         } else if (status === 'failed') {
           setNotification({
             type: 'error',
-            message: 'Aadhaar verification not verified. Please complete OTP authorization on DigiLocker and retry.',
+            message: 'Aadhaar was not verified. Use "Start secure verification" above to finish on our partner\'s secure page; the OTP goes to the mobile number linked to your Aadhaar.',
           });
         } else {
           setNotification({
@@ -626,6 +634,35 @@ export function KycComplianceSettings({ onStatusChange }: { onStatusChange?: (st
             <span>{notification.message}</span>
           </div>
         )}
+
+        {/* Primary path: the carrier's documented hosted KYC session (live client, 2026-12-15). */}
+        {kycSource !== 'company' && kycCallsBlocked !== false && (
+          <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-emerald-900">Verify on our partner's secure page (recommended)</p>
+                <p className="text-[11px] text-emerald-800 leading-relaxed break-words">
+                  {businessType === 'company'
+                    ? 'Company PAN and GST in one step.'
+                    : 'PAN and Aadhaar (through DigiLocker) in one step.'}{' '}
+                  The Aadhaar OTP goes to the mobile number linked to your Aadhaar. You come back to this page when you finish.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleContinueHosted}
+                disabled={initiatingHosted}
+                className="shrink-0 py-2.5 px-4 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-60"
+              >
+                {initiatingHosted ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <ExternalLink className="w-3.5 h-3.5" />}
+                Start secure verification
+              </button>
+            </div>
+            {hostedError && (
+              <p role="alert" className="text-[11px] font-semibold text-red-700">{hostedError}</p>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Grid of Document Verification Cards */}
@@ -737,10 +774,10 @@ export function KycComplianceSettings({ onStatusChange }: { onStatusChange?: (st
                   <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-300 text-amber-900 text-xs space-y-2.5">
                     <div className="flex items-center gap-2 font-bold text-amber-800">
                       <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                      <span>Temporary Verification Notice</span>
+                      <span>Use the secure verification page</span>
                     </div>
                     <p className="text-[11px] leading-relaxed text-amber-800">
-                      {systemErrorMessage} Your form data has been retained so you can retry directly.
+                      {systemErrorMessage} Finish your KYC on our verification partner's secure page instead: it takes a few minutes and brings you back here.
                     </p>
                     <button
                       type="button"
@@ -751,6 +788,7 @@ export function KycComplianceSettings({ onStatusChange }: { onStatusChange?: (st
                       {initiatingHosted ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <ExternalLink className="w-3.5 h-3.5" />}
                       Continue with Carrier Verification
                     </button>
+                    {hostedError && <p className="text-[11px] font-semibold text-red-700">{hostedError}</p>}
                   </div>
                 )}
                 {/* Options: Personal PAN vs Company PAN */}
