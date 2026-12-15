@@ -19,6 +19,7 @@ const coreUrls = [
   'https://www.claritiy.com/contact',
   'https://www.claritiy.com/voice-ai-index',
   'https://www.claritiy.com/ai-voice-agent-software',
+  'https://www.claritiy.com/compare',
   // Sample programmatic URLs from GSC report
   'https://www.claritiy.com/voice-ai-index/agent-workflow-engine',
   'https://www.claritiy.com/voice-ai-index/agents-appointment-booking',

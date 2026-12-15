@@ -69,7 +69,7 @@ const CONTENT = JSON.parse(fs.readFileSync(path.resolve(here, '../src/app/data/c
 const USE_CASES = JSON.parse(fs.readFileSync(path.resolve(here, '../src/app/data/useCases.json'), 'utf-8')).topics;
 const wordsOf = (html) => html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').split(' ').length;
 const MIN_WORDS = { guide: 2500, faq: 1000 };
-for (const rel of ['', 'pricing', 'guide', 'ai-voice-agent-software', 'faq', 'use-cases', 'blog', ...Object.keys(CONTENT), ...USE_CASES.map((t) => `use-cases/${t.id}`)]) {
+for (const rel of ['', 'pricing', 'guide', 'ai-voice-agent-software', 'compare', 'faq', 'use-cases', 'blog', ...Object.keys(CONTENT), ...USE_CASES.map((t) => `use-cases/${t.id}`)]) {
   const words = wordsOf(read(rel));
   if (words < (MIN_WORDS[rel] ?? 300)) problems.push(`/${rel}: only ${words} words of crawlable text`);
 }

@@ -138,6 +138,35 @@ total++;
   else { failures++; console.error('  ✗ FAIL: app and pre-render no longer share voiceAiArticle.json / seoPages.json'); }
 }
 
+// /compare (owner request 2026-12-15): every competitor figure must come from that company's own
+// site. Each competitor needs every fact filled in and at least one https source on its own domain,
+// and the page and the crawler HTML must both read the shared file.
+total++;
+{
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'src/app/data/competitors.json'), 'utf8'));
+  const bad = [];
+  const keys = data.rows.map((r) => r.key);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data.checkedOn) || !data.checkedOnText) bad.push('checkedOn / checkedOnText missing');
+  if (data.competitors.length !== 10) bad.push(`expected 10 competitors, found ${data.competitors.length}`);
+  const hostOf = (u) => new URL(u).hostname.replace(/^www\./, '');
+  for (const c of data.competitors) {
+    for (const k of keys) if (typeof c.facts[k] !== 'string' || !c.facts[k].trim()) bad.push(`${c.id}: fact "${k}" is empty`);
+    if (!c.sources.length) bad.push(`${c.id}: no source`);
+    for (const s of c.sources) {
+      if (!/^https:\/\//.test(s.url)) bad.push(`${c.id}: source is not https: ${s.url}`);
+      else if (hostOf(s.url) !== hostOf(c.site)) bad.push(`${c.id}: source ${s.url} is not on the company's own site ${c.site}`);
+    }
+    // Competitor wording must not slip in our own banned phrasing about calls at once.
+    if (/(?:up to|upto)\s+\d+\s+(?:calls?\s+)?(?:at once|at the same time|simultaneous|concurrent)/i.test(JSON.stringify(c.facts))) bad.push(`${c.id}: rephrase "up to N calls" (reads as our promise)`);
+  }
+  const page = fs.readFileSync(path.join(root, 'src/app/pages/Compare.tsx'), 'utf8');
+  const pre = fs.readFileSync(path.join(root, 'scripts/prerender-seo.js'), 'utf8');
+  if (!page.includes('competitors.json') || !pre.includes('competitors.json')) bad.push('Compare.tsx and prerender-seo.js must both read data/competitors.json');
+  if (!page.includes('usePublicPlans')) bad.push('Compare.tsx must take our own prices from the live plans (usePublicPlans)');
+  if (bad.length === 0) console.log('  ✓ /compare: 10 competitors, every fact filled, every source on the company\'s own site');
+  else { failures++; console.error(`  ✗ FAIL: /compare competitor data\n    ${bad.join('\n    ')}`); }
+}
+
 for (const [label, re] of FALSE_CLAIMS) {
   total++;
   const offenders = files.filter((f) => fs.existsSync(f) && re.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(root, f));

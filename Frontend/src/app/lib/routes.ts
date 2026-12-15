@@ -68,7 +68,7 @@ const EXACT_PATHS: Record<string, Page> = {
   "/guide": "guide",
   "/contact": "contact",
   "/solutions": "solutions",
-  "/compare": "solutions",
+  "/compare": "compare",
   "/voices": "voices",
   "/docs": "docs",
   "/privacy": "privacy",

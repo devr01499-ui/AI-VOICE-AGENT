@@ -24,6 +24,7 @@ type Page =
   | "contact"
   | "voice-ai-index"
   | "ai-voice-agent-software"
+  | "compare"
   | "content";
 
 // Search landing pages (data/contentPages.json), linked from every page of the site.
@@ -255,6 +256,11 @@ export default function Footer({ setPage }: FooterProps) {
             <li>
               <a href={hrefFor("ai-voice-agent-software")} onClick={(e) => go(e, "ai-voice-agent-software")} className="text-[#262523] hover:text-[#121212] hover:underline transition-colors text-left font-medium">
                 AI Voice Agent Software
+              </a>
+            </li>
+            <li>
+              <a href={hrefFor("compare")} onClick={(e) => go(e, "compare")} className="text-[#262523] hover:text-[#121212] hover:underline transition-colors text-left font-medium">
+                Compare platforms
               </a>
             </li>
             {NEED_PAGES.map(([slug, label]) => (

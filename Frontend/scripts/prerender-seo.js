@@ -57,6 +57,8 @@ const fill = (text) => String(text).replace(/\{(\w+)\}/g, (m, key) => FACTS[key]
 
 // Blog posts and search landing pages, shared with pages/ContentPage.tsx.
 const CONTENT = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../src/app/data/contentPages.json'), 'utf-8')).pages;
+// The /compare page's competitor facts, shared with pages/Compare.tsx.
+const COMPARE = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../src/app/data/competitors.json'), 'utf-8'));
 // Industry pages /use-cases/:id, shared with pages/UseCases.tsx.
 const USE_CASES = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../src/app/data/useCases.json'), 'utf-8')).topics;
 
@@ -107,7 +109,7 @@ const ul = (items) => `<ul style="padding-left: 1.25rem; line-height: 1.8; color
 const h2 = (t) => `<h2 style="font-size: 1.5rem; font-weight: 700; color: #111827; margin: 2rem 0 0.75rem;">${t}</h2>`;
 const p = (t) => `<p style="font-size: 1.05rem; line-height: 1.75; color: #374151; margin-bottom: 1rem;">${t}</p>`;
 const wrap = (inner) => `<div style="max-width: 1000px; margin: 0 auto; padding: 2rem 1rem; font-family: system-ui, -apple-system, sans-serif;">${inner}</div>`;
-const NAV_LINKS = [['/', 'Home'], ['/guide', 'Product guide'], ['/pricing', 'Pricing'], ['/how-it-works', 'How it works'], ['/solutions', 'Solutions'], ['/use-cases', 'Use cases'], ['/voices', 'Voices'], ['/faq', 'FAQ'], ['/docs', 'Developer docs'], ['/blog', 'Blog'], ['/contact', 'Contact']];
+const NAV_LINKS = [['/', 'Home'], ['/guide', 'Product guide'], ['/pricing', 'Pricing'], ['/how-it-works', 'How it works'], ['/solutions', 'Solutions'], ['/use-cases', 'Use cases'], ['/voices', 'Voices'], ['/faq', 'FAQ'], ['/compare', 'Compare platforms'], ['/docs', 'Developer docs'], ['/blog', 'Blog'], ['/contact', 'Contact']];
 // Pages people search for by need; linked from every crawler page so each one is reachable.
 const NEED_LINKS = [['/ai-receptionist', 'AI receptionist'], ['/ai-telecaller', 'AI telecaller'], ['/hindi-ai-voice-agent', 'Hindi AI voice agent'], ['/conversational-ivr', 'Conversational IVR alternative'], ['/ai-voice-agent-software', 'AI voice agent software'], ['/blog/ai-voice-agent-cost-india', 'AI voice agent cost in India']];
 const navLinks = () => `<nav style="display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 2rem; border-top: 1px solid #E5E7EB; padding-top: 1.5rem;">${NAV_LINKS.map(([href, text]) => a(href, text)).join('\n')}</nav>
@@ -275,6 +277,39 @@ const corePages = [
       ${navLinks()}
     `),
     jsonLd: () => [SOFTWARE],
+  },
+  {
+    // Same facts as pages/Compare.tsx: competitors from data/competitors.json, ours from lib/plans.ts.
+    path: 'compare',
+    summary: `Claritiy Voice next to ten AI voice agent platforms, with every competitor figure copied from that company's own website (checked ${COMPARE.checkedOnText}).`,
+    customBody: () => {
+      const ext = (s) => `<a href="${escHtml(s.url)}" rel="nofollow noopener noreferrer" style="color: #059669; font-weight: 600;">${escHtml(s.label)}</a>`;
+      const ours = {
+        name: 'Claritiy Voice', region: 'India',
+        facts: {
+          pricing: `One-time minute packs, valid ${VALIDITY_DAYS} days. No monthly subscription or auto-renewal.`,
+          entry: `${inr(LOWEST.price)} for ${LOWEST.minutes.toLocaleString('en-IN')} minutes (${LOWEST.name}).`,
+          perMinute: `₹${Math.min(...RATES).toFixed(2)}–₹${Math.max(...RATES).toFixed(2)} per minute effective, by plan (${PLANS.map((pl) => `${pl.name} ${inr(pl.price)}`).join(', ')}). GST shown on the invoice.`,
+          included: 'Speech recognition, AI and voice in one price. One local +91 number included after KYC.',
+          free: 'No free call minutes. Creating an account and building agents is free; calls need a plan.',
+          concurrency: `${callsAtOnce(Math.max(...PLANS.map((pl) => pl.concurrency))).replace(/^./, (c) => c.toUpperCase())} per account.`,
+          languages: `${LANGUAGES}.`,
+          security: 'No third-party certification (SOC 2 / ISO) published yet. Batch calls only 9 am–9 pm IST, opt-out list, recording off by default with a spoken notice when on.',
+          signup: 'Self-serve sign-up; pay online in INR.',
+        },
+        sources: [],
+      };
+      const card = (c) => `${h2(escHtml(c.name))}${p(`<em>${escHtml(c.region)}</em>`)}${ul(COMPARE.rows.map((r) => `<strong>${escHtml(r.label)}:</strong> ${escHtml(c.facts[r.key])}`))}${c.sources.length ? p(`Sources (read ${escHtml(COMPARE.checkedOnText)}): ${c.sources.map(ext).join(' · ')}`) : p(`Source: ${a('/pricing', 'Claritiy Voice pricing')}`)}`;
+      return wrap(`
+      ${crumbs([['/', 'Home'], ['/compare', 'Compare']])}
+      ${h1(SEO_PAGES.compare.h1)}
+      ${p(`Pricing and features of ten AI voice agent platforms, side by side with Claritiy Voice. Every competitor figure is copied from that company's own website, with the page linked, and was checked on ${escHtml(COMPARE.checkedOnText)}. Prices are shown in the currency each company publishes; many platforms charge separately for the AI model, voice or phone line. Prices change: follow the source links for the current numbers.`)}
+      ${[ours, ...COMPARE.competitors].map(card).join('\n      ')}
+      ${p('Company and product names are trademarks of their owners. Claritiy Voice is not affiliated with, endorsed by or sponsored by any company on this page. "Not published" means we could not find the figure on the company\'s own pages.')}
+      ${navLinks()}
+    `);
+    },
+    jsonLd: () => [breadcrumbLd([['/', 'Home'], ['/compare', 'Compare']])],
   },
   {
     path: 'guide',

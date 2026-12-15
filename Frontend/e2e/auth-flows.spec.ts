@@ -44,7 +44,7 @@ async function fillSignup(page: Page, v: { name?: string; phone?: string; email?
   await page.getByRole('button', { name: /Create Account/ }).click();
 }
 
-/** Ticks the two consent boxes inside the sign-up pop-up (not the Google Calendar box behind it). */
+/** Ticks the two consent boxes inside the sign-up pop-up. */
 async function acceptTerms(page: Page) {
   await page.locator('label', { hasText: 'Terms and Conditions' }).getByRole('checkbox').check();
   await page.locator('label', { hasText: 'explicit consent' }).getByRole('checkbox').check();
@@ -132,6 +132,17 @@ test.describe('Sign-in', () => {
     const url = new URL((await authorize).url());
     expect(url.searchParams.get('provider')).toBe('google');
     expect(url.searchParams.get('redirect_to')).toMatch(/\/dashboard$/);
+    // Owner 2026-12-15: sign-in never asks for Google Calendar (connect it from Integrations instead).
+    expect(url.searchParams.get('scopes') || '').not.toMatch(/calendar/);
+    expect(url.searchParams.get('access_type')).toBeNull();
+  });
+
+  test('the login page has no Google Calendar option', async ({ page }) => {
+    await stubNetwork(page);
+    await openAuth(page, '/login');
+    await expect(page.getByRole('button', { name: /Continue with Google/ })).toBeVisible();
+    await expect(page.getByText(/Google Calendar/i)).toHaveCount(0);
+    await expect(page.getByRole('checkbox', { name: /calendar/i })).toHaveCount(0);
   });
 });
 

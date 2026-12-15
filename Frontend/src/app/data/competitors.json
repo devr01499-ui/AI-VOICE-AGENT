@@ -1,0 +1,315 @@
+{
+  "_comment": "Competitor facts for /compare. Every value is copied from the company's own website (the sources listed per company) and was read on checkedOn. Never add a figure that is not printed on a source page; write 'Not published' instead. Re-check every source before changing checkedOn. Shared by pages/Compare.tsx and scripts/prerender-seo.js; checked by server test:marketing-claims.",
+  "checkedOn": "2026-12-15",
+  "checkedOnText": "15 December 2026",
+  "rows": [
+    {
+      "key": "pricing",
+      "label": "How you pay"
+    },
+    {
+      "key": "entry",
+      "label": "Entry price"
+    },
+    {
+      "key": "perMinute",
+      "label": "Per-minute price"
+    },
+    {
+      "key": "included",
+      "label": "What the price covers"
+    },
+    {
+      "key": "free",
+      "label": "Free credits or trial"
+    },
+    {
+      "key": "concurrency",
+      "label": "Calls at the same time"
+    },
+    {
+      "key": "languages",
+      "label": "Languages"
+    },
+    {
+      "key": "security",
+      "label": "Security and compliance listed"
+    },
+    {
+      "key": "signup",
+      "label": "How to start"
+    }
+  ],
+  "competitors": [
+    {
+      "id": "vapi",
+      "name": "Vapi",
+      "site": "https://vapi.ai",
+      "region": "Global",
+      "facts": {
+        "pricing": "Usage-based, with optional monthly plans (Core, Pro, Premier).",
+        "entry": "$0 to start (usage only); Core $29/month; Pro 10% of the hosting fee with a $999/month minimum; Premier custom.",
+        "perMinute": "$0.05/min Vapi hosting fee, plus model, voice and transcription costs.",
+        "included": "Hosting only. Models are passed through at cost; network and data transport are charged by the provider, not Vapi.",
+        "free": "$5 free credits.",
+        "concurrency": "4 concurrent calls (usage only), 10 (Core), 30 (Pro); extra lines $10/line/month.",
+        "languages": "Not published on the pricing or home page.",
+        "security": "SOC 2, HIPAA and PCI listed on the home page; HIPAA add-on $2,000/month.",
+        "signup": "Start on usage only; Premier through direct sales."
+      },
+      "sources": [
+        {
+          "label": "Vapi pricing",
+          "url": "https://vapi.ai/pricing"
+        },
+        {
+          "label": "Vapi home page",
+          "url": "https://vapi.ai"
+        }
+      ]
+    },
+    {
+      "id": "retell",
+      "name": "Retell AI",
+      "site": "https://www.retellai.com",
+      "region": "Global",
+      "facts": {
+        "pricing": "Pay as you go; Enterprise plan with custom pricing.",
+        "entry": "Pay as you go from $0.07/min; Enterprise custom.",
+        "perMinute": "$0.07–$0.44 per minute, depending on the voice engine, LLM, voice and telephony chosen (e.g. voice infrastructure $0.055/min, telephony $0.015/min in the US).",
+        "included": "Priced per component: voice infrastructure, LLM, voice and telephony are separate rate lines.",
+        "free": "$10 in free credits for new accounts.",
+        "concurrency": "20 concurrent calls included; extra capacity $8 per concurrent call per month.",
+        "languages": "Not counted on the site; refers to its documentation for the list.",
+        "security": "SOC 2 Type 1 and Type 2, HIPAA and GDPR listed on the home page.",
+        "signup": "Self-serve sign-up; Enterprise through sales."
+      },
+      "sources": [
+        {
+          "label": "Retell AI pricing",
+          "url": "https://www.retellai.com/pricing"
+        },
+        {
+          "label": "Retell AI home page",
+          "url": "https://www.retellai.com"
+        }
+      ]
+    },
+    {
+      "id": "bland",
+      "name": "Bland AI",
+      "site": "https://www.bland.ai",
+      "region": "Global",
+      "facts": {
+        "pricing": "Per-minute pricing with a monthly platform fee on higher plans.",
+        "entry": "Start: $0 platform fee; Build: $299/month platform fee; Enterprise custom.",
+        "perMinute": "$0.14/min (Start), $0.12/min (Build); transfers $0.05 or $0.04 per transfer minute.",
+        "included": "Per-minute call rate; transfer minutes charged separately.",
+        "free": "Start plan includes 2 credits and an inbound number, no card required.",
+        "concurrency": "10 concurrent calls and 100 calls a day (Start); 50 concurrent and 2,000 a day (Build).",
+        "languages": "40+ languages; Hindi is named.",
+        "security": "SOC 2 Type II, HIPAA with a signed BAA, GDPR with a DPA, PCI DSS v4.0.1 (self-attested).",
+        "signup": "Self-serve Start and Build plans; Enterprise through sales."
+      },
+      "sources": [
+        {
+          "label": "Bland AI pricing",
+          "url": "https://www.bland.ai/pricing"
+        },
+        {
+          "label": "Bland AI home page",
+          "url": "https://www.bland.ai"
+        }
+      ]
+    },
+    {
+      "id": "synthflow",
+      "name": "Synthflow",
+      "site": "https://synthflow.ai",
+      "region": "Global",
+      "facts": {
+        "pricing": "One offer, Core Enterprise, on a custom annual agreement.",
+        "entry": "Not published (custom annual agreement).",
+        "perMinute": "Not published.",
+        "included": "Set in each agreement.",
+        "free": "No free plan or self-serve trial.",
+        "concurrency": "Set in each agreement.",
+        "languages": "\"Many languages and accents\"; no count; Indian languages not named.",
+        "security": "SOC 2 Type II, ISO/IEC 27001, HIPAA (signed BAA), GDPR (DPA).",
+        "signup": "Sales-led: book a demo."
+      },
+      "sources": [
+        {
+          "label": "Synthflow pricing",
+          "url": "https://synthflow.ai/pricing"
+        },
+        {
+          "label": "Synthflow home page",
+          "url": "https://synthflow.ai"
+        }
+      ]
+    },
+    {
+      "id": "elevenlabs",
+      "name": "ElevenLabs (ElevenAgents)",
+      "site": "https://elevenlabs.io",
+      "region": "Global",
+      "facts": {
+        "pricing": "Monthly subscription with call minutes included.",
+        "entry": "Free plan with 15 minutes; Starter $6/month (75 min); Creator $22/month (275 min); Pro $99/month (1,238 min); Scale $299/month (3,738 min); Business $990/month (12,375 min).",
+        "perMinute": "$0.08 per minute beyond the plan's quota.",
+        "included": "Call minutes only. LLM fees are billed separately; telephony is billed at cost.",
+        "free": "Free plan: 15 call minutes and 4 concurrent calls.",
+        "concurrency": "4 (Free), 6 (Starter), 10 (Creator), 20 (Pro), 30 (Scale), 40 (Business).",
+        "languages": "90+ languages; Indian languages not named on these pages.",
+        "security": "SOC 2, HIPAA and GDPR support; SOC 2 Type II and BAAs on Enterprise.",
+        "signup": "Self-serve; Enterprise through sales."
+      },
+      "sources": [
+        {
+          "label": "ElevenLabs agents pricing",
+          "url": "https://elevenlabs.io/pricing/agents"
+        },
+        {
+          "label": "ElevenLabs conversational AI",
+          "url": "https://elevenlabs.io/conversational-ai"
+        }
+      ]
+    },
+    {
+      "id": "bolna",
+      "name": "Bolna",
+      "site": "https://www.bolna.ai",
+      "region": "India",
+      "facts": {
+        "pricing": "Per-minute, prepaid credits; one-time pilot packs; Enterprise contracts.",
+        "entry": "Credits from $10; pilot pack $300 or $500 one-time.",
+        "perMinute": "₹3.68/min (Value models) or ₹5.52/min (Standard models); pilots ₹3.83/min; Enterprise as low as ₹1.5/min.",
+        "included": "The pricing page lists speech-to-text, LLM, voice, telephony and platform fee as included when Bolna's bundled models are used; bring-your-own keys also allowed.",
+        "free": "$5 in free credits for every new account.",
+        "concurrency": "10 concurrent calls (pay as you go), 25 (pilot), custom (Enterprise).",
+        "languages": "22+ Indian languages, including Hinglish, Hindi, Tamil and Telugu.",
+        "security": "ISO 27001 and DPDP compliance badges.",
+        "signup": "Self-serve; Enterprise through sales."
+      },
+      "sources": [
+        {
+          "label": "Bolna pricing",
+          "url": "https://www.bolna.ai/pricing"
+        },
+        {
+          "label": "Bolna home page",
+          "url": "https://www.bolna.ai"
+        }
+      ]
+    },
+    {
+      "id": "sarvam",
+      "name": "Sarvam AI (voice agents)",
+      "site": "https://www.sarvam.ai",
+      "region": "India",
+      "facts": {
+        "pricing": "Per-minute, prepaid on self-serve plans; Enterprise postpaid.",
+        "entry": "Pay as you go at ₹3.50/min; Growth plan ₹49,999 minimum a month, returned as credits.",
+        "perMinute": "₹3.50 (Pay as you go), ₹3.25 (Pro), ₹3.15 (Growth), ₹3.00 (Business), excluding GST.",
+        "included": "Agent minutes. Telephony is extra: ₹0.20 per 30-second pulse, numbers ₹59 per 30 days.",
+        "free": "Not published for voice agents.",
+        "concurrency": "4 (Pay as you go), 10 (Pro), 30 (Growth), 120 (Business), custom (Enterprise).",
+        "languages": "English and 11 Indian languages: Hindi, Tamil, Telugu, Bengali, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia, Assamese.",
+        "security": "ISO 27001:2022 certified and SOC 2 Type II attested infrastructure.",
+        "signup": "Self-serve; Enterprise through sales."
+      },
+      "sources": [
+        {
+          "label": "Sarvam voice agents pricing",
+          "url": "https://www.sarvam.ai/products/voice-agents/pricing"
+        },
+        {
+          "label": "Sarvam voice agents",
+          "url": "https://www.sarvam.ai/products/voice-agents"
+        }
+      ]
+    },
+    {
+      "id": "smallest",
+      "name": "Smallest.ai",
+      "site": "https://smallest.ai",
+      "region": "India",
+      "facts": {
+        "pricing": "Pay as you go per call minute; Enterprise tailored pricing.",
+        "entry": "No charge to build agents; numbers $10/number/month.",
+        "perMinute": "$0.09–$0.21/min depending on models; hosting fee $0.01/min; Enterprise as low as $0.05/min.",
+        "included": "Billed per call minute: hosting plus speech-to-text, LLM, voice and telephony.",
+        "free": "\"Start for free\"; no free minutes or credits stated.",
+        "concurrency": "20 concurrent calls included (pay as you go); custom on Enterprise.",
+        "languages": "Voices in 31 languages; Hindi is named.",
+        "security": "ISO 27001, SOC 2 Type 2, GDPR and HIPAA badges; SSO/SOC 2 features on Enterprise; HIPAA zero-retention add-on $1,000/month.",
+        "signup": "Self-serve; Enterprise through sales."
+      },
+      "sources": [
+        {
+          "label": "Smallest.ai pricing",
+          "url": "https://smallest.ai/pricing"
+        },
+        {
+          "label": "Smallest.ai voice agents",
+          "url": "https://smallest.ai/voice-agents"
+        }
+      ]
+    },
+    {
+      "id": "gnani",
+      "name": "Gnani.ai",
+      "site": "https://www.gnani.ai",
+      "region": "India",
+      "facts": {
+        "pricing": "Not published; the pricing page is a demo request.",
+        "entry": "Not published.",
+        "perMinute": "Not published.",
+        "included": "Not published.",
+        "free": "Not published.",
+        "concurrency": "Per-customer limit not published; the site states 45K+ concurrent calls at peak across the platform.",
+        "languages": "40+ languages; Indian languages named include Hindi, Bengali, Marathi, Gujarati, Punjabi, Tamil, Telugu and Kannada.",
+        "security": "SOC 2 Type II, ISO 27001, PCI DSS; built for GDPR, HIPAA and DPDP.",
+        "signup": "Self-serve sign-up for an API key, or book a demo."
+      },
+      "sources": [
+        {
+          "label": "Gnani.ai pricing",
+          "url": "https://www.gnani.ai/pricing"
+        },
+        {
+          "label": "Gnani.ai agents",
+          "url": "https://www.gnani.ai/agents"
+        }
+      ]
+    },
+    {
+      "id": "exotel",
+      "name": "Exotel (Voice AI Agents)",
+      "site": "https://exotel.com",
+      "region": "India",
+      "facts": {
+        "pricing": "Not published for voice agents.",
+        "entry": "Not published.",
+        "perMinute": "Not published.",
+        "included": "Not published.",
+        "free": "General \"Try for free\" sign-up; no voice-agent trial stated.",
+        "concurrency": "Not published for voice agents.",
+        "languages": "30+ languages, including Hindi, Tamil, Telugu, Kannada, Malayalam, Odia, Bengali, Marathi, Punjabi and Gujarati.",
+        "security": "SOC 2 Type II, ISO 27001, HIPAA, GDPR, PCI-DSS, TRAI & DoT UL-VNO; India-resident media and storage.",
+        "signup": "Sales-led: book a demo."
+      },
+      "sources": [
+        {
+          "label": "Exotel pricing",
+          "url": "https://exotel.com/pricing/"
+        },
+        {
+          "label": "Exotel Voice AI Agents",
+          "url": "https://exotel.com/products/gen-ai-voice-agents/"
+        }
+      ]
+    }
+  ]
+}

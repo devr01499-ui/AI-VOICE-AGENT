@@ -3,7 +3,7 @@
 // Do not edit by hand: change the website text, then run `node scripts/gen_site_knowledge.js` in server/.
 import type { SiteKnowledgeChunk } from '../services/siteChat/types';
 
-export const SITE_KNOWLEDGE_VERSION = '252c9ccc5f68ea7c';
+export const SITE_KNOWLEDGE_VERSION = 'e710c5fb0e6d9e24';
 
 export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
  {
@@ -743,5 +743,11 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
   "title": "Replace Your IVR Menu With a Conversational AI Voice Agent",
   "url": "/conversational-ivr",
   "text": "Conversational IVR Alternative: AI Voice Agent | Claritiy Voice Replace keypad IVR menus with an AI voice agent that understands callers in Hindi, English and 5 more languages, answers, books and transfers."
+ },
+ {
+  "id": "summary-compare",
+  "title": "Claritiy Voice vs 10 AI Voice Agent Platforms: Pricing and Features Compared",
+  "url": "/compare",
+  "text": "AI Voice Agent Platforms Compared: Pricing | Claritiy Voice Claritiy Voice vs Vapi, Retell AI, Bland AI, Bolna, Sarvam and more: prices, languages and limits from each company's own site."
  }
 ];
