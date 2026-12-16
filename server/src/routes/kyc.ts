@@ -948,6 +948,17 @@ router.post(['/digilocker/verify', '/verify-aadhaar'], requireAuth, requireRole(
       return;
     }
 
+    // An Aadhaar the carrier already verified (e.g. on its hosted page) is never re-judged: a page
+    // returning with an old DigiLocker session must not downgrade it or send a rejection email.
+    const alreadyVerified = await prisma.kycDocument.findUnique({
+      where: { userId_documentType: { userId, documentType: 'aadhaar' } },
+      select: { status: true, vobizReference: true, verifiedAt: true },
+    });
+    if (alreadyVerified?.status === 'verified' && !isMockVobizReference(alreadyVerified.vobizReference)) {
+      res.json({ success: true, data: { verification_type: 'aadhaar', status: 'verified', source: 'carrier', access_request_id, verifiedAt: alreadyVerified.verifiedAt } });
+      return;
+    }
+
     const subAccountService = new VobizSubAccountService();
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
     const subAccount = await subAccountService.getOrCreateSubAccount(userId, user?.email || undefined);
@@ -1026,7 +1037,15 @@ router.post(['/digilocker/verify', '/verify-aadhaar'], requireAuth, requireRole(
             status: vobizRes.status,
             errText: errText.substring(0, 300),
           });
-          verificationResultStatus = 'failed';
+          // The carrier did not answer the check: that is not a rejection of the customer's Aadhaar,
+          // so nothing is stored and no "rejected" email is sent (live client 2026-12-15).
+          res.status(502).json({
+            success: false,
+            outcome: 'error',
+            canFallbackHosted: true,
+            error: 'Aadhaar could not be confirmed on this page. Please use "Start secure verification" at the top of this page.',
+          });
+          return;
         }
       } catch (err: any) {
         logger.error('[ADMIN_ALERT][VOBIZ_PROVIDER_ERROR] KYC: DigiLocker network error', { error: String(err) });
