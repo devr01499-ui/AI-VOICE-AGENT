@@ -341,7 +341,13 @@ async function apiFetchWithMeta<T>(
     if (errorMessage && typeof errorMessage === 'object') {
       errorMessage = (errorMessage as any).message || JSON.stringify(errorMessage);
     }
-    throw new Error(errorMessage as string ?? `API error ${res.status}`);
+    // Keep the server's machine-readable code and the HTTP status on the error, so a screen can
+    // react to a specific refusal (for example a mobile number already on another account).
+    const apiErr = new Error(errorMessage as string ?? `API error ${res.status}`) as Error & { code?: string; status?: number };
+    const code = (json as any).code;
+    if (typeof code === 'string') apiErr.code = code;
+    apiErr.status = res.status;
+    throw apiErr;
   }
 
   // Defensive fallback: If backend returned success: true but omitted the "data" wrapper,

@@ -289,6 +289,8 @@ export default function AuthGateway({ onSuccess, forceReset = false }: AuthGatew
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [termsOfUseAccepted, setTermsOfUseAccepted] = useState(false);
   const [submittingConsent, setSubmittingConsent] = useState(false);
+  // One mobile number, one account: the server refused the number because another account has it.
+  const [duplicateNumberText, setDuplicateNumberText] = useState('');
 
   useEffect(() => {
     // Check if redirect contains password reset token / recovery type
@@ -383,6 +385,11 @@ export default function AuthGateway({ onSuccess, forceReset = false }: AuthGatew
       }
     } catch (err: any) {
       setShowConsentModal(false);
+      if (err?.code === 'DUPLICATE_CONTACT_NUMBER') {
+        // Shown as a dialog, not a line of red text, so the person sees it and chooses what to do.
+        setDuplicateNumberText(String(err.message || ''));
+        return;
+      }
       setError(friendlyAuthError(err, 'An unexpected error occurred during signup.'));
     } finally {
       setSubmittingConsent(false);
@@ -983,6 +990,72 @@ export default function AuthGateway({ onSuccess, forceReset = false }: AuthGatew
                       <CheckCircle2 className="w-3.5 h-3.5" /> I Agree & Create Account
                     </>
                   )}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ── ONE MOBILE NUMBER, ONE ACCOUNT ── */}
+      <AnimatePresence>
+        {duplicateNumberText && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md"
+            onKeyDown={(e) => { if (e.key === 'Escape') setDuplicateNumberText(''); }}
+          >
+            <motion.div
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="duplicate-number-title"
+              aria-describedby="duplicate-number-text"
+              initial={{ opacity: 0, scale: 0.95, y: 16 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 16 }}
+              className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden text-slate-800"
+              style={{ fontFamily: "'Outfit', sans-serif" }}
+            >
+              <div className="p-6 text-center">
+                <div className="w-12 h-12 rounded-2xl bg-amber-500/10 flex items-center justify-center mx-auto mb-3">
+                  <Phone className="w-6 h-6 text-amber-600" />
+                </div>
+                <h3
+                  id="duplicate-number-title"
+                  className="text-lg font-extrabold text-slate-900"
+                  style={{ fontFamily: "'Clash Display', 'Outfit', sans-serif" }}
+                >
+                  This mobile number is already registered
+                </h3>
+                <p id="duplicate-number-text" className="text-sm text-slate-600 mt-2 leading-relaxed break-words">
+                  {duplicateNumberText}
+                </p>
+              </div>
+              <div className="p-5 bg-slate-50 border-t border-slate-100 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDuplicateNumberText('');
+                    setMode('signin');
+                    setError('');
+                    setMessage('');
+                  }}
+                  className="py-2.5 px-4 rounded-xl font-bold text-sm text-slate-700 border border-slate-200 bg-white hover:bg-slate-100 transition-colors cursor-pointer"
+                >
+                  Sign in instead
+                </button>
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => {
+                    setDuplicateNumberText('');
+                    setContactNumber('');
+                    setPhoneTouched(false);
+                    setError('');
+                    window.setTimeout(() => document.getElementById('auth-contact-number')?.focus(), 0);
+                  }}
+                  className="py-2.5 px-5 rounded-xl font-bold text-sm text-white bg-emerald-600 hover:bg-emerald-700 transition-colors cursor-pointer"
+                >
+                  Use a different number
                 </button>
               </div>
             </motion.div>

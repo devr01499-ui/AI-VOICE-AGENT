@@ -255,3 +255,53 @@ test.describe('Email checks', () => {
     expect(resend[0].body.type).toBe('signup');
   });
 });
+
+test.describe('One mobile number, one account', () => {
+  const TAKEN = 'This mobile number is already linked to another Claritiy account. Each mobile number can be used for one account only. Sign in to that account, or use a different mobile number.';
+  const refuseNumber = {
+    '/api/v2/user/validate-signup': (route: Route) => json(route, 409, { success: false, code: 'DUPLICATE_CONTACT_NUMBER', error: TAKEN, message: TAKEN }),
+  };
+  async function tryToSignUp(page: Page) {
+    await page.getByLabel('Full Name', { exact: true }).fill('Asha Verma');
+    await page.getByLabel('Contact Number', { exact: true }).fill('98765 43210');
+    await page.getByLabel('Email Address', { exact: true }).fill('asha.second@gmail.com');
+    await page.locator('#auth-password').fill('Str0ngPass99');
+    await page.getByRole('button', { name: /Create Account/ }).click();
+    await page.locator('label', { hasText: 'Terms and Conditions' }).getByRole('checkbox').check();
+    await page.locator('label', { hasText: 'explicit consent' }).getByRole('checkbox').check();
+    await page.getByRole('button', { name: /I Agree & Create Account/ }).click();
+  }
+
+  test('a number already on another account opens a dialog; "Use a different number" clears the field', async ({ page }) => {
+    const seen = await stubNetwork(page, refuseNumber);
+    await openAuth(page, '/signup');
+    await tryToSignUp(page);
+    const dialog = page.getByRole('alertdialog', { name: 'This mobile number is already registered' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveCSS('opacity', '1'); // the open animation has finished
+    await expect(dialog).toContainText('one account only');
+    await expect(dialog).not.toContainText('@');
+    expect(seen.filter((r) => r.url.includes('/auth/v1/signup'))).toHaveLength(0);
+    await page.screenshot({ path: '../docs/proof/auth-signup/duplicate-number-dialog-1440.png' });
+    await dialog.getByRole('button', { name: 'Use a different number' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByLabel('Contact Number', { exact: true })).toHaveValue('');
+    await expect(page.getByLabel('Contact Number', { exact: true })).toBeFocused();
+    await expect(page.getByLabel('Full Name', { exact: true })).toHaveValue('Asha Verma');
+  });
+
+  test('"Sign in instead" goes to the sign-in form; the dialog works on a phone too', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await stubNetwork(page, refuseNumber);
+    await openAuth(page, '/signup');
+    await tryToSignUp(page);
+    const dialog = page.getByRole('alertdialog', { name: 'This mobile number is already registered' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveCSS('opacity', '1'); // the open animation has finished
+    await page.screenshot({ path: '../docs/proof/auth-signup/duplicate-number-dialog-390.png' });
+    await dialog.getByRole('button', { name: 'Sign in instead' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Welcome Back' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Sign In to Dashboard/ })).toBeVisible();
+  });
+});
