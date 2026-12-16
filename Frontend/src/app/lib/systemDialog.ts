@@ -11,7 +11,15 @@
  * <SystemDialogHost/> (components/common) renders it; it is mounted once in main.tsx.
  */
 
-export type DialogTone = 'error' | 'warning' | 'info' | 'success' | 'danger';
+export type DialogTone = 'error' | 'warning' | 'info' | 'success' | 'danger' | 'help';
+
+/** "How to use this" content for a help dialog (lib/helpTopics + components/common/HelpMark). */
+export interface HelpGuide {
+  steps?: string[];
+  tips?: string[];
+  /** Shown as-is in a small box, e.g. a sample prompt or a sample value. */
+  example?: string;
+}
 
 /** Where a dialog button takes the customer. */
 export type Destination =
@@ -42,6 +50,8 @@ export interface DialogRequest {
   /** Support reference (the server's request id), shown so support can find the exact request. */
   reference?: string;
   actions?: DialogAction[];
+  /** Step-by-step help, shown under the message (help dialogs). */
+  guide?: HelpGuide;
   /** Same key while open = shown once (a burst of failing requests gives one dialog). */
   dedupeKey?: string;
   testId?: string;
@@ -55,7 +65,7 @@ export interface OpenDialog extends DialogRequest {
 
 export interface Toast {
   id: number;
-  tone: Exclude<DialogTone, 'danger'>;
+  tone: Exclude<DialogTone, 'danger' | 'help'>;
   message: string;
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AlertTriangle, CheckCircle2, Info, ShieldAlert, Trash2, X, XCircle, Copy, Check } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, ShieldAlert, Trash2, X, XCircle, Copy, Check, Lightbulb } from 'lucide-react';
 import {
   subscribeSystemDialogs,
   getSystemDialogState,
@@ -22,6 +22,7 @@ const TONE: Record<DialogTone, { icon: typeof Info; ring: string; iconColor: str
   warning: { icon: AlertTriangle, ring: 'bg-amber-50 border-amber-200', iconColor: 'text-amber-600' },
   info: { icon: Info, ring: 'bg-sky-50 border-sky-200', iconColor: 'text-sky-600' },
   success: { icon: CheckCircle2, ring: 'bg-emerald-50 border-emerald-200', iconColor: 'text-emerald-600' },
+  help: { icon: Lightbulb, ring: 'bg-indigo-50 border-indigo-200', iconColor: 'text-indigo-600' },
 };
 
 const BUTTON = {
@@ -29,6 +30,43 @@ const BUTTON = {
   danger: 'bg-rose-600 hover:bg-rose-700 text-white',
   secondary: 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200',
 };
+
+/** The "how to use it" part of a help dialog: numbered steps, tips and an example. */
+function GuideBody({ guide }: { guide: NonNullable<OpenDialog['guide']> }) {
+  return (
+    <div className="mt-4 text-left space-y-4" data-testid="help-guide">
+      {guide.steps && guide.steps.length > 0 && (
+        <section>
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 mb-2">How to use it</h3>
+          <ol className="space-y-2">
+            {guide.steps.map((step, i) => (
+              <li key={i} className="flex gap-2.5 text-sm text-slate-700 leading-relaxed">
+                <span className="shrink-0 w-5 h-5 mt-0.5 rounded-full bg-indigo-600 text-white text-[11px] font-bold flex items-center justify-center" aria-hidden="true">{i + 1}</span>
+                <span className="min-w-0 break-words">{step}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+      {guide.example && (
+        <section>
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Example</h3>
+          <p className="text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 whitespace-pre-line break-words leading-relaxed">{guide.example}</p>
+        </section>
+      )}
+      {guide.tips && guide.tips.length > 0 && (
+        <section className="bg-amber-50/70 border border-amber-200 rounded-xl px-3.5 py-3">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-amber-700 mb-1.5">Good to know</h3>
+          <ul className="space-y-1.5 list-disc pl-4 marker:text-amber-500">
+            {guide.tips.map((tip, i) => (
+              <li key={i} className="text-xs text-slate-700 leading-relaxed break-words">{tip}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
 
 function DialogCard({ dialog }: { dialog: OpenDialog }) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -65,14 +103,14 @@ function DialogCard({ dialog }: { dialog: OpenDialog }) {
     >
       <div
         ref={boxRef}
-        role="alertdialog"
+        role={dialog.tone === 'help' ? 'dialog' : 'alertdialog'}
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={textId}
         data-testid={dialog.testId || 'system-dialog'}
         data-tone={dialog.tone}
         onKeyDown={onKeyDown}
-        className="sysdlg-in relative w-full max-w-md bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden text-slate-800"
+        className={`sysdlg-in relative w-full ${dialog.guide ? 'max-w-lg flex flex-col max-h-[92vh]' : 'max-w-md'} bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden text-slate-800`}
         style={{ fontFamily: "'Outfit', sans-serif" }}
       >
         <button
@@ -83,7 +121,7 @@ function DialogCard({ dialog }: { dialog: OpenDialog }) {
         >
           <X className="w-4 h-4" />
         </button>
-        <div className="px-6 pt-7 pb-5 text-center">
+        <div className={`px-6 pt-7 pb-5 text-center${dialog.guide ? ' overflow-y-auto min-h-0' : ''}`}>
           <div className={`w-12 h-12 rounded-2xl border flex items-center justify-center mx-auto mb-3 ${tone.ring}`}>
             <Icon className={`w-6 h-6 ${tone.iconColor}`} aria-hidden="true" />
           </div>
@@ -94,6 +132,7 @@ function DialogCard({ dialog }: { dialog: OpenDialog }) {
             {dialog.message}
           </p>
           {dialog.hint && <p className="text-xs text-slate-500 mt-2 leading-relaxed break-words">{dialog.hint}</p>}
+          {dialog.guide && <GuideBody guide={dialog.guide} />}
           {dialog.reference && (
             <button
               type="button"
@@ -109,7 +148,7 @@ function DialogCard({ dialog }: { dialog: OpenDialog }) {
             </button>
           )}
         </div>
-        <div className="px-5 py-4 bg-slate-50 border-t border-slate-100 flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5">
+        <div className="shrink-0 px-5 py-4 bg-slate-50 border-t border-slate-100 flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5">
           {dialog.actions.map((action) => (
             <button
               key={action.label}
