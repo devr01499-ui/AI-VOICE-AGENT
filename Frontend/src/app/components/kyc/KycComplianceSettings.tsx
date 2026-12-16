@@ -82,6 +82,10 @@ export function KycComplianceSettings({ onStatusChange }: { onStatusChange?: (st
   const handleContinueHosted = async () => {
     setInitiatingHosted(true);
     setHostedError(null);
+    // The secure page replaces any on-page DigiLocker attempt: forget it, so the page does not
+    // re-check that old session when the customer comes back (it could mark Aadhaar "failed").
+    try { sessionStorage.removeItem('kyc_access_request_id'); } catch {}
+    setAccessRequestId(null);
     try {
       const res = await apiClient.post('/api/v2/kyc/initiate-session');
       if (res.data?.success && res.data.data?.redirectUrl) {
@@ -701,9 +705,13 @@ export function KycComplianceSettings({ onStatusChange }: { onStatusChange?: (st
                 <p className="font-bold flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Verified On-Record
                 </p>
-                <p className="text-[11px] text-emerald-700">
-                  PAN: <span className="font-mono font-bold">{panDoc.panNumber}</span> · {panDoc.fullName}
-                </p>
+                {panDoc.panNumber ? (
+                  <p className="text-[11px] text-emerald-700">
+                    PAN: <span className="font-mono font-bold">{panDoc.panNumber}</span>{panDoc.fullName ? ` · ${panDoc.fullName}` : ''}
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-emerald-700">Verified on our partner's secure page.</p>
+                )}
                 {panDoc.panType && (
                   <p className="text-[10px] text-emerald-600 uppercase font-mono font-bold">
                     Type: {panDoc.panType === 'company' ? 'Company PAN' : 'Personal PAN'}

@@ -56,6 +56,21 @@ test('KYC: a provider failure on the PAN check shows the way forward, not a dead
   await page.waitForURL(PARTNER_URL);
 });
 
+test('KYC: starting the secure page forgets an old DigiLocker attempt, so the return does not re-check it', async ({ page }) => {
+  // The customer had started on-page DigiLocker earlier in this tab.
+  await page.addInitScript(() => { if (!sessionStorage.getItem('__seeded')) { sessionStorage.setItem('kyc_access_request_id', 'AR_OLD_ATTEMPT'); sessionStorage.setItem('__seeded', '1'); } });
+  const seen = await openKyc(page);
+  await page.getByRole('button', { name: 'Start secure verification' }).click();
+  await page.waitForURL(PARTNER_URL);
+  // Back from the partner page (same tab, as the carrier redirects).
+  const before = seen.filter((r) => r.url.includes('/api/v2/kyc/digilocker/verify')).length;
+  await page.goto('/dashboard/compliance');
+  await expect(page.getByRole('heading', { name: 'KYC & Regulatory Compliance' })).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(1000);
+  expect(await page.evaluate(() => sessionStorage.getItem('kyc_access_request_id'))).toBeNull();
+  expect(seen.filter((r) => r.url.includes('/api/v2/kyc/digilocker/verify')).length).toBe(before);
+});
+
 test('KYC: the secure partner verification fits a phone screen', async ({ page }) => {
   await openKyc(page, undefined, { width: 390, height: 844 });
   const start = page.getByRole('button', { name: 'Start secure verification' });
