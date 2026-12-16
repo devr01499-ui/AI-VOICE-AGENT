@@ -10,6 +10,8 @@
 
 import { supabase } from "./lib/supabaseClient";
 import { getSupportToken, endSupportView, supportViewStorageInstalled } from "./lib/supportView";
+import { AUTH_NOTICE_KEY } from "./lib/plans";
+import { raiseIfBlocking } from "./lib/systemDialog";
 
 const PRODUCTION_TARGET = 'https://ai-voice-agent-backend-mv32.onrender.com';
 
@@ -229,6 +231,43 @@ export async function getValidAuthToken(): Promise<string | null> {
   return token;
 }
 
+/**
+ * Every error apiFetch throws carries the server's code, the HTTP status and the request id (the
+ * support reference), so lib/systemDialog can show the right dialog and send the customer to the
+ * place the problem is solved. The message stays as before for code that reads it.
+ */
+export class ApiError extends Error {
+  code?: string;
+  status?: number;
+  requestId?: string;
+  retryAfterSec?: number;
+  /** A readable sentence from the server, when the message itself is a code. */
+  detail?: string;
+  constructor(message: string, info: { code?: string; status?: number; requestId?: string | null; retryAfterSec?: number } = {}) {
+    super(message);
+    this.name = 'ApiError';
+    if (info.code) this.code = info.code;
+    if (info.status) this.status = info.status;
+    if (info.requestId) this.requestId = info.requestId;
+    if (info.retryAfterSec) this.retryAfterSec = info.retryAfterSec;
+  }
+}
+
+const NETWORK_MESSAGE = 'We could not reach Claritiy. Please check your internet connection and try again.';
+
+let sessionEndedAt = 0;
+/** True for a few seconds after the server ended the session: several requests fail together and
+ *  each signs out, so App must keep sending the customer to the sign-in page, not home. */
+export function sessionEndedRecently(): boolean {
+  return Date.now() - sessionEndedAt < 15_000;
+}
+
+/** The session was refused for good: the sign-in page explains why (lib/plans AUTH_NOTICE_KEY). */
+function noteSessionEnded(text?: string) {
+  sessionEndedAt = Date.now();
+  try { sessionStorage.setItem(AUTH_NOTICE_KEY, text || 'Your session has ended. Please sign in again.'); } catch { /* private mode */ }
+}
+
 /** Server paging info sent next to `data` by list endpoints (calls, contacts…). */
 export interface ApiPagination {
   total: number;
@@ -286,7 +325,7 @@ async function apiFetchWithMeta<T>(
       res = await fetch(url, { ...options, headers });
     } catch (err: any) {
       if (err?.name === 'TypeError' || err?.message === 'Failed to fetch') {
-        throw new Error(`Unable to connect to backend server at ${API_BASE}. The backend may be spinning up or temporarily rate-limited. Please retry in a few seconds.`);
+        throw new ApiError(NETWORK_MESSAGE, { code: 'NETWORK_UNAVAILABLE' });
       }
       throw err;
     }
@@ -310,17 +349,27 @@ async function apiFetchWithMeta<T>(
       try {
         res = await fetch(url, { ...options, headers: { ...headers, Authorization: `Bearer ${fresh}` } });
       } catch {
-        throw new Error(`Unable to connect to backend server at ${API_BASE}. Please retry in a few seconds.`);
+        throw new ApiError(NETWORK_MESSAGE, { code: 'NETWORK_UNAVAILABLE' });
       }
     }
     if (res.status === 401) {
+      // Tell the customer why on the sign-in page (a support sign-out carries its own text).
+      const body = await res.clone().json().catch(() => null) as any;
+      const serverText = typeof body?.message === 'string' ? body.message : '';
+      noteSessionEnded(body?.error === 'SESSION_REVOKED' && serverText ? serverText : undefined);
       await supabase.auth.signOut().catch(() => {});
-      throw new Error("UNAUTHORIZED_ACCESS");
+      throw new ApiError("UNAUTHORIZED_ACCESS", { code: typeof body?.error === 'string' && /^[A-Z_]+$/.test(body.error) ? body.error : 'UNAUTHORIZED_ACCESS', status: 401, requestId: res.headers.get('x-request-id') });
     }
   }
 
   if (res.status === 429) {
-    throw new Error(`Rate limit exceeded [429] from backend service. Please wait a moment before trying again.`);
+    const body = await res.clone().json().catch(() => null) as any;
+    const retryAfterSec = Number(res.headers.get('retry-after')) || undefined;
+    const code = typeof body?.code === 'string' ? body.code : typeof body?.error === 'string' && /^[A-Z_]+$/.test(body.error) ? body.error : 'RATE_LIMITED';
+    const err = new ApiError('Too many requests right now. Please wait a few seconds and try again.', { code, status: 429, requestId: res.headers.get('x-request-id'), retryAfterSec });
+    const text = typeof body?.message === 'string' ? body.message : typeof body?.error === 'string' && !/^[A-Z_]+$/.test(body.error) ? body.error : '';
+    if (text) (err as ApiError & { detail?: string }).detail = text;
+    throw err;
   }
 
   // ── Non-JSON fallback shield ──────────────────────────────────────────────
@@ -329,9 +378,11 @@ async function apiFetchWithMeta<T>(
   const contentType = res.headers.get("content-type") ?? "";
   if (!contentType.includes("application/json")) {
     const text = await res.text();
-    throw new Error(
-      `Non-JSON response [${res.status}] from ${url}: ${text.slice(0, 200)}`
-    );
+    // The raw answer (often an HTML error page from a proxy) is for the console, never the customer.
+    console.warn(`[api] non-JSON response ${res.status} from ${path}`, text.slice(0, 200));
+    throw new ApiError('The service sent an unexpected answer. Please try again in a moment.', {
+      code: res.status === 404 ? 'NOT_FOUND' : 'BAD_RESPONSE', status: res.status, requestId: res.headers.get('x-request-id'),
+    });
   }
 
   const json = (await res.json()) as ApiResponse<T>;
@@ -341,12 +392,21 @@ async function apiFetchWithMeta<T>(
     if (errorMessage && typeof errorMessage === 'object') {
       errorMessage = (errorMessage as any).message || JSON.stringify(errorMessage);
     }
-    // Keep the server's machine-readable code and the HTTP status on the error, so a screen can
-    // react to a specific refusal (for example a mobile number already on another account).
-    const apiErr = new Error(errorMessage as string ?? `API error ${res.status}`) as Error & { code?: string; status?: number };
-    const code = (json as any).code;
-    if (typeof code === 'string') apiErr.code = code;
-    apiErr.status = res.status;
+    // Keep the server's machine-readable code, the HTTP status and the request id on the error, so a
+    // screen (and lib/systemDialog) can react to a specific refusal. Routes answer in three shapes:
+    // { error: text, code }, { error: CODE, message: text } and { error: { code, message, requestId } }.
+    const raw = json as any;
+    const nested = raw.error && typeof raw.error === 'object' ? raw.error : null;
+    const bareCode = typeof raw.error === 'string' && /^[A-Z][A-Z0-9_]+$/.test(raw.error) ? raw.error : undefined;
+    const code = typeof raw.code === 'string' ? raw.code : typeof nested?.code === 'string' ? nested.code : bareCode;
+    const apiErr = new ApiError(errorMessage as string ?? `API error ${res.status}`, {
+      code, status: res.status, requestId: nested?.requestId || res.headers.get('x-request-id'),
+    }) as ApiError & { detail?: string };
+    // The readable sentence that came with a bare code (message stays the code for older checks).
+    if (bareCode && typeof raw.message === 'string') apiErr.detail = raw.message;
+    // A refused change that needs the customer to act elsewhere (plan, minutes, KYC, limit, account
+    // on hold) always gets its dialog and the button to the fix, also on screens that only show a line.
+    if (method !== 'GET') raiseIfBlocking(apiErr);
     throw apiErr;
   }
 

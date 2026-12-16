@@ -17,6 +17,7 @@ import { CallResultDrawer } from './CallResultDrawer';
 import { BlueprintCatalogModal } from './BlueprintCatalogModal';
 import { formatDateTime, getWorkspaceTimezone } from '../../lib/dateFormat';
 import { ErrorBoundary } from '../common/ErrorBoundary';
+import { showErrorDialog, confirmDialog, notify } from '../../lib/systemDialog';
 
 interface ReportsHomeProps {
   userRole?: string;
@@ -155,7 +156,7 @@ function ReportsHomeInner({ userRole = 'owner' }: ReportsHomeProps) {
       });
     } catch (err: any) {
       console.error('[ReportsHome] Export CSV failed:', err);
-      alert('Failed to download CSV: ' + (err?.message || 'Download error. Please check your network connection and retry.'));
+      showErrorDialog(err, 'download the CSV file');
     } finally {
       setExportingCsv(false);
     }
@@ -165,18 +166,23 @@ function ReportsHomeInner({ userRole = 'owner' }: ReportsHomeProps) {
   const handleBulkReanalysis = async () => {
     if (!bulk?.allowed) return;
     const cost = bulk.unlimited ? 'Your account is not limited.' : `This uses 1 of your ${bulk.limit} runs this month (${bulk.remaining} left).`;
-    if (!window.confirm(`Create fresh AI reports for your calls from the last ${bulk.days} days (newest first, up to ${bulk.maxCalls.toLocaleString('en-IN')} calls)? Reports you corrected by hand are not changed. ${cost}`)) return;
+    if (!(await confirmDialog({
+      title: 'Create fresh AI reports?',
+      message: `For your calls from the last ${bulk.days} days (newest first, up to ${bulk.maxCalls.toLocaleString('en-IN')} calls). Reports you corrected by hand are not changed.`,
+      hint: cost,
+      confirmLabel: 'Create reports',
+    }))) return;
     try {
       setBulkRunning(true);
       const out = await reportsApi.startBulkReanalysis();
       setBulk(out.status);
-      alert(out.queued > 0
+      notify(out.queued > 0
         ? `${out.queued} call${out.queued === 1 ? '' : 's'} queued. New reports appear here over the next minutes.`
-        : 'No call of the last 30 days needed a new report. This did not use a run.');
+        : `No call of the last ${bulk.days} days needed a new report. This did not use a run.`, out.queued > 0 ? 'success' : 'info');
       loadSummary();
       loadReports(true);
     } catch (err: any) {
-      alert(err?.message || 'The re-analysis could not be started. Please try again.');
+      showErrorDialog(err, 'start the new reports');
       loadBulk();
     } finally {
       setBulkRunning(false);

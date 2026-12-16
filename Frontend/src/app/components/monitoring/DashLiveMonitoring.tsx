@@ -3,6 +3,7 @@ import { Radio, PhoneOff, PhoneForwarded, Volume2, Activity, RefreshCw, CheckCir
 import { apiClient, fetchLiveCalls, fetchAgents, getCallTranscript, getLiveTranscriptWsUrl, requestTranscriptTicket, transferLiveCall, type ApiCall, type ApiAgent } from '../../api';
 import { transferNumberProblem } from '../agents/RoutingFunctionFields';
 import { formatTime } from '../../lib/dateFormat';
+import { showErrorDialog, confirmDialog } from '../../lib/systemDialog';
 
 interface LiveTranscriptMessage {
   turnId?: string;
@@ -195,7 +196,7 @@ export function DashLiveMonitoring() {
   // Intervention: End Call
   const handleTerminateCall = async () => {
     if (!selectedCall) return;
-    if (!window.confirm(`Are you sure you want to terminate live call ${selectedCall.id}?`)) return;
+    if (!(await confirmDialog({ title: 'End this live call?', message: 'The caller is disconnected right away.', confirmLabel: 'End call', cancelLabel: 'Keep call', danger: true }))) return;
 
     try {
       setSubmittingAction(true);
@@ -203,8 +204,8 @@ export function DashLiveMonitoring() {
       setInterveneSuccess('Call terminated by supervisor intervention.');
       setActiveCalls((prev) => prev.filter((c) => c.id !== selectedCall.id));
       fetchActiveCalls();
-    } catch {
-      alert('Failed to terminate call.');
+    } catch (err) {
+      showErrorDialog(err, 'end the call');
     } finally {
       setSubmittingAction(false);
     }

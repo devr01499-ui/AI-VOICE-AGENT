@@ -4,6 +4,7 @@ import { Sliders, MessageSquare, Bot, Settings2, Calendar, Download, Play, Volum
 import { updateAgent, getCalendarStatus, getAuthToken, API_BASE, exportAgentAsJson } from "../../api";
 import ConversationalBuilder from "./ConversationalBuilder";
 import VisualFlowCanvas from "./VisualFlowCanvas";
+import { showErrorDialog } from '../../lib/systemDialog';
 
 const RECOMMENDED_VOICES_BY_LANG: Record<string, string[]> = {
   auto: ['Puck', 'Kore', 'Aoede', 'Charon'],
@@ -172,7 +173,7 @@ export default function AgentConfigPanel({ agent, onUpdate, onSaveStatus }: Agen
 
         {agent?.id && (
           <button
-            onClick={() => exportAgentAsJson(agent.id).catch(err => alert(`Export failed: ${err.message || err}`))}
+            onClick={() => exportAgentAsJson(agent.id).catch(err => showErrorDialog(err, 'export the agent'))}
             className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg border border-slate-200 dark:border-slate-700 transition-colors"
             style={{ fontFamily: "'Figtree', sans-serif" }}
           >

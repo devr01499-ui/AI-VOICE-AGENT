@@ -313,6 +313,16 @@ async function main() {
     assert.strictEqual(readComplianceDocument({ name: 'x', contentBase64: b64('%PDF-1.4') }, 'GST certificate').name, 'x.pdf');
   });
 
+  await test('CORS: the browser may read the support reference (X-Request-ID) and Retry-After', async () => {
+    // The dashboard runs on another domain: without exposedHeaders the browser hides these response
+    // headers, so error dialogs could not show the reference support needs (2026-12-16).
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../src/index.ts'), 'utf8');
+    const m = src.match(/exposedHeaders: \[([^\]]*)\]/);
+    assert.ok(m, 'exposedHeaders set on the CORS middleware');
+    assert.ok(/'X-Request-ID'/.test(m[1]), 'X-Request-ID exposed');
+    assert.ok(/'Retry-After'/.test(m[1]), 'Retry-After exposed');
+  });
+
   await test('CORS: ADMIN_ORIGIN lists several exact console origins; never a wildcard; PATCH allowed', async () => {
     const { isAllowedCorsOrigin, adminOriginsFrom } = require('../dist/config/cors');
     const cfg = { nodeEnv: 'production', adminOrigin: 'https://claritiy-admin-abc123.vercel.app/ , https://admin.claritiy.com, *.vercel.app, not a url' };

@@ -198,11 +198,14 @@ test('desktop test call: an account without a plan is told why Run Test was refu
   // A refusal that arrives only as the close code still explains itself.
   await page.getByRole('button', { name: 'Run Test', exact: true }).click();
   await expect(page.getByText(NO_PLAN_TEXT)).toHaveCount(0);
+  // The server can only refuse a connection that exists: wait for the new socket (no race with the old one).
+  await expect(page.getByRole('button', { name: 'End Test Call' })).toBeVisible();
   await page.evaluate(() => (window as any).__serverCloses(4403, 'Subscription or Gemini API key required'));
   await expect(page.getByText(NO_PLAN_TEXT)).toBeVisible();
 
   // An expired sign-in is described as such, not as raw server text.
   await page.getByRole('button', { name: 'Run Test', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'End Test Call' })).toBeVisible();
   await page.evaluate(() => (window as any).__serverSays({ event: 'error', message: 'Invalid or expired authentication token' }));
   await expect(page.getByText('Your session has expired. Please sign in again.')).toBeVisible();
 });

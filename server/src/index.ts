@@ -166,7 +166,10 @@ app.use(cors({
   credentials: true,
   // PATCH is used by the admin console (customer profile, staff, custom plans).
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'x-request-id', 'x-user-id', 'Idempotency-Key', 'idempotency-key', 'x-admin-access-key']
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'x-request-id', 'x-user-id', 'Idempotency-Key', 'idempotency-key', 'x-admin-access-key'],
+  // The dashboard (another domain) reads these: the support reference shown in error dialogs and the
+  // wait time after a rate limit. Without this the browser hides them.
+  exposedHeaders: ['X-Request-ID', 'Retry-After'],
 }));
 
 // ── Load guards that run BEFORE any request body is read (security sweep 2026-12-03) ──

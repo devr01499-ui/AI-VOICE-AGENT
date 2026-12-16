@@ -7,6 +7,7 @@ import {
   syncWhatsAppTemplates,
   type WhatsAppAccountInfo,
 } from '../../api';
+import { confirmDialog } from '../../lib/systemDialog';
 
 /**
  * WhatsApp Business (the customer's OWN Meta account, Cloud API). Messages go out in the business's
@@ -71,7 +72,7 @@ export function WhatsAppIntegrationCard() {
   };
 
   const disconnect = async () => {
-    if (!window.confirm('Disconnect WhatsApp? Agents will stop sending WhatsApp messages until you connect again.')) return;
+    if (!(await confirmDialog({ title: 'Disconnect WhatsApp?', message: 'Agents stop sending WhatsApp messages until you connect again.', confirmLabel: 'Disconnect', danger: true }))) return;
     setError(null);
     setBusy('disconnect');
     try { await disconnectWhatsAppAccount(); setAccount(null); } catch (e: any) { setError(e?.message || 'WhatsApp could not be disconnected.'); } finally { setBusy(null); }

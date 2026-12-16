@@ -6,6 +6,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { MicStream, PcmPlayer, whenPlaybackDone } from '../../lib/voiceAudio';
 import { CONVERSATION_STYLE_OPTIONS, normalizeConversationStyle, type ConversationStyleId } from '../../lib/conversationStyles';
 import { PaidPlanNotice } from '../common/PaidPlanNotice';
+import { showErrorDialog, confirmDialog, notify } from '../../lib/systemDialog';
 
 /** 40 ms of 16 kHz audio per message to the voice model (was 8 ms fragments). */
 const TEST_CALL_CHUNK_SAMPLES = 640;
@@ -681,9 +682,9 @@ export default function SinglePromptStudio({
     try {
       setIsSavingScheduling(true);
       await apiClient.post(`/api/v2/calendar/rules/${currentAgentId}`, schedulingRule);
-      alert('Scheduling rules saved successfully!');
-    } catch {
-      alert('Failed to save scheduling rules.');
+      notify('Scheduling rules saved.');
+    } catch (err) {
+      showErrorDialog(err, 'save the scheduling rules');
     } finally {
       setIsSavingScheduling(false);
     }
@@ -703,8 +704,8 @@ export default function SinglePromptStudio({
           ...parsed,
         }));
       }
-    } catch {
-      alert('Failed to parse instructions.');
+    } catch (err) {
+      showErrorDialog(err, 'read your scheduling instructions');
     } finally {
       setIsParsingInstructions(false);
     }
@@ -722,8 +723,8 @@ export default function SinglePromptStudio({
       } else {
         setSchedulingPreviewSlots([]);
       }
-    } catch {
-      alert('Failed to preview available slots. Ensure Google Calendar is connected.');
+    } catch (err) {
+      showErrorDialog(err, 'preview free slots (is Google Calendar connected in Integrations?)');
     } finally {
       setIsPreviewingSlots(false);
     }
@@ -1695,9 +1696,15 @@ export default function SinglePromptStudio({
     2
   );
 
-  const handleSafeBack = () => {
+  const handleSafeBack = async () => {
     if (isDirty) {
-      const confirmLeave = window.confirm('You have unsaved changes in Agent Studio. Are you sure you want to exit without saving?');
+      const confirmLeave = await confirmDialog({
+        title: 'Leave without saving?',
+        message: 'You have changes in this agent that are not saved yet. If you leave now, they are lost.',
+        confirmLabel: 'Leave without saving',
+        cancelLabel: 'Stay and keep editing',
+        danger: true,
+      });
       if (!confirmLeave) return;
     }
     onBack();
@@ -1802,7 +1809,7 @@ export default function SinglePromptStudio({
                 <button
                   onClick={async () => {
                     setShowMoreMenu(false);
-                    if (currentAgentId && window.confirm('Are you sure you want to delete this agent?')) {
+                    if (currentAgentId && await confirmDialog({ title: 'Delete this agent?', message: 'The agent and its settings are deleted. This cannot be undone.', confirmLabel: 'Delete agent', danger: true })) {
                       if (onDeleteAgent) {
                         await onDeleteAgent(currentAgentId);
                         onBack();

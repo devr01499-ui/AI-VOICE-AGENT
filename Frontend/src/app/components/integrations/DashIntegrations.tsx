@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Calendar, CheckCircle2, XCircle, AlertTriangle, RefreshCw, LogIn, Sliders } from 'lucide-react';
 import { apiClient } from '../../api';
 import { WhatsAppIntegrationCard } from './WhatsAppIntegrationCard';
+import { showErrorDialog, confirmDialog } from '../../lib/systemDialog';
 
 interface CalendarStatus {
   connected: boolean;
@@ -74,11 +75,10 @@ export function DashIntegrations() {
       if (payload?.url) {
         window.location.assign(payload.url);
       } else {
-        alert('Failed to generate Google Calendar authorization link.');
+        showErrorDialog(null, 'open the Google Calendar sign-in');
       }
     } catch (err: any) {
-      const errorMsg = err?.message || 'Failed to initiate Google Calendar connection.';
-      alert(`Google Calendar Setup:\n\n${errorMsg}`);
+      showErrorDialog(err, 'connect Google Calendar');
     } finally {
       setConnecting(false);
     }
@@ -95,14 +95,14 @@ export function DashIntegrations() {
         setTestSlots([]);
       }
     } catch (err: any) {
-      alert(err?.message || 'Failed to query real-time free/busy slots.');
+      showErrorDialog(err, 'check your free time in Google Calendar');
     } finally {
       setTestingSlots(false);
     }
   };
 
   const handleDisconnect = async () => {
-    if (!window.confirm('Disconnect Google Calendar? Your AI agents will lose access to check your availability and schedule appointments.')) {
+    if (!(await confirmDialog({ title: 'Disconnect Google Calendar?', message: 'Your agents can no longer check your availability or book appointments.', confirmLabel: 'Disconnect', danger: true }))) {
       return;
     }
     try {
@@ -110,8 +110,8 @@ export function DashIntegrations() {
       await apiClient.delete('/api/v2/calendar/disconnect');
       setStatus({ connected: false, status: 'disconnected' });
       setNotification({ type: 'success', message: 'Google Calendar disconnected and access revoked.' });
-    } catch {
-      alert('Failed to disconnect Google Calendar. Please try again.');
+    } catch (err) {
+      showErrorDialog(err, 'disconnect Google Calendar');
     } finally {
       setDisconnecting(false);
     }
