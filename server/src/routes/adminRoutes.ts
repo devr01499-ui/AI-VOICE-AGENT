@@ -33,6 +33,7 @@ import { sendSampleEmails, SampleEmailError } from '../services/email/samples';
 import { carrierBalanceView, saveLowBalanceThreshold } from '../services/CarrierBalanceService';
 import { createSupportLink, SupportViewError, SUPPORT_LINK_TTL_MS } from '../services/SupportViewService';
 import { env } from '../config/env';
+import { siteUrl } from '../utils/siteUrl';
 
 /** Kept exported from here for existing importers; the implementation lives in admin/planLinks. */
 export { computedDiscountPercent };
@@ -307,7 +308,7 @@ adminRouter.post('/customers/:id/support-link', requireStaff('customers:open_das
   }
   try {
     const link = await createSupportLink({ customerId: id, reason, ...auditBase(req) });
-    const base = String(env.FRONTEND_URL || '').replace(/\/+$/, '');
+    const base = siteUrl();
     res.setHeader('Cache-Control', 'no-store');
     res.status(200).json({
       success: true,
