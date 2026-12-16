@@ -15,6 +15,7 @@ import { NotificationService } from '../services/NotificationService';
 import { EncryptionService } from '../utils/EncryptionService';
 import { uploadGstCertificateToStorage } from '../utils/kycStorage';
 import { env } from '../config/env';
+import { siteUrl } from '../utils/siteUrl';
 import { isAllowedCorsOrigin } from '../config/cors';
 
 const router = Router();
@@ -83,7 +84,7 @@ const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/i
  * configured site. Never an open redirect through the carrier.
  */
 export function digilockerReturnUrl(requested: unknown): string {
-  const site = String(env.FRONTEND_URL || 'https://www.claritiy.com').trim().replace(/\/+$/, '');
+  const site = siteUrl();
   const fallback = `${site}/compliance?tab=kyc`;
   if (typeof requested !== 'string' || requested.length > 500) return fallback;
   let url: URL;
@@ -1126,7 +1127,7 @@ export function hostedKycSessionBody(subAuthId: string) {
   return {
     account_auth_id: subAuthId,
     flow_type: 'redirect',
-    redirect_url: `${env.FRONTEND_URL || 'https://www.claritiy.com'}/dashboard/compliance`,
+    redirect_url: `${siteUrl()}/dashboard/compliance`,
     ...(/^https:\/\//i.test(publicUrl) ? { webhook_url: `${publicUrl}/api/v2/kyc/webhook/vobiz` } : {}),
   };
 }

@@ -7,6 +7,7 @@ import { prisma } from '../lib/prisma';
 import { getUserIdFromRequest } from '../utils/auth';
 import { logger } from '../utils/logger';
 import { env } from '../config/env';
+import { siteUrl } from '../utils/siteUrl';
 import { getWebhookSigningSecret } from '../utils/security';
 import { sensitiveOperationsLimiter, agentWriteLimiter } from '../middleware/rateLimiter';
 import { requireCallingMinutes } from '../middleware/planValidation';
@@ -273,7 +274,7 @@ router.get('/auth', (req, res) => {
     const clientSecret = process.env.GOOGLE_CLIENT_SECRET || env.GOOGLE_CLIENT_SECRET;
 
     if (!clientId || !clientSecret) {
-      return res.redirect(`${env.FRONTEND_URL}/dashboard?calendar=error&reason=oauth_not_configured`);
+      return res.redirect(`${siteUrl()}/dashboard?calendar=error&reason=oauth_not_configured`);
     }
 
     const userId = (req as any).userId || getUserIdFromRequest(req) || undefined;
@@ -311,7 +312,7 @@ router.get('/callback', async (req, res) => {
 
   if (error) {
     logger.error('Google Calendar OAuth error received from Google', { error });
-    return res.redirect(`${env.FRONTEND_URL}/dashboard?calendar=error&reason=${encodeURIComponent(String(error))}`);
+    return res.redirect(`${siteUrl()}/dashboard?calendar=error&reason=${encodeURIComponent(String(error))}`);
   }
 
   if (!code || !state) {
@@ -323,7 +324,7 @@ router.get('/callback', async (req, res) => {
     if (!stateValidation.valid) {
       logger.warn('Google Calendar OAuth callback: rejected state', { reason: stateValidation.reason });
       return res.redirect(
-        `${env.FRONTEND_URL}/dashboard?calendar=error&reason=${encodeURIComponent(stateValidation.reason || 'invalid_state')}`
+        `${siteUrl()}/dashboard?calendar=error&reason=${encodeURIComponent(stateValidation.reason || 'invalid_state')}`
       );
     }
 
@@ -331,7 +332,7 @@ router.get('/callback', async (req, res) => {
     const { tokens } = await oauth2Client.getToken(code as string);
 
     if (!tokens || (!tokens.access_token && !tokens.refresh_token)) {
-      return res.redirect(`${env.FRONTEND_URL}/dashboard?calendar=error&reason=no_tokens_received`);
+      return res.redirect(`${siteUrl()}/dashboard?calendar=error&reason=no_tokens_received`);
     }
 
     let targetUserId = stateValidation.userId;
@@ -352,7 +353,7 @@ router.get('/callback', async (req, res) => {
     }
 
     if (!targetUserId) {
-      return res.redirect(`${env.FRONTEND_URL}/dashboard?calendar=error&reason=user_not_identified`);
+      return res.redirect(`${siteUrl()}/dashboard?calendar=error&reason=user_not_identified`);
     }
 
     const targetWorkspaceId = stateValidation.workspaceId || targetUserId;
@@ -395,10 +396,10 @@ router.get('/callback', async (req, res) => {
     logger.info('Successfully connected Google Calendar with encrypted tokens', { userId: targetUserId, workspaceId: targetWorkspaceId });
 
     // Absolute redirect back to the application dashboard
-    res.redirect(`${env.FRONTEND_URL}/dashboard?calendar=connected`);
+    res.redirect(`${siteUrl()}/dashboard?calendar=connected`);
   } catch (error: any) {
     logger.error('Failed to handle Google Calendar callback', { error: error.message });
-    res.redirect(`${env.FRONTEND_URL}/dashboard?calendar=error&reason=${encodeURIComponent(error.message || 'callback_failed')}`);
+    res.redirect(`${siteUrl()}/dashboard?calendar=error&reason=${encodeURIComponent(error.message || 'callback_failed')}`);
   }
 });
 
