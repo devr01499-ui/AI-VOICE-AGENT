@@ -32,7 +32,7 @@ const RUN = crypto.randomBytes(4).toString('hex').toUpperCase();
 let saSeq = 0;
 const calls = [];
 const subs = new Map(); // SA -> state
-const behaviour = { putStatus: 200 };
+const behaviour = { putStatus: 200, digilockerVerifyStatus: 0 };
 const fake = http.createServer((req, res) => {
   let raw = '';
   req.on('data', (c) => { raw += c; });
@@ -58,7 +58,7 @@ const fake = http.createServer((req, res) => {
       return send(200, {
         sub_account_id: m[1], kyc_mode: st.kyc_mode, business_type: st.business_type,
         overall_status: st.forceStatus || (cleared ? 'verified' : 'pending'), kyc_calls_blocked: !cleared,
-        verifications: { pan: st.personalDocsVerified ? 'verified' : 'not_started', aadhaar: st.personalDocsVerified ? 'verified' : 'not_started', gst: 'not_started', cin: 'not_started' },
+        verifications: st.verifications || { pan: st.personalDocsVerified ? 'verified' : 'not_started', aadhaar: st.personalDocsVerified ? 'verified' : 'not_started', gst: 'not_started', cin: 'not_started' },
       });
     }
     if (req.method === 'PUT' && (m = url.match(new RegExp(`^/api/v1/accounts/${MA}/sub-accounts/([^/]+)$`)))) {
@@ -73,6 +73,7 @@ const fake = http.createServer((req, res) => {
       return send(200, { access_request_id: `AR_${crypto.randomBytes(6).toString('hex')}`, auth_url: 'https://digilocker.example/consent' });
     }
     if (req.method === 'POST' && (m = url.match(/^\/api\/v1\/sub-accounts\/([^/]+)\/kyc\/digilocker\/verify$/))) {
+      if (behaviour.digilockerVerifyStatus) return send(behaviour.digilockerVerifyStatus, { error: 'not available' });
       return send(200, { status: 'verified' });
     }
     return send(404, { error: `unhandled ${req.method} ${url}` });
@@ -263,6 +264,91 @@ async function main() {
         const verifyBody = calls.filter((c) => c.url.endsWith('/kyc/digilocker/verify')).pop().body;
         assert.deepStrictEqual(verifyBody, { access_request_id: reqId }, 'documented field only');
       } finally {
+        supabaseClient.auth.getUser = origGetUser;
+        server.close();
+      }
+    });
+
+    // ── Hosted KYC (live client 2026-12-15): documents verified only on the carrier's page ──
+    await test('H1 hosted KYC: carrier-verified PAN + Aadhaar with no record of ours become verified records; the number gate opens', async () => {
+      const u = await newUser();
+      const sub = await svc.getOrCreateSubAccount(u.id, u.email);
+      const st = subs.get(sub.authId);
+      st.business_type = 'individual';
+      st.personalDocsVerified = true; // done on the hosted page: nothing written on our side
+      assert.strictEqual(await prisma.kycDocument.count({ where: { userId: u.id } }), 0, 'no record before');
+      await svc.refreshKyc(u.id, 'kyc_webhook');
+      const docs = await prisma.kycDocument.findMany({ where: { userId: u.id } });
+      const pan = docs.find((d) => d.documentType === 'pan');
+      const aad = docs.find((d) => d.documentType === 'aadhaar');
+      assert.ok(pan && pan.status === 'verified' && pan.panType === 'personal' && !pan.panNumber, `PAN record: ${JSON.stringify(pan)}`);
+      assert.ok(aad && aad.status === 'verified', `Aadhaar record: ${JSON.stringify(aad)}`);
+      assert.ok(!kv.isMockVobizReference(pan.vobizReference) && !kv.isMockVobizReference(aad.vobizReference), 'live references');
+      assert.ok(!docs.some((d) => d.documentType === 'gst'), 'nothing invented for a document the carrier did not verify');
+      const g = await kv.checkNumberPurchaseKyc(u.id);
+      assert.strictEqual(g.verified, true, JSON.stringify(g));
+      // A second refresh changes nothing (idempotent).
+      await svc.refreshKyc(u.id, 'kyc_poll');
+      assert.strictEqual(await prisma.kycDocument.count({ where: { userId: u.id } }), 2);
+    });
+
+    await test('H1b hosted KYC for a company: PAN (company) + GST records created; Aadhaar not required', async () => {
+      const u = await newUser();
+      const sub = await svc.getOrCreateSubAccount(u.id, u.email);
+      const st = subs.get(sub.authId);
+      st.business_type = 'private_limited';
+      st.forceVerdict = true;
+      st.verifications = { pan: 'verified', gst: 'verified', aadhaar: 'not_started', cin: 'not_started' };
+      await svc.refreshKyc(u.id, 'kyc_webhook');
+      const pan = await prisma.kycDocument.findFirst({ where: { userId: u.id, documentType: 'pan' } });
+      assert.strictEqual(pan && pan.panType, 'company');
+      assert.strictEqual((await prisma.kycDocument.findFirst({ where: { userId: u.id, documentType: 'gst' } }))?.status, 'verified');
+      const g = await kv.checkNumberPurchaseKyc(u.id);
+      assert.strictEqual(g.verified, true, JSON.stringify(g));
+    });
+
+    await test('H2 DigiLocker verify: a carrier error is not a rejection; an approved Aadhaar is never downgraded', async () => {
+      const u = await newUser();
+      const sub = await svc.getOrCreateSubAccount(u.id, u.email);
+      const origGetUser = supabaseClient.auth.getUser;
+      supabaseClient.auth.getUser = async (token) => {
+        if (token !== u.id) return { data: { user: null }, error: { message: 'invalid' } };
+        const now = new Date().toISOString();
+        return { data: { user: { id: u.id, email: u.email, email_confirmed_at: now, user_metadata: { email_confirmed_at: now } } }, error: null };
+      };
+      const app = express();
+      app.use(express.json());
+      app.use('/api/v2/kyc', kycRoutes.default);
+      const server = http.createServer(app);
+      await new Promise((r) => server.listen(0, '127.0.0.1', r));
+      const base = `http://127.0.0.1:${server.address().port}/api/v2/kyc`;
+      const post = async (p, body) => {
+        const r = await fetch(base + p, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${u.id}` }, body: JSON.stringify(body) });
+        return { status: r.status, body: await r.json() };
+      };
+      try {
+        const init = await post('/digilocker/initiate', {});
+        const reqId = init.body.data.access_request_id;
+        // The carrier does not answer the check (as the live carrier did for this customer).
+        behaviour.digilockerVerifyStatus = 404;
+        const err = await post('/digilocker/verify', { access_request_id: reqId });
+        assert.deepStrictEqual([err.status, err.body.outcome, err.body.canFallbackHosted], [502, 'error', true], JSON.stringify(err.body));
+        assert.strictEqual((await prisma.kycDocument.findFirst({ where: { userId: u.id, documentType: 'aadhaar' } })).status, 'pending', 'not recorded as a rejection');
+        // Then she finishes on the hosted page and the carrier approves her.
+        const st = subs.get(sub.authId);
+        st.business_type = 'individual';
+        st.personalDocsVerified = true;
+        await svc.refreshKyc(u.id, 'kyc_webhook');
+        assert.strictEqual((await prisma.kycDocument.findFirst({ where: { userId: u.id, documentType: 'aadhaar' } })).status, 'verified');
+        // Her page returns with the old session id: the approval stands, the carrier is not asked.
+        const before = calls.filter((c) => c.url.endsWith('/kyc/digilocker/verify')).length;
+        const again = await post('/digilocker/verify', { access_request_id: reqId });
+        assert.deepStrictEqual([again.status, again.body.data && again.body.data.status], [200, 'verified'], JSON.stringify(again.body));
+        assert.strictEqual(calls.filter((c) => c.url.endsWith('/kyc/digilocker/verify')).length, before, 'carrier not asked again');
+        assert.strictEqual((await prisma.kycDocument.findFirst({ where: { userId: u.id, documentType: 'aadhaar' } })).status, 'verified', 'never downgraded');
+        assert.strictEqual((await kv.checkNumberPurchaseKyc(u.id)).verified, true);
+      } finally {
+        behaviour.digilockerVerifyStatus = 0;
         supabaseClient.auth.getUser = origGetUser;
         server.close();
       }

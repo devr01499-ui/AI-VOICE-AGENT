@@ -448,10 +448,24 @@ export class VobizSubAccountService {
     // gate and the KYC page agree (audit #7). Platform (inherited) KYC says nothing about documents.
     if (v.customerUse) {
       const { liveKycDocumentReference, isMockVobizReference } = await import('./KycVerificationService');
+      const carrierType = typeof data.business_type === 'string' ? data.business_type.trim().toLowerCase() : '';
       for (const docType of ['pan', 'gst', 'aadhaar'] as const) {
         const ref = v.verifications[docType] === 'verified' ? liveKycDocumentReference(sub.authId, docType) : null;
         if (!ref) continue;
         const docs = await prisma.kycDocument.findMany({ where: { userId, documentType: docType }, select: { id: true, status: true, vobizReference: true, verifiedAt: true } });
+        if (docs.length === 0) {
+          // Verified on the carrier's hosted page (live client 2026-12-15): we hold no record for this
+          // document, and the number gate needs one, so the carrier's verdict creates it. No number
+          // is stored (the hosted page does not give it to us). Company vs personal PAN follows the
+          // carrier's business_type; unknown counts as personal (needs Aadhaar: conservative).
+          const panType = ['', 'individual', 'proprietorship', 'huf'].includes(carrierType) ? 'personal' : 'company';
+          await prisma.kycDocument.upsert({
+            where: { userId_documentType: { userId, documentType: docType } },
+            create: { userId, documentType: docType, status: 'verified', verifiedAt: new Date(), vobizReference: ref, ...(docType === 'pan' ? { panType } : {}) },
+            update: {}, // created meanwhile by another writer: the next refresh judges it
+          });
+          continue;
+        }
         for (const d of docs) {
           if (d.status === 'verified' && !isMockVobizReference(d.vobizReference)) continue; // keep a genuine reference
           await prisma.kycDocument.updateMany({ where: { id: d.id, userId }, data: { status: 'verified', verifiedAt: d.verifiedAt || new Date(), vobizReference: ref } });
