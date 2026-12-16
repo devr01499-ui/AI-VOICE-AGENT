@@ -36,8 +36,9 @@ async function openBilling(page: Page, verify: (route: any) => unknown) {
 
 test('success is shown only after the server confirms the payment; no price is sent', async ({ page }) => {
   const { seen, dialogs } = await openBilling(page, (route) => ok(route, { message: 'Plan purchased successfully.', plan: 'startup', planName: 'Startup', alreadyActive: false }));
-  await expect.poll(() => dialogs.length).toBeGreaterThan(0);
-  expect(dialogs[0]).toContain('upgraded to the Startup Plan');
+  // Claritiy's own dialog (never a browser popup), shown only after the server confirmed.
+  await expect(page.getByTestId('payment-success-dialog')).toContainText('now on the Startup Plan', { timeout: 15_000 });
+  expect(dialogs).toEqual([]);
   const create = seen.find((r) => r.url.includes('/create-plan-order'));
   expect(create?.body).toEqual({ planName: 'Startup' });
   const verify = seen.find((r) => r.url.includes('/verify-plan'));
@@ -88,9 +89,12 @@ test('the public pricing page never shows the test plan', async ({ page }) => {
 
 test('a rejected payment never shows success', async ({ page }) => {
   const { dialogs } = await openBilling(page, (route) => json(route, 400, { success: false, error: 'Invalid payment signature', code: 'PAYMENT_SIGNATURE_INVALID' }));
-  await expect.poll(() => dialogs.length).toBeGreaterThan(0);
-  expect(dialogs[0]).toContain('Payment verification failed: Invalid payment signature');
-  expect(dialogs.join(' ')).not.toContain('upgraded');
+  const failed = page.getByTestId('payment-failed-dialog');
+  await expect(failed).toContainText('We could not confirm this payment', { timeout: 15_000 });
+  await expect(failed).toContainText('Invalid payment signature');
+  await expect(failed).toContainText('pay_test_1'); // the payment id to quote to support
+  await expect(page.getByTestId('payment-success-dialog')).toHaveCount(0);
+  expect(dialogs).toEqual([]);
 });
 
 test('a payment the server cannot confirm yet is shown as processing, not success or failure', async ({ page }) => {
@@ -98,7 +102,8 @@ test('a payment the server cannot confirm yet is shown as processing, not succes
     success: false, pending: true, code: 'PAYMENT_UNCONFIRMED',
     error: 'We could not confirm your payment yet. If money was deducted, your purchase will be activated automatically within a few minutes.',
   }));
-  await expect.poll(() => dialogs.length).toBeGreaterThan(0);
-  expect(dialogs[0]).toContain('activated automatically');
-  expect(dialogs[0]).not.toContain('verification failed');
+  await expect(page.getByTestId('payment-pending-dialog')).toContainText('activated automatically', { timeout: 15_000 });
+  await expect(page.getByTestId('payment-failed-dialog')).toHaveCount(0);
+  await expect(page.getByTestId('payment-success-dialog')).toHaveCount(0);
+  expect(dialogs).toEqual([]);
 });

@@ -176,7 +176,9 @@ test('#152/#100 alert-rule errors show the server reason', async ({ page }) => {
   await page.getByRole('button', { name: /Create Alert Rule/ }).first().click({ timeout: 30_000 });
   await page.getByPlaceholder('e.g. High Error Rate Alert (>15%)').fill('Errors');
   await page.getByRole('button', { name: /Save Rule/ }).click();
-  await expect.poll(() => messages.join(' | '), { timeout: 10_000 }).toContain('evaluationWindowMins must be a whole number');
+  const dlg = page.getByRole('alertdialog');
+  await expect(dlg).toContainText('evaluationWindowMins must be a whole number', { timeout: 10_000 });
+  expect(messages, 'shown in Claritiy\'s dialog, not a browser popup').toEqual([]);
 });
 
 test('proof screenshots: queued reports, plan badge, scheduled calls on the calendar (1440 / 390)', async ({ page }) => {

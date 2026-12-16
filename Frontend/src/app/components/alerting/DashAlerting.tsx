@@ -2,6 +2,7 @@ import { formatDateTime } from '../../lib/dateFormat';
 import { useState, useEffect } from 'react';
 import { Bell, Plus, Play, Key, Mail, Globe, Trash2, X } from 'lucide-react';
 import { apiClient } from '../../api';
+import { showErrorDialog, confirmDialog, notify } from '../../lib/systemDialog';
 
 interface AlertRule {
   id: string;
@@ -84,7 +85,7 @@ export function DashAlerting() {
 
   const handleCreateRule = async () => {
     if (!formData.name.trim()) {
-      alert('Rule name is required');
+      notify('Please give the alert rule a name.', 'warning');
       return;
     }
 
@@ -113,8 +114,9 @@ export function DashAlerting() {
         notificationWebhookUrl: '',
       });
       fetchAlertData();
+      notify('Alert rule created.');
     } catch (err: any) {
-      alert(err?.message || 'Failed to create alert rule');
+      showErrorDialog(err, 'create the alert rule');
     } finally {
       setSubmitting(false);
     }
@@ -127,17 +129,17 @@ export function DashAlerting() {
       });
       fetchAlertData();
     } catch (err: any) {
-      alert(err?.message || 'Failed to toggle rule');
+      showErrorDialog(err, 'change the alert rule');
     }
   };
 
   const handleDeleteRule = async (ruleId: string) => {
-    if (!window.confirm('Are you sure you want to delete this alert rule?')) return;
+    if (!(await confirmDialog({ title: 'Delete this alert rule?', message: 'You will stop getting alerts from this rule. This cannot be undone.', confirmLabel: 'Delete rule', danger: true }))) return;
     try {
       await apiClient.delete(`/api/v2/alerting/rules/${ruleId}`);
       fetchAlertData();
     } catch (err: any) {
-      alert(err?.message || 'Failed to delete rule');
+      showErrorDialog(err, 'delete the alert rule');
     }
   };
 
@@ -147,7 +149,7 @@ export function DashAlerting() {
       await apiClient.post('/api/v2/alerting/evaluate-now');
       await fetchAlertData();
     } catch (err: any) {
-      alert(err?.message || 'Failed to run manual alert evaluation pass');
+      showErrorDialog(err, 'check the alert rules now');
     } finally {
       setEvaluating(false);
     }

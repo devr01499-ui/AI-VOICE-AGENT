@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { Copy, RefreshCw, Trash2, Plus } from 'lucide-react';
 import { apiClient } from '../../api';
 import { PaidPlanNotice } from '../common/PaidPlanNotice';
+import { showErrorDialog, confirmDialog, notify } from '../../lib/systemDialog';
 
 interface ApiKey {
   id: string;
@@ -50,34 +51,36 @@ export function ApiKeyManagement({ hasPaidPlan }: { hasPaidPlan?: boolean } = {}
         setNewKeyName('');
         await fetchKeys();
       } else {
-        alert((res.data as any)?.error || 'Failed to generate API key');
+        showErrorDialog(new Error((res.data as any)?.error || ''), 'create the API key');
       }
     } catch (err: any) {
-      alert(err?.message || 'Failed to generate API key');
+      showErrorDialog(err, 'create the API key');
     } finally {
       setIsGenerating(false);
     }
   };
 
   const handleRevoke = async (id: string) => {
-    if (!confirm('Are you sure you want to revoke this API key? This action cannot be undone and any integrations using it will immediately break.')) return;
+    if (!(await confirmDialog({ title: 'Revoke this API key?', message: 'Any integration using this key stops working immediately. This cannot be undone.', confirmLabel: 'Revoke key', danger: true }))) return;
     
     try {
       const res = await apiClient.delete(`/api/v2/apikeys/${id}`);
       if (res.data?.success) {
         setKeys(keys.filter(k => k.id !== id));
+        notify('API key revoked.');
       } else {
-        alert((res.data as any)?.error || 'Failed to revoke API key');
+        showErrorDialog(new Error((res.data as any)?.error || ''), 'revoke the API key');
       }
 
     } catch (err: any) {
-      alert(err?.message || 'Failed to revoke API key');
+      showErrorDialog(err, 'revoke the API key');
     }
   };
 
   const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    alert('Copied to clipboard!');
+    navigator.clipboard.writeText(text)
+      .then(() => notify('Copied to clipboard.'))
+      .catch(() => notify('Could not copy. Please select the text and copy it by hand.', 'warning'));
   };
 
   if (loading) {

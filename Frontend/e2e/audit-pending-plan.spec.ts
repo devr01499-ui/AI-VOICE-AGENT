@@ -49,6 +49,8 @@ test('a plan picked while signed out opens checkout right after sign-in', async 
 
   await page.goto('/pricing');
   await page.getByRole('button', { name: 'Purchase Startup Plan' }).click({ timeout: 30_000 });
+  // Claritiy's dialog explains why and offers the way in.
+  await page.getByTestId('pricing-sign-in-dialog').getByRole('button', { name: 'Sign in or sign up' }).click();
 
   // Sent to sign in; the choice is remembered with a time stamp.
   await expect(page.getByRole('heading', { name: /Welcome Back/ })).toBeVisible({ timeout: 30_000 });

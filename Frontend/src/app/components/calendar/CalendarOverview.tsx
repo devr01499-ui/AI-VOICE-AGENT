@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { fetchCalendarBookings, fetchCalendarBatches } from '../../api';
 import { formatTime, formatDate } from '../../lib/dateFormat';
 import { Calendar, Clock, MapPin, User, Bot, AlertCircle } from 'lucide-react';
+import { showErrorDialog, confirmDialog } from '../../lib/systemDialog';
 
 interface Booking {
   id: string;
@@ -52,17 +53,22 @@ export function DashCalendar() {
   }, []);
 
   const handleCancelBooking = async (id: string, kind?: Booking['kind']) => {
-    const question = kind === 'scheduled_call'
-      ? 'Cancel this scheduled call? It will not be placed.'
-      : 'Are you sure you want to cancel this appointment in Google Calendar?';
-    if (!window.confirm(question)) return;
+    const scheduledCall = kind === 'scheduled_call';
+    const ok = await confirmDialog({
+      title: scheduledCall ? 'Cancel this scheduled call?' : 'Cancel this appointment?',
+      message: scheduledCall ? 'The call will not be placed.' : 'The appointment is removed from Google Calendar.',
+      confirmLabel: scheduledCall ? 'Cancel call' : 'Cancel appointment',
+      cancelLabel: 'Keep it',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       setCancellingId(id);
       const { apiClient } = await import('../../api');
       await apiClient.post(`/api/v2/calendar/bookings/${encodeURIComponent(id)}/cancel`);
       loadData();
     } catch (err: any) {
-      alert(err?.message || 'Failed to cancel appointment. Please try again.');
+      showErrorDialog(err, kind === 'scheduled_call' ? 'cancel the scheduled call' : 'cancel the appointment');
     } finally {
       setCancellingId(null);
     }

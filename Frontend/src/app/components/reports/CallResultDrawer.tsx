@@ -7,6 +7,7 @@ import {
   Edit3} from 'lucide-react';
 import { reportsApi, type DetailedReport } from '../../api';
 import { formatDateTime } from '../../lib/dateFormat';
+import { showErrorDialog } from '../../lib/systemDialog';
 
 interface CallResultDrawerProps {
   callId: string | null;
@@ -71,7 +72,7 @@ export function CallResultDrawer({ callId, onClose, onReportUpdated, userRole = 
       setReport(updated);
       onReportUpdated();
     } catch (err: any) {
-      alert(`Re-analysis failed: ${err?.message || 'Unknown error'}`);
+      showErrorDialog(err, 'create a new report for this call');
     } finally {
       setReanalyzing(false);
     }
@@ -93,7 +94,7 @@ export function CallResultDrawer({ callId, onClose, onReportUpdated, userRole = 
       setReport(updated);
       onReportUpdated();
     } catch (err: any) {
-      alert(`Correction failed: ${err?.message || 'Unknown error'}`);
+      showErrorDialog(err, 'save your correction');
     } finally {
       setSubmittingCorrection(false);
     }

@@ -6,6 +6,7 @@ import { API_BASE } from "../api";
 import { formatInr, effectiveRate, PLAN_VALIDITY_DAYS, NUMBER_RELEASE_GRACE_DAYS, usePublicPlans, useDashboardTestPlan } from '../lib/plans';
 import { supabase } from "../lib/supabaseClient";
 import { loadRazorpay, prefetchRazorpay } from "../lib/razorpay";
+import { showDialog, showErrorDialog } from '../lib/systemDialog';
 
 declare global {
   interface Window {
@@ -39,8 +40,20 @@ export default function Pricing({ setPage, isDashboard }: PricingProps) {
         sessionStorage.setItem('selected_plan_tier', planName);
         savePendingPlan(planName, price);
       }
-      alert(`Please sign in or create an account to complete your ${planName} Plan purchase. We'll return you straight to checkout.`);
-      if (setPage) setPage('dashboard');
+      const choice = await showDialog({
+        tone: 'info',
+        title: 'Sign in to continue',
+        message: `Sign in or create your account to buy the ${planName} Plan. We bring you straight back to checkout.`,
+        testId: 'pricing-sign-in-dialog',
+        actions: [
+          { label: 'Not now', value: 'cancel', kind: 'secondary' },
+          { label: 'Sign in or sign up', value: 'go', kind: 'primary' },
+        ],
+      });
+      if (choice === 'go') {
+        if (setPage) setPage('dashboard');
+        else window.location.assign('/login');
+      }
       return;
     }
 
@@ -141,18 +154,44 @@ export default function Pricing({ setPage, isDashboard }: PricingProps) {
             const verifyData = await verifyRes.json().catch(() => ({}));
             // Success is shown ONLY after the server confirmed the payment with the gateway.
             if (verifyRes.ok && verifyData.success) {
-              alert(verifyData.data?.alreadyActive
-                ? `Your ${verifyData.data?.planName || planName} Plan is already active.`
-                : `Success! Your account has been upgraded to the ${verifyData.data?.planName || planName} Plan.`);
+              const activePlan = verifyData.data?.planName || planName;
+              await showDialog({
+                tone: 'success',
+                title: verifyData.data?.alreadyActive ? 'Your plan is already active' : 'Payment successful',
+                message: verifyData.data?.alreadyActive
+                  ? `Your ${activePlan} Plan is already active.`
+                  : `Your account is now on the ${activePlan} Plan. Your minutes and features are ready to use.`,
+                testId: 'payment-success-dialog',
+                actions: [{ label: 'Go to dashboard', value: 'go', kind: 'primary' }],
+              });
               if (setPage) setPage('dashboard');
               else window.location.reload();
             } else if (verifyData.pending) {
-              alert(verifyData.error || 'Your payment is being processed. Your plan will be activated automatically within a few minutes.');
+              showDialog({
+                tone: 'info',
+                title: 'Payment is being confirmed',
+                message: verifyData.error || 'Your payment is being processed. Your plan is activated automatically within a few minutes.',
+                hint: `Payment ID: ${response.razorpay_payment_id}`,
+                testId: 'payment-pending-dialog',
+              });
             } else {
-              alert('Payment verification failed: ' + (verifyData.error || 'Unknown error'));
+              showDialog({
+                tone: 'error',
+                title: 'We could not confirm this payment',
+                message: verifyData.error || 'The payment could not be confirmed with the payment gateway.',
+                hint: `If money was debited, write to support@claritiy.com with payment ID ${response.razorpay_payment_id} and we will sort it out.`,
+                testId: 'payment-failed-dialog',
+                actions: [{ label: 'Close', value: 'close', kind: 'secondary' }, { label: 'Contact support', kind: 'primary', go: { href: `mailto:support@claritiy.com?subject=${encodeURIComponent(`Payment ${response.razorpay_payment_id}`)}` } }],
+              });
             }
           } catch (err: any) {
-            alert('Error verifying payment: ' + err.message);
+            showDialog({
+              tone: 'error',
+              title: 'We could not confirm this payment',
+              message: 'The connection dropped while confirming your payment. If it went through, your plan is activated automatically within a few minutes.',
+              hint: `If money was debited and the plan is not active, write to support@claritiy.com with payment ID ${response.razorpay_payment_id}.`,
+              testId: 'payment-failed-dialog',
+            });
           } finally {
             setPurchasingPlan(null);
           }
@@ -166,12 +205,18 @@ export default function Pricing({ setPage, isDashboard }: PricingProps) {
 
       const rzp = new window.Razorpay(options);
       rzp.on('payment.failed', function (response: any) {
-        alert('Payment failed: ' + (response.error.description || 'Unknown reason'));
+        showDialog({
+          tone: 'error',
+          title: 'Payment did not go through',
+          message: response?.error?.description || 'The payment was declined.',
+          hint: 'Please try again or use another payment method. If any amount was debited for a failed payment, your bank returns it automatically.',
+          testId: 'payment-failed-dialog',
+        });
         setPurchasingPlan(null);
       });
       rzp.open();
     } catch (err: any) {
-      alert(err.message || 'Error initiating payment');
+      showErrorDialog(err, 'start the payment');
       setPurchasingPlan(null);
     }
   };

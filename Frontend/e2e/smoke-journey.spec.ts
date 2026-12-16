@@ -114,7 +114,7 @@ test('smoke: sign up → agent → plan → number → call → history + record
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Create agent', exact: true }).click();
   await page.getByRole('button', { name: 'Publish', exact: true }).click({ timeout: 30_000 });
-  await expect.poll(() => dialogs.some((m) => /published to database/i.test(m))).toBe(true);
+  await expect(page.getByTestId('system-toast').filter({ hasText: 'Agent created and saved.' })).toBeVisible({ timeout: 15_000 });
   const created = seen.find((r) => r.method === 'POST' && new URL(r.url).pathname.endsWith('/api/v2/agents'));
   expect(created?.body?.systemPrompt, 'the agent is saved with its prompt').toBeTruthy();
   await expect(page.getByText('Single Prompt').first()).toBeVisible({ timeout: 15_000 });
@@ -127,11 +127,14 @@ test('smoke: sign up → agent → plan → number → call → history + record
   });
   await page.goto('/dashboard/billing');
   await page.getByRole('button', { name: 'Purchase Startup Plan' }).click({ timeout: 30_000 });
-  await expect.poll(() => dialogs.some((m) => /upgraded to the Startup Plan/.test(m))).toBe(true);
+  const paid = page.getByTestId('payment-success-dialog');
+  await expect(paid).toContainText('now on the Startup Plan', { timeout: 15_000 });
+  await paid.getByRole('button', { name: 'Go to dashboard' }).click();
+  expect(dialogs, 'no browser popups anywhere in the journey').toEqual([]);
   expect(seen.find((r) => r.url.includes('/create-plan-order'))?.body).toEqual({ planName: 'Startup' });
 
   // ── 5. Claim the plan's number (simulated carrier) ──
-  // The app reloads the page right after the purchase-success alert; do not race that reload.
+  // The app may reload the page after the purchase-success dialog; do not race that reload.
   for (let attempt = 0; ; attempt++) {
     try { await page.goto('/dashboard/numbers'); break; } catch (e) {
       if (attempt >= 2 || !/interrupted by another navigation/.test(String(e))) throw e;

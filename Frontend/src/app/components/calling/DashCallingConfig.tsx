@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { PhoneCall, PhoneIncoming, PhoneOutgoing, CheckCircle2, Clock, ShieldCheck, RefreshCw } from 'lucide-react';
 import { apiClient } from '../../api';
 import { RealCallModal } from '../calls/RealCallModal';
+import { showErrorDialog } from '../../lib/systemDialog';
 
 interface CallingNumberConfig {
   id: string;
@@ -78,8 +79,8 @@ export function DashCallingConfig({ onNavigateToKyc }: { onNavigateToKyc?: () =>
       }
     } catch (err) {
       setNumbers(before);
-      // The server sends a complete, customer-safe sentence.
-      alert(err instanceof Error && err.message ? err.message : 'Could not save the calling configuration. Please try again.');
+      // The server sends a complete, customer-safe sentence; plan, KYC and minute refusals get their button.
+      showErrorDialog(err, 'save the calling configuration');
     } finally {
       setSavingId(null);
     }

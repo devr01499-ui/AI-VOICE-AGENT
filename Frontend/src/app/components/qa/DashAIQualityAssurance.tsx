@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { ShieldCheck, Plus, Play, X, RefreshCw, FileText } from 'lucide-react';
 import { apiClient, fetchAgents, type ApiAgent } from '../../api';
+import { showErrorDialog, confirmDialog, notify } from '../../lib/systemDialog';
 
 interface QaCohort {
   id: string;
@@ -91,7 +92,7 @@ export function DashAIQualityAssurance() {
 
   const handleCreateCohort = async () => {
     if (!formData.name.trim()) {
-      alert('Cohort name is required');
+      notify('Please give the QA group a name.', 'warning');
       return;
     }
 
@@ -111,8 +112,9 @@ export function DashAIQualityAssurance() {
       setIsModalOpen(false);
       setFormData({ name: '', description: '', agentId: 'all', days: '30' });
       fetchCohortsList();
-    } catch {
-      alert('Failed to create QA cohort');
+      notify('QA group created.');
+    } catch (err) {
+      showErrorDialog(err, 'create the QA group');
     } finally {
       setSubmitting(false);
     }
@@ -126,15 +128,15 @@ export function DashAIQualityAssurance() {
       if (selectedCohort?.id === cohortId) {
         await loadCohortDetails(cohortId);
       }
-    } catch {
-      alert('Failed to run QA evaluation pass');
+    } catch (err) {
+      showErrorDialog(err, 'run the quality check');
     } finally {
       setEvaluatingId(null);
     }
   };
 
   const handleDeleteCohort = async (cohortId: string) => {
-    if (!window.confirm('Are you sure you want to delete this QA cohort?')) return;
+    if (!(await confirmDialog({ title: 'Delete this QA group?', message: 'Its quality results are deleted too. This cannot be undone.', confirmLabel: 'Delete group', danger: true }))) return;
     try {
       await apiClient.delete(`/api/v2/qa/cohorts/${cohortId}`);
       if (selectedCohort?.id === cohortId) {
@@ -142,8 +144,9 @@ export function DashAIQualityAssurance() {
         setCohortDetails(null);
       }
       fetchCohortsList();
-    } catch {
-      alert('Failed to delete QA cohort');
+      notify('QA group deleted.');
+    } catch (err) {
+      showErrorDialog(err, 'delete the QA group');
     }
   };
 

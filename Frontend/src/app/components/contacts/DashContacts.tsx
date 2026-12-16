@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Search, Plus, User, Edit3, Trash2, ChevronRight, X, Check, PhoneIncoming, RefreshCw } from 'lucide-react';
 import { apiClient, fetchCalls, fetchContactsPage, type ApiCall } from '../../api';
 import { formatDateTime } from '../../lib/dateFormat';
+import { showErrorDialog, confirmDialog, notify } from '../../lib/systemDialog';
 
 interface Contact {
   id: string;
@@ -176,13 +177,14 @@ export function DashContacts() {
   };
 
   const handleDeleteContact = async (id: string) => {
-    if (!window.confirm('Are you sure you want to delete this contact?')) return;
+    if (!(await confirmDialog({ title: 'Delete this contact?', message: 'The contact is removed from your list. Call history is kept.', confirmLabel: 'Delete contact', danger: true }))) return;
     try {
       await apiClient.delete(`/api/v2/contacts/${id}`);
       if (activeContact?.id === id) setActiveContact(null);
       fetchContactsList();
-    } catch {
-      alert('Failed to delete contact');
+      notify('Contact deleted.');
+    } catch (err) {
+      showErrorDialog(err, 'delete the contact');
     }
   };
 

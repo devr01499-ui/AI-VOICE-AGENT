@@ -7,6 +7,7 @@ import AuthGateway from "./components/auth/AuthGateway";
 import { readPendingPlan, clearPendingPlan } from "./lib/pendingPlan";
 import { planDisplayName } from "./lib/planNames";
 import SEO_PAGES_FILE from "./data/seoPages.json";
+import { showErrorDialog, confirmDialog, notify } from './lib/systemDialog';
 const SEO_PAGES = SEO_PAGES_FILE.pages;
 import { Session } from "@supabase/supabase-js";
 import { loadLivePlatform, getPlatformState, AUTH_NOTICE_KEY } from "./lib/plans";
@@ -18,6 +19,7 @@ import {
   fetchDataRetention, updateDataRetention, 
   apiClient,
   API_BASE,
+  sessionEndedRecently,
   type ApiAgent, type ApiCall, type ApiProfile, type ApiKnowledgeBase, type KBTestQueryResult,
 } from "./api";
 import { motion, AnimatePresence } from "motion/react";
@@ -1350,12 +1352,12 @@ function DashAgents({ session, profile, setApiAgents, setStudioAgent, setSingleP
       if (response.data?.success) {
         removeFromScreen();
       } else {
-        alert((response.data as any)?.error || `Failed to delete agent`);
+        showErrorDialog(new Error((response.data as any)?.error || ''), 'delete the agent');
       }
     } catch (err: any) {
       // Already gone on the server: drop the stale row.
       if (/not found/i.test(String(err?.message || ''))) { removeFromScreen(); return; }
-      alert(`Failed to delete agent: ${err?.message}`);
+      showErrorDialog(err, 'delete the agent');
     }
   }
 
@@ -2152,7 +2154,7 @@ function DashBatch({ onNavigate }: DashBatchProps) {
 
   const handleCancel = async (id: string, e?: React.MouseEvent) => {
     e?.stopPropagation();
-    if (!window.confirm("Are you sure you want to cancel this batch campaign? Remaining pending calls will be cancelled.")) {
+    if (!(await confirmDialog({ title: 'Cancel this campaign?', message: 'Calls that have not been placed yet are cancelled. Finished calls and their results are kept.', confirmLabel: 'Cancel campaign', cancelLabel: 'Keep running', danger: true }))) {
       return;
     }
     try {
@@ -2804,16 +2806,16 @@ function DashCallLogs() {
           return updated;
         });
       } else {
-        alert((response.data as any)?.error || "Failed to delete call log");
+        showErrorDialog(new Error((response.data as any)?.error || ''), 'delete the call record');
       }
     } catch (err: any) {
-      alert("Failed to delete call log: " + (err?.message || String(err)));
+      showErrorDialog(err, 'delete the call record');
     }
   }
 
   function handleExportCsv() {
     if (normalizedRows.length === 0) {
-      alert("No call records to export.");
+      notify('There are no call records to export yet.', 'info');
       return;
     }
     const headers = ["Call ID", "Campaign", "Direction", "Contact Number", "Business Number", "Agent", "Status", "Duration (Seconds)", "Billed Minutes", "Failure Reason", "Date / Time", "Summary"];
@@ -3269,11 +3271,11 @@ function DashNumbers({ profile, onNavigateToBilling, onNavigateToKyc }: { profil
           return updated;
         });
       } else {
-        alert((response.data as any)?.error || "Failed to delete phone number");
+        showErrorDialog(new Error((response.data as any)?.error || ''), 'remove the phone number');
       }
     } catch (e: any) {
       console.error(e);
-      alert("Failed to delete phone number: " + (e?.message || String(e)));
+      showErrorDialog(e, 'remove the phone number');
     }
   }
 
@@ -3454,7 +3456,7 @@ function DashKnowledge({ apiAgents = [] }: { apiAgents?: ApiAgent[] }) {
       // Queued now; the status refresh above follows it to Ready/Failed.
       setDocs(prev => prev.map(d => d.id === id ? { ...d, status: 'queued', progress: 0, errorMessage: undefined } : d));
     } catch (err: any) {
-      alert("Re-index failed: " + (err?.message || String(err)));
+      showErrorDialog(err, 're-index the document');
     } finally {
       setReindexingId(null);
     }
@@ -3553,7 +3555,7 @@ function DashKnowledge({ apiAgents = [] }: { apiAgents?: ApiAgent[] }) {
       console.error("Failed to delete document", err);
       setDocs(previousDocs);
       localStorage.setItem('cache_kb_list', JSON.stringify(previousDocs));
-      alert("Failed to delete document: " + (err instanceof Error ? err.message : String(err)));
+      showErrorDialog(err, 'delete the document');
     }
   }
 
@@ -3651,7 +3653,7 @@ function DashKnowledge({ apiAgents = [] }: { apiAgents?: ApiAgent[] }) {
                               } catch (err) {
                                 console.error(err);
                                 setDocs(previousDocs);
-                                alert("Failed to unassign agent: " + (err instanceof Error ? err.message : String(err)));
+                                showErrorDialog(err, 'remove the agent from this document');
                               }
                             }} className="hover:text-[var(--nm-accent)] text-xs font-bold">×</button>
                           </span>
@@ -3700,7 +3702,7 @@ function DashKnowledge({ apiAgents = [] }: { apiAgents?: ApiAgent[] }) {
                                       } catch (err) {
                                         console.error(err);
                                         setDocs(previousDocs);
-                                        alert("Failed to toggle agent link: " + (err instanceof Error ? err.message : String(err)));
+                                        showErrorDialog(err, 'change which agents use this document');
                                       }
                                     }}
                                     className="accent-foreground"
@@ -4388,7 +4390,7 @@ function DashVoices({ apiAgents = [], setApiAgents }: { apiAgents?: ApiAgent[]; 
                             } : a));
                           } catch (err) {
                             console.error(err);
-                            alert("Failed to assign voice: " + (err instanceof Error ? err.message : String(err)));
+                            showErrorDialog(err, 'give this voice to the agent');
                           }
                         }}
                         style={{fontFamily:"'Outfit', sans-serif"}}
@@ -4432,6 +4434,18 @@ function DashSettings({ profile }: { profile: ApiProfile | null }) {
     } catch {}
     return "workspace";
   });
+  // A dialog or notification can ask for a tab while Settings is already open (lib/systemDialog goTo).
+  useEffect(() => {
+    const onOpenTab = (e: Event) => {
+      const t = (e as CustomEvent).detail;
+      if (t === 'kyc' || t === 'api' || t === 'team' || t === 'workspace' || t === 'webhooks') {
+        try { localStorage.removeItem('open_settings_tab'); } catch { /* private mode */ }
+        setStab(t);
+      }
+    };
+    window.addEventListener('open_settings_tab', onOpenTab);
+    return () => window.removeEventListener('open_settings_tab', onOpenTab);
+  }, []);
   const [kycOverallStatus, setKycOverallStatus] = useState<string>('pending');
   const [team, setTeam] = useState<any[]>([]);
   const [inviteEmail, setInviteEmail] = useState('');
@@ -4489,7 +4503,7 @@ function DashSettings({ profile }: { profile: ApiProfile | null }) {
         setTimeout(() => setRetentionSaveStatus(null), 3000);
       }).catch(err => {
         // Same as the confirmed path: say why it failed (e.g. only admins may change retention).
-        alert(err?.message || "Failed to update retention policy");
+        showErrorDialog(err, 'change how long data is kept');
       });
     }
   };
@@ -4501,7 +4515,7 @@ function DashSettings({ profile }: { profile: ApiProfile | null }) {
       setRetentionSaveStatus(res.message || `Retention policy set to ${pendingRetentionDays} days.`);
       setTimeout(() => setRetentionSaveStatus(null), 4000);
     }).catch(err => {
-      alert(err?.message || "Failed to update retention policy");
+      showErrorDialog(err, 'change how long data is kept');
     });
   };
 
@@ -4530,11 +4544,12 @@ function DashSettings({ profile }: { profile: ApiProfile | null }) {
       if (res.data?.success) {
         setTeam(p => [...p, res.data.data]);
         setInviteEmail('');
+        notify('Invitation sent.');
       } else {
-        alert(res.data?.error || "Failed to invite");
+        showErrorDialog(new Error(res.data?.error || ''), 'send the invitation');
       }
     } catch (err: any) {
-      alert(err?.message || "Failed to invite user");
+      showErrorDialog(err, 'send the invitation');
     }
   };
 
@@ -4544,23 +4559,25 @@ function DashSettings({ profile }: { profile: ApiProfile | null }) {
       if (res.data?.success) {
         setTeam(p => p.map(m => m.memberId === memberId ? { ...m, role: newRole } : m));
       } else {
-        alert(res.data?.error || "Failed to update role");
+        showErrorDialog(new Error(res.data?.error || ''), 'change the member role');
       }
     } catch (err: any) {
-      alert(err?.message || "Failed to update member role");
+      showErrorDialog(err, 'change the member role');
     }
   };
 
   const handleRemove = async (memberId: string) => {
+    if (!(await confirmDialog({ title: 'Remove this team member?', message: 'They lose access to this workspace right away. You can invite them again later.', confirmLabel: 'Remove member', danger: true }))) return;
     try {
       const res: any = await apiClient.delete(`/api/v2/team/${memberId}`);
       if (res.data?.success) {
         setTeam(p => p.filter(m => m.memberId !== memberId));
+        notify('Team member removed.');
       } else {
-        alert(res.data?.error || "Failed to remove");
+        showErrorDialog(new Error(res.data?.error || ''), 'remove the team member');
       }
     } catch (err: any) {
-      alert(err?.message || "Failed to remove user");
+      showErrorDialog(err, 'remove the team member');
     }
   };
 
@@ -4610,6 +4627,8 @@ function DashSettings({ profile }: { profile: ApiProfile | null }) {
             <button
               key={t.id}
               onClick={() => setStab(t.id)}
+              aria-pressed={isActive}
+              data-testid={`settings-tab-${t.id}`}
               className={`px-4 py-2.5 text-xs font-bold transition-all flex items-center gap-2 rounded-xl ${
                 isActive
                   ? "nm-raised text-[var(--nm-accent)] shadow-xs bg-surface-white"
@@ -5018,7 +5037,7 @@ function DashCompanion({ session, setApiAgents }: { session: Session, setApiAgen
   const [callMode, setCallMode] = useState(false);
 
   const handleCreate = async () => {
-    if (!name.trim()) return alert("Please enter a name for your companion.");
+    if (!name.trim()) { notify('Please enter a name for your companion.', 'warning'); return; }
     setLoading(true);
     try {
       const systemPrompt = `You are ${name}, a ${age}-year-old highly intelligent, emotional, and responsive AI companion. 
@@ -5047,7 +5066,7 @@ Key Instructions:
         setApiAgents(prev => [...prev, newAgent]);
       }
     } catch (err: any) {
-      alert("Failed to create companion: " + (err.message || "Unknown error"));
+      showErrorDialog(err, 'create the companion');
     } finally {
       setLoading(false);
     }
@@ -5225,6 +5244,7 @@ function NotificationBellDropdown({ onNavigate }: { onNavigate: (section: string
     if (route) {
       if (route === 'kyc') {
         localStorage.setItem('open_settings_tab', 'kyc');
+        window.dispatchEvent(new CustomEvent('open_settings_tab', { detail: 'kyc' }));
         onNavigate('settings');
       } else {
         onNavigate(route);
@@ -5238,6 +5258,7 @@ function NotificationBellDropdown({ onNavigate }: { onNavigate: (section: string
       onNavigate('settings');
     } else if (item.type === 'KYC_STATUS') {
       localStorage.setItem('open_settings_tab', 'kyc');
+      window.dispatchEvent(new CustomEvent('open_settings_tab', { detail: 'kyc' }));
       onNavigate('settings');
     } else if (item.type === 'BATCH_COMPLETED') {
       onNavigate('batch');
@@ -5375,52 +5396,9 @@ function NotificationBellDropdown({ onNavigate }: { onNavigate: (section: string
 }
 
 // ── Dashboard Error Boundary ──
-class DashboardErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean; error: Error | null }> {
-  constructor(props: { children: React.ReactNode }) {
-    super(props);
-    this.state = { hasError: false, error: null };
-  }
-
-  static getDerivedStateFromError(error: Error) {
-    return { hasError: true, error };
-  }
-
-  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    console.error("Dashboard Render Error Caught:", error, errorInfo);
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="min-h-screen bg-[#FAF8F5] flex flex-col items-center justify-center p-6 text-center">
-          <div className="nm-card p-8 rounded-3xl max-w-md w-full border border-red-200 shadow-xl space-y-4">
-            <div className="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto font-bold text-xl">⚠️</div>
-            <h2 className="text-xl font-extrabold text-slate-900" style={{ fontFamily: "'Clash Display', sans-serif" }}>Dashboard Unable to Load</h2>
-            <p className="text-xs text-slate-500 font-medium leading-relaxed">An unexpected error occurred while rendering your workspace view.</p>
-            <div className="p-3 bg-red-50 rounded-xl text-left text-[11px] font-mono text-red-700 overflow-x-auto max-h-32">
-              {this.state.error?.message || "Unknown rendering exception"}
-            </div>
-            <div className="flex gap-3 pt-2">
-              <button 
-                onClick={() => { this.setState({ hasError: false, error: null }); window.location.reload(); }}
-                className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition-all shadow-md"
-              >
-                Reload Dashboard
-              </button>
-              <button 
-                onClick={() => { localStorage.clear(); window.location.href = '/'; }}
-                className="px-4 py-3 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs rounded-xl transition-all"
-              >
-                Reset Session
-              </button>
-            </div>
-          </div>
-        </div>
-      );
-    }
-
-    return this.props.children;
-  }
+/** The dashboard's crash screen: the shared one, with "sign out and start fresh" (components/common/ErrorBoundary). */
+function DashboardErrorBoundary({ children }: { children: React.ReactNode }) {
+  return <ErrorBoundary variant="dashboard">{children}</ErrorBoundary>;
 }
 
 // ── Main DashboardPage ──
@@ -5433,6 +5411,16 @@ function DashboardPage({ session }: { session: Session }) {
   };
 
   const [section, setSectionState] = useState<DashSection>(getInitialDashSection);
+
+  // An unknown or hidden /dashboard/<x> opens Agents: the address bar says so too (replace, so Back
+  // does not return to the dead address). /dashboard/compliance stays: it is the KYC return address.
+  useEffect(() => {
+    const path = window.location.pathname.replace(/\/+$/, "");
+    const sub = path.startsWith("/dashboard/") ? path.slice("/dashboard/".length) : "";
+    if (!sub || sub === "compliance" || sub === section) return;
+    if (section === "agents") window.history.replaceState(null, "", `/dashboard${window.location.search}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const setSection = (s: DashSection) => {
     setSectionState(s);
@@ -5521,7 +5509,8 @@ function DashboardPage({ session }: { session: Session }) {
     }).catch((err) => {
       // A brand-new account (e.g. Google) while sign-ups are paused in the admin panel: the server
       // refuses to create it. Sign out and explain on the sign-up page instead of a broken dashboard.
-      if (String(err?.message) === 'SIGNUPS_PAUSED') {
+      // The code is in err.code (or, from older routes, the message itself).
+      if (String(err?.code || err?.message) === 'SIGNUPS_PAUSED') {
         const msg = getPlatformState().signupsPausedMessage || 'New sign-ups are paused right now. Please try again later or write to support@claritiy.com.';
         try { sessionStorage.setItem(AUTH_NOTICE_KEY, msg); } catch { /* private mode */ }
         // Never in a support view (no sign-in of its own there; the owner sees the dashboard as it is).
@@ -5529,7 +5518,7 @@ function DashboardPage({ session }: { session: Session }) {
       }
       // A suspended account, or a team member of a suspended workspace: every request is refused,
       // so explain it on the sign-in page instead of showing raw codes on a broken dashboard.
-      const code = String(err?.message);
+      const code = String(err?.code || err?.message);
       if (code === 'ACCOUNT_SUSPENDED' || code === 'WORKSPACE_SUSPENDED') {
         const msg = code === 'WORKSPACE_SUSPENDED'
           ? 'The workspace you belong to has been suspended. Please contact its owner or support@claritiy.com.'
@@ -5556,13 +5545,13 @@ function DashboardPage({ session }: { session: Session }) {
         onSave={async (agentData) => {
           if (singlePromptStudioAgent.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(singlePromptStudioAgent.id)) {
             await updateAgent(singlePromptStudioAgent.id, agentData as any);
-            alert("Single-prompt agent saved successfully!");
+            notify('Agent saved.');
           } else {
             await createAgent({
               ...agentData,
               agentType: 'prompt',
             } as any);
-            alert("New single-prompt agent published to database!");
+            notify('Agent created and saved.');
           }
           setSinglePromptStudioAgent(null);
           fetchAgents().then(setApiAgents).catch(() => {});
@@ -5623,7 +5612,7 @@ function DashboardPage({ session }: { session: Session }) {
             },
           } as any);
           fetchAgents().then(setApiAgents).catch(() => {});
-          alert("Agent duplicated successfully!");
+          notify('Agent duplicated.');
         }}
         onViewCallLogs={() => {
           setSinglePromptStudioAgent(null);
@@ -5652,10 +5641,10 @@ function DashboardPage({ session }: { session: Session }) {
           const payload = buildFlowAgentPayload(studioAgent.name, compiledPrompt, flowGraph as any, extraConfig);
           if (studioAgent.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(studioAgent.id)) {
             await updateAgent(studioAgent.id, payload as any);
-            alert("Conversational flow graph published successfully!");
+            notify('Conversational agent saved.');
           } else {
             await createAgent(payload as any);
-            alert("New conversational flow agent published to database!");
+            notify('Conversational agent created and saved.');
           }
           setStudioAgent(null);
           fetchAgents().then(setApiAgents).catch(() => {});
@@ -5871,10 +5860,10 @@ function DashboardPage({ session }: { session: Session }) {
           <AnimatePresence mode="wait">
             <motion.div key={section} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0}} transition={{duration:0.18}} className="max-w-[1600px] mx-auto w-full">
               {section==="agents"&&<DashAgents session={session} profile={profile} setApiAgents={setApiAgents} setStudioAgent={setStudioAgent} setSinglePromptStudioAgent={setSinglePromptStudioAgent} />}
-              {section==="calling"&&<DashCallingConfig onNavigateToKyc={() => { localStorage.setItem('open_settings_tab', 'kyc'); setSection("settings"); }} />}
+              {section==="calling"&&<DashCallingConfig onNavigateToKyc={() => { localStorage.setItem('open_settings_tab', 'kyc'); window.dispatchEvent(new CustomEvent('open_settings_tab', { detail: 'kyc' })); setSection("settings"); }} />}
               {section==="batch"&&<DashBatch onNavigate={(sec) => setSection(toDashSection(sec))}/>}
               {section==="calls"&&<DashCallLogs/>}
-              {section==="numbers"&&<DashNumbers profile={profile} onNavigateToKyc={() => { localStorage.setItem('open_settings_tab', 'kyc'); setSection("settings"); }} />}
+              {section==="numbers"&&<DashNumbers profile={profile} onNavigateToKyc={() => { localStorage.setItem('open_settings_tab', 'kyc'); window.dispatchEvent(new CustomEvent('open_settings_tab', { detail: 'kyc' })); setSection("settings"); }} />}
               {section==="knowledge"&&<DashKnowledge apiAgents={apiAgents}/>}
               {section==="voices"&&<DashVoices apiAgents={apiAgents} setApiAgents={setApiAgents}/>}
               {section==="calendar"&&<DashCalendar/>}
@@ -6202,7 +6191,15 @@ export default function App() {
         localStorage.removeItem('token');
         if (event === 'SIGNED_OUT') {
           clearPendingPlan();
-          handleNavigate("home");
+          // A session the server ended (expired, or signed out by support) goes to the sign-in page,
+          // which says why (api.ts leaves the notice). A normal "Log out" still goes home. Suspended
+          // accounts and paused sign-ups are sent on by their own handler (fetchProfile catch).
+          if (sessionEndedRecently()) {
+            setPage("dashboard");
+            if (window.location.pathname !== "/login") window.history.pushState(null, "", "/login");
+          } else {
+            handleNavigate("home");
+          }
         }
       }
     });
