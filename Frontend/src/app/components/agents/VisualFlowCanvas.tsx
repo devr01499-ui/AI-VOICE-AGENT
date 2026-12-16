@@ -45,6 +45,8 @@ import {
   Check,
 } from 'lucide-react';
 import { FlowGraph, FlowNodeType, compileFlowToSystemPrompt, extractFlowGlobalPrompt } from './flowCompiler';
+import { HelpMark } from '../common/HelpMark';
+import { flowNodeHelpTopic } from '../../lib/helpTopics';
 import { TransferCallFields, AgentTransferFields, WhatsAppFields, transferNumberProblem } from './RoutingFunctionFields';
 
 /**
@@ -774,6 +776,7 @@ export default function VisualFlowCanvas({
           <span className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-[11px] font-semibold px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
             Environment
           </span>
+          <HelpMark topic="flow.overview" />
         </div>
 
         {/* Right Top Header Actions */}
@@ -790,6 +793,7 @@ export default function VisualFlowCanvas({
               <option value="inbound">Inbound Call</option>
               <option value="both">Both Directions</option>
             </select>
+            <HelpMark topic="flow.direction" />
           </div>
 
           <button
@@ -800,6 +804,7 @@ export default function VisualFlowCanvas({
           >
             <Play className="w-3.5 h-3.5" /> Test
           </button>
+          <HelpMark topic="flow.test" className="hidden md:inline-flex" />
 
           {showSavedToast && (
             <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 rounded-md transition-all animate-pulse">
@@ -821,6 +826,7 @@ export default function VisualFlowCanvas({
           >
             {isPublishing ? 'Publishing...' : 'Publish'}
           </button>
+          <HelpMark topic="flow.save" />
         </div>
       </header>
 
@@ -867,6 +873,7 @@ export default function VisualFlowCanvas({
             >
               Subflows
             </button>
+            <HelpMark topic="flow.palette" className="self-center" />
           </div>
 
           {/* Palette List */}
@@ -964,7 +971,10 @@ export default function VisualFlowCanvas({
               <div className="space-y-4">
                 {/* Language Selector */}
                 <div>
-                  <label className="font-semibold text-slate-600 dark:text-slate-400 block mb-1">Language</label>
+                  <div className="flex items-center gap-1 mb-1">
+                    <label className="font-semibold text-slate-600 dark:text-slate-400">Language</label>
+                    <HelpMark topic="flow.voiceLanguage" />
+                  </div>
                   <select
                     value={language}
                     onChange={(e) => setLanguage(e.target.value)}
@@ -1003,6 +1013,7 @@ export default function VisualFlowCanvas({
                     <div className="flex items-center gap-2">
                       <BookOpen className="w-4 h-4 text-indigo-500" />
                       <span className="font-semibold text-slate-700 dark:text-slate-300">Agent Handbook</span>
+                      <HelpMark topic="flow.handbook" />
                     </div>
                     <span className="px-1.5 py-0.5 bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300 rounded-full text-[10px] font-bold">
                       {handbookPresets.length} Active
@@ -1047,7 +1058,10 @@ export default function VisualFlowCanvas({
 
                 {/* Global Prompt */}
                 <div>
-                  <label className="font-semibold text-slate-600 dark:text-slate-400 block mb-1">Global Prompt</label>
+                  <div className="flex items-center gap-1 mb-1">
+                    <label className="font-semibold text-slate-600 dark:text-slate-400">Global Prompt</label>
+                    <HelpMark topic="flow.globalPrompt" />
+                  </div>
                   <textarea
                     rows={5}
                     value={globalPrompt}
@@ -1059,7 +1073,10 @@ export default function VisualFlowCanvas({
 
                 {/* Transition Flexibility */}
                 <div>
-                  <label className="font-semibold text-slate-600 dark:text-slate-400 block mb-2">Transition Flexibility</label>
+                  <div className="flex items-center gap-1 mb-2">
+                    <label className="font-semibold text-slate-600 dark:text-slate-400">Transition Flexibility</label>
+                    <HelpMark topic="flow.flexibility" />
+                  </div>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
@@ -1092,16 +1109,19 @@ export default function VisualFlowCanvas({
                 {/* Accordions: Knowledge Base, Speech, Realtime Transcription */}
                 <div className="space-y-2 border-t border-slate-200 dark:border-slate-800 pt-3">
                   {/* KB Accordion */}
-                  <button
-                    type="button"
-                    onClick={() => setKbAccordionOpen(!kbAccordionOpen)}
-                    className="w-full flex items-center justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold"
-                  >
-                    <span className="flex items-center gap-2">
-                      <BookOpen className="w-4 h-4 text-teal-500" /> Knowledge Base ({assignedKbIds.length})
-                    </span>
-                    {kbAccordionOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setKbAccordionOpen(!kbAccordionOpen)}
+                      className="flex-1 min-w-0 flex items-center justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold"
+                    >
+                      <span className="flex items-center gap-2">
+                        <BookOpen className="w-4 h-4 text-teal-500" /> Knowledge Base ({assignedKbIds.length})
+                      </span>
+                      {kbAccordionOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                    </button>
+                    <HelpMark topic="flow.knowledge" />
+                  </div>
 
                   {kbAccordionOpen && (
                     <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-lg text-slate-500 text-[11px] space-y-2">
@@ -1139,16 +1159,19 @@ export default function VisualFlowCanvas({
                   )}
 
                   {/* Speech Settings Accordion */}
-                  <button
-                    type="button"
-                    onClick={() => setSpeechAccordionOpen(!speechAccordionOpen)}
-                    className="w-full flex items-center justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold"
-                  >
-                    <span className="flex items-center gap-2">
-                      <Mic className="w-4 h-4 text-purple-500" /> Speech Settings
-                    </span>
-                    {speechAccordionOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setSpeechAccordionOpen(!speechAccordionOpen)}
+                      className="flex-1 min-w-0 flex items-center justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Mic className="w-4 h-4 text-purple-500" /> Speech Settings
+                      </span>
+                      {speechAccordionOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                    </button>
+                    <HelpMark topic="flow.speech" />
+                  </div>
 
                   {speechAccordionOpen && (
                     <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-lg text-slate-500 text-[11px] space-y-3">
@@ -1198,16 +1221,19 @@ export default function VisualFlowCanvas({
                   )}
 
                   {/* Realtime Transcription Settings Accordion */}
-                  <button
-                    type="button"
-                    onClick={() => setTranscriptionAccordionOpen(!transcriptionAccordionOpen)}
-                    className="w-full flex items-center justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold"
-                  >
-                    <span className="flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-blue-500" /> Realtime Transcription Settings
-                    </span>
-                    {transcriptionAccordionOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setTranscriptionAccordionOpen(!transcriptionAccordionOpen)}
+                      className="flex-1 min-w-0 flex items-center justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold"
+                    >
+                      <span className="flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-blue-500" /> Realtime Transcription Settings
+                      </span>
+                      {transcriptionAccordionOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                    </button>
+                    <HelpMark topic="flow.transcription" />
+                  </div>
 
                   {transcriptionAccordionOpen && (
                     <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-lg text-slate-500 text-[11px] space-y-2">
@@ -1234,8 +1260,9 @@ export default function VisualFlowCanvas({
                   return (
                     <>
                       <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
-                        <p className="font-bold text-xs text-slate-800 dark:text-slate-200">
+                        <p className="font-bold text-xs text-slate-800 dark:text-slate-200 flex items-center gap-1">
                           Edit Node Properties
+                          <HelpMark topic={flowNodeHelpTopic(selectedNode.type)} />
                         </p>
                         <button
                           onClick={handleDeleteSelectedNode}

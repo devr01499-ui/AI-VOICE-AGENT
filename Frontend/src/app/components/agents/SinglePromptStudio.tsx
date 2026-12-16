@@ -4,6 +4,7 @@ import { DIRECTION_TEXTS, DIRECTION_HEADER, HANDBOOK_HEADER, stripGeneratedPromp
 import { TransferCallFields, AgentTransferFields, WhatsAppFields, transferNumberProblem, type WhatsAppVariableSetting } from './RoutingFunctionFields';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { MicStream, PcmPlayer, whenPlaybackDone } from '../../lib/voiceAudio';
+import { HelpMark } from '../common/HelpMark';
 import { CONVERSATION_STYLE_OPTIONS, normalizeConversationStyle, type ConversationStyleId } from '../../lib/conversationStyles';
 import { PaidPlanNotice } from '../common/PaidPlanNotice';
 import { showErrorDialog, confirmDialog, notify } from '../../lib/systemDialog';
@@ -1929,7 +1930,10 @@ export default function SinglePromptStudio({
           mobileStudioTab === 'prompt' ? 'flex' : 'hidden xl:flex'
         }`}>
           {/* Metadata Ribbon Header (Item 1: Cost/Latency/Tokens removed; Item 7: Copy Agent ID) */}
-          <div className="p-2.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-end text-[11px] text-slate-500 bg-slate-50/30 dark:bg-slate-900/30">
+          <div className="p-2.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px] text-slate-500 bg-slate-50/30 dark:bg-slate-900/30">
+            <span className="flex items-center gap-1 font-semibold text-slate-600 dark:text-slate-300">
+              How this editor works <HelpMark topic="prompt.overview" />
+            </span>
             <button
               onClick={() => {
                 if (currentAgentId) {
@@ -1949,7 +1953,7 @@ export default function SinglePromptStudio({
 
           {/* Voice, Language & Handbook Toolbar (Item 2: Model selector removed) */}
           <div className="p-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap bg-slate-50/50 dark:bg-slate-900 relative">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
               {/* Voice Selector (Item 4: All 30 canonical Gemini voices with curated Top Picks & Preview) */}
               <div className="flex items-center bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 gap-1.5">
                 <div className="w-4 h-4 rounded-full bg-purple-100 text-purple-700 font-bold text-[9px] flex items-center justify-center">
@@ -1998,6 +2002,7 @@ export default function SinglePromptStudio({
                   {isPlayingPreview ? <Volume2 className="w-3 h-3 text-purple-600 dark:text-purple-300" /> : <Play className="w-3 h-3 text-purple-600" />}
                   <span>{isPlayingPreview ? 'Playing' : 'Preview'}</span>
                 </button>
+                <HelpMark topic="prompt.voice" />
               </div>
 
               {/* Language Selector (Item 3: 2-letter codes) */}
@@ -2014,6 +2019,7 @@ export default function SinglePromptStudio({
                     </option>
                   ))}
                 </select>
+                <HelpMark topic="prompt.language" />
               </div>
 
               {/* Call Direction Selector (Inbound / Outbound / Both) */}
@@ -2029,6 +2035,7 @@ export default function SinglePromptStudio({
                   <option value="inbound">Inbound Call</option>
                   <option value="both">Both Directions</option>
                 </select>
+                <HelpMark topic="prompt.direction" />
               </div>
 
               {/* Industry Overlay Selector */}
@@ -2048,6 +2055,7 @@ export default function SinglePromptStudio({
                   <option value="recruitment">Recruitment / HR</option>
                   <option value="other">Other</option>
                 </select>
+                <HelpMark topic="prompt.industry" />
               </div>
             </div>
 
@@ -2067,6 +2075,7 @@ export default function SinglePromptStudio({
                   {handbookPresets.length}
                 </span>
               </button>
+              <HelpMark topic="prompt.handbook" />
 
               {/* Handbook Popover Panel (Item 5) */}
               {showHandbookPopover && (
@@ -2132,6 +2141,7 @@ export default function SinglePromptStudio({
               >
                 <Wand2 className="w-3.5 h-3.5 text-indigo-500" /> Prompt Coach
               </button>
+              <HelpMark topic="prompt.coach" />
 
               {/* Prompt History Clock Button (Item 6) */}
               <button
@@ -2166,6 +2176,9 @@ export default function SinglePromptStudio({
           </div>
           {/* Universal System Prompt Textarea */}
           <div className="flex-1 p-4 overflow-y-auto flex flex-col">
+            <div className="flex items-center gap-1 mb-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              Agent prompt <HelpMark topic="prompt.systemPrompt" />
+            </div>
             <textarea
               value={systemPrompt}
               onChange={(e) => setSystemPrompt(e.target.value)}
@@ -2181,6 +2194,7 @@ export default function SinglePromptStudio({
                 <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                   <span>Welcome Message & Call Turn Mode</span>
                 </label>
+                <HelpMark topic="prompt.welcome" className="mr-auto ml-1" />
                 <span className="text-[10px] text-slate-400 font-medium">
                   {welcomeMessageMode === 'agent_first' ? (customWelcomeText.trim() ? 'Your exact words' : 'Natural opening from your prompt') : 'Caller initiates conversation'}
                 </span>
@@ -2283,16 +2297,19 @@ export default function SinglePromptStudio({
         }`}>
           {/* Accordion 1: Functions */}
           <div className="p-3">
-            <button
-              onClick={() => toggleAccordion('functions')}
-              className="w-full flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
-            >
-              <span className="flex items-center gap-2 min-w-0">
-                <Wrench className="w-4 h-4 text-indigo-500 shrink-0" /> Functions ({functions.length})
-                <span className="font-medium text-[10px] text-slate-400 truncate">WhatsApp, transfers, calendar, your API</span>
-              </span>
-              {accordionState.functions ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => toggleAccordion('functions')}
+                className="flex-1 min-w-0 flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <Wrench className="w-4 h-4 text-indigo-500 shrink-0" /> Functions ({functions.length})
+                  <span className="font-medium text-[10px] text-slate-400 truncate">WhatsApp, transfers, calendar, your API</span>
+                </span>
+                {accordionState.functions ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />}
+              </button>
+              <HelpMark topic="prompt.functions" />
+            </div>
             {accordionState.functions && (
               <div className="mt-3 space-y-2 text-xs text-slate-500">
                 <p>Actions the agent can take during a call: send a WhatsApp message, transfer the call, check or book your calendar, or call your own API.</p>
@@ -2374,15 +2391,18 @@ export default function SinglePromptStudio({
 
           {/* Accordion 2: Knowledge Base */}
           <div className="p-3">
-            <button
-              onClick={() => toggleAccordion('kb')}
-              className="w-full flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
-            >
-              <span className="flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-teal-500" /> Knowledge Base ({kbList.filter(k => (k.agentIds && currentAgentId && k.agentIds.includes(currentAgentId)) || k.agentId === currentAgentId).length})
-              </span>
-              {accordionState.kb ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => toggleAccordion('kb')}
+                className="flex-1 min-w-0 flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
+              >
+                <span className="flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-teal-500" /> Knowledge Base ({kbList.filter(k => (k.agentIds && currentAgentId && k.agentIds.includes(currentAgentId)) || k.agentId === currentAgentId).length})
+                </span>
+                {accordionState.kb ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+              </button>
+              <HelpMark topic="prompt.knowledge" />
+            </div>
             {accordionState.kb && (
               <div className="mt-3 space-y-2 text-xs text-slate-500">
                 <p>Select documents or scraped links to provide grounded context.</p>
@@ -2433,15 +2453,18 @@ export default function SinglePromptStudio({
 
           {/* Accordion: Scheduling & Calendar */}
           <div className="p-3">
-            <button
-              onClick={() => toggleAccordion('scheduling')}
-              className="w-full flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
-            >
-              <span className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-emerald-500" /> Scheduling & Calendar
-              </span>
-              {accordionState.scheduling ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => toggleAccordion('scheduling')}
+                className="flex-1 min-w-0 flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
+              >
+                <span className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-emerald-500" /> Scheduling & Calendar
+                </span>
+                {accordionState.scheduling ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+              </button>
+              <HelpMark topic="prompt.scheduling" />
+            </div>
             {accordionState.scheduling && (
               <div className="mt-3 space-y-3 text-xs text-slate-500">
                 <p>Configure automated appointment booking rules, working hours, and availability buffers.</p>
@@ -2651,15 +2674,18 @@ export default function SinglePromptStudio({
 
           {/* Accordion: Intelligence & Response Style */}
           <div className="p-3">
-            <button
-              onClick={() => toggleAccordion('intelligence')}
-              className="w-full flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
-            >
-              <span className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-500" /> Intelligence & Response Style
-              </span>
-              {accordionState.intelligence ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => toggleAccordion('intelligence')}
+                className="flex-1 min-w-0 flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
+              >
+                <span className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-amber-500" /> Intelligence & Response Style
+                </span>
+                {accordionState.intelligence ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+              </button>
+              <HelpMark topic="prompt.intelligence" />
+            </div>
             {accordionState.intelligence && (
               <div className="mt-3 space-y-4 text-xs text-slate-600 dark:text-slate-400">
                 <div>
@@ -2796,15 +2822,18 @@ export default function SinglePromptStudio({
 
           {/* Accordion 3: Speech Settings */}
           <div className="p-3">
-            <button
-              onClick={() => toggleAccordion('speech')}
-              className="w-full flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
-            >
-              <span className="flex items-center gap-2">
-                <Volume2 className="w-4 h-4 text-purple-500" /> Speech Settings
-              </span>
-              {accordionState.speech ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => toggleAccordion('speech')}
+                className="flex-1 min-w-0 flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
+              >
+                <span className="flex items-center gap-2">
+                  <Volume2 className="w-4 h-4 text-purple-500" /> Speech Settings
+                </span>
+                {accordionState.speech ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+              </button>
+              <HelpMark topic="prompt.speech" />
+            </div>
             {accordionState.speech && (
               <div className="mt-3 space-y-3.5 text-xs text-slate-600 dark:text-slate-400">
                 {/* Speed Rate */}
@@ -2915,15 +2944,18 @@ export default function SinglePromptStudio({
 
           {/* Accordion 4: Realtime Transcription Settings */}
           <div className="p-3">
-            <button
-              onClick={() => toggleAccordion('transcription')}
-              className="w-full flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
-            >
-              <span className="flex items-center gap-2">
-                <FileText className="w-4 h-4 text-blue-500" /> Realtime Transcription Settings
-              </span>
-              {accordionState.transcription ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => toggleAccordion('transcription')}
+                className="flex-1 min-w-0 flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
+              >
+                <span className="flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-blue-500" /> Realtime Transcription Settings
+                </span>
+                {accordionState.transcription ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+              </button>
+              <HelpMark topic="prompt.transcription" />
+            </div>
             {accordionState.transcription && (
               <div className="mt-3 space-y-3 text-xs text-slate-600 dark:text-slate-400">
                 {/* Active Provider Badge */}
@@ -2959,15 +2991,18 @@ export default function SinglePromptStudio({
 
           {/* Accordion 5: Call Settings */}
           <div className="p-3">
-            <button
-              onClick={() => toggleAccordion('callSettings')}
-              className="w-full flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
-            >
-              <span className="flex items-center gap-2">
-                <PhoneCall className="w-4 h-4 text-green-500" /> Call Settings
-              </span>
-              {accordionState.callSettings ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => toggleAccordion('callSettings')}
+                className="flex-1 min-w-0 flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
+              >
+                <span className="flex items-center gap-2">
+                  <PhoneCall className="w-4 h-4 text-green-500" /> Call Settings
+                </span>
+                {accordionState.callSettings ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+              </button>
+              <HelpMark topic="prompt.callSettings" />
+            </div>
             {accordionState.callSettings && (
               <div className="mt-3 space-y-3.5 text-xs text-slate-600 dark:text-slate-400">
                 {/* AI Hangup / End Call Tool Toggle */}
@@ -3154,15 +3189,18 @@ export default function SinglePromptStudio({
 
           {/* Accordion 6: Post-Call Data Extraction */}
           <div className="p-3">
-            <button
-              onClick={() => toggleAccordion('postCall')}
-              className="w-full flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
-            >
-              <span className="flex items-center gap-2">
-                <Sliders className="w-4 h-4 text-amber-500" /> Post-Call Data Extraction ({postCallFields.length})
-              </span>
-              {accordionState.postCall ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => toggleAccordion('postCall')}
+                className="flex-1 min-w-0 flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
+              >
+                <span className="flex items-center gap-2">
+                  <Sliders className="w-4 h-4 text-amber-500" /> Post-Call Data Extraction ({postCallFields.length})
+                </span>
+                {accordionState.postCall ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+              </button>
+              <HelpMark topic="prompt.postCall" />
+            </div>
             {accordionState.postCall && (
               <div className="mt-3 space-y-3.5 text-xs text-slate-600 dark:text-slate-400">
                 <p className="text-[11px] text-slate-500 leading-relaxed">
@@ -3249,15 +3287,18 @@ export default function SinglePromptStudio({
 
           {/* Accordion 7: Security & Fallback Settings */}
           <div className="p-3">
-            <button
-              onClick={() => toggleAccordion('security')}
-              className="w-full flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
-            >
-              <span className="flex items-center gap-2">
-                <Shield className="w-4 h-4 text-rose-500" /> Security & Fallback Settings
-              </span>
-              {accordionState.security ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => toggleAccordion('security')}
+                className="flex-1 min-w-0 flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
+              >
+                <span className="flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-rose-500" /> Security & Fallback Settings
+                </span>
+                {accordionState.security ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+              </button>
+              <HelpMark topic="prompt.security" />
+            </div>
             {accordionState.security && (
               <div className="mt-3 space-y-3.5 text-xs text-slate-600 dark:text-slate-400">
                 {/* PII Redaction Categories */}
@@ -3310,15 +3351,18 @@ export default function SinglePromptStudio({
 
           {/* Accordion 8: Webhook Settings */}
           <div className="p-3">
-            <button
-              onClick={() => toggleAccordion('webhooks')}
-              className="w-full flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
-            >
-              <span className="flex items-center gap-2">
-                <Globe className="w-4 h-4 text-sky-500" /> Webhook Settings
-              </span>
-              {accordionState.webhooks ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => toggleAccordion('webhooks')}
+                className="flex-1 min-w-0 flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
+              >
+                <span className="flex items-center gap-2">
+                  <Globe className="w-4 h-4 text-sky-500" /> Webhook Settings
+                </span>
+                {accordionState.webhooks ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+              </button>
+              <HelpMark topic="prompt.webhooks" />
+            </div>
             {accordionState.webhooks && (
               <div className="mt-3 space-y-3.5 text-xs text-slate-600 dark:text-slate-400">
                 {hasPaidPlan === false && <PaidPlanNotice feature="Webhooks" testId="webhooks-paid-plan-notice" newTab />}
@@ -3453,15 +3497,18 @@ export default function SinglePromptStudio({
 
           {/* Accordion 9: MCPs */}
           <div className="p-3">
-            <button
-              onClick={() => toggleAccordion('mcps')}
-              className="w-full flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
-            >
-              <span className="flex items-center gap-2">
-                <Radio className="w-4 h-4 text-cyan-500" /> MCPs ({mcpServers.length})
-              </span>
-              {accordionState.mcps ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => toggleAccordion('mcps')}
+                className="flex-1 min-w-0 flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200"
+              >
+                <span className="flex items-center gap-2">
+                  <Radio className="w-4 h-4 text-cyan-500" /> MCPs ({mcpServers.length})
+                </span>
+                {accordionState.mcps ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+              </button>
+              <HelpMark topic="prompt.mcp" />
+            </div>
             {accordionState.mcps && (
               <div className="mt-3 space-y-3.5 text-xs text-slate-600 dark:text-slate-400">
                 {hasPaidPlan === false && <PaidPlanNotice feature="MCP connections" testId="mcp-paid-plan-notice" newTab />}
@@ -3567,6 +3614,7 @@ export default function SinglePromptStudio({
                 Test Lab
               </button>
             </div>
+            <HelpMark topic={testTab === 'audio' ? 'prompt.testAudio' : testTab === 'llm' ? 'prompt.testLlm' : 'prompt.testLab'} />
           </div>
 
           {/* Playground Body Content */}
