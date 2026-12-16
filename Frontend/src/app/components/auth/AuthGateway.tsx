@@ -231,7 +231,10 @@ function friendlyAuthError(err: any, fallback: string): string {
   if (/UNAUTHORIZED_ACCESS/.test(raw)) return 'We could not reach the sign-up service. Please refresh the page and try again.';
   if (/DUPLICATE_EMAIL|already exists|already registered/i.test(raw)) return 'An account with this email already exists. Please sign in instead.';
   if (/DISPOSABLE_EMAIL/i.test(raw)) return 'Temporary or disposable email addresses are not allowed. Please use your permanent email.';
-  if (/Invalid login credentials/i.test(raw)) return 'Incorrect email or password.';
+  // No account enumeration: the same words whether or not the email exists. The second sentence covers
+  // a sign-up that was never confirmed and then used Google, which removes the unconfirmed password
+  // login (Supabase identity linking) — live client, 2026-12-16.
+  if (/Invalid login credentials/i.test(raw)) return 'Incorrect email or password. If you have signed in with Google before, use Continue with Google, or choose Forgot password to set a password.';
   if (/Email not confirmed/i.test(raw)) return 'Please confirm your email first. Check your inbox for the verification link.';
   if (/rate limit|429|too many/i.test(raw)) return 'Too many attempts. Please wait a few minutes and try again.';
   if (/same password|different from the old/i.test(raw)) return 'Your new password must be different from your old password.';
