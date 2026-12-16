@@ -9,6 +9,7 @@ import { isIpAllowed, getTrustedClientIp } from '../utils/ipChecker';
 import { sharedLoginMonitor } from '../services/SharedLoginMonitor';
 import { normalizeEmail, isDisposableEmail, isThrowawayEmailForSignup } from '../utils/emailNormalizer';
 import { validateContactNumber } from '../utils/contactNumber';
+import { contactNumberTakenByOther } from '../utils/contactNumberOwner';
 import { isTransientDbError, isTransientAuthProviderError, describeDbError } from '../utils/transientErrors';
 import { PlatformConfigService } from '../services/PlatformConfigService';
 import {
@@ -42,6 +43,8 @@ const authenticatedRequests = new WeakSet<object>();
 /** Requests that already used their one server-side retry after a temporary database error. */
 const retriedRequests = new WeakSet<object>();
 const AUTH_DB_RETRY_DELAY_MS = 300;
+/** user:number pairs already refused (one number, one account), so the check is not repeated per request. */
+const refusedContactNumbers = new Set<string>();
 
 /** A verified session: who the caller is, which workspace they act in, and their profile row. */
 interface SessionContext {
@@ -191,7 +194,27 @@ async function resolveSession(token: string): Promise<SessionResult> {
     // Sign-up metadata is client-controlled: store the contact number only if it is a valid phone number
     // (the same check the sign-up form passed: any country, India mobile rule for +91).
     const phoneCheck = validateContactNumber(userMetadata.contact_number);
-    const contactNumber = phoneCheck.ok ? phoneCheck.e164 : null;
+    let contactNumber = phoneCheck.ok ? phoneCheck.e164 : null;
+    // One mobile number, one account (owner rule 2026-12-16): sign-up metadata can be sent straight to
+    // Supabase without our sign-up check, so a number another account already holds is never stored
+    // here either. Checked only when the number would be written (new account or a changed number).
+    if (contactNumber && (!userProfile || userProfile.contactNumber !== contactNumber)) {
+      const refusalKey = `${userId}:${contactNumber}`;
+      // A failed check must not lock anyone out: the number is simply not stored this time.
+      const taken = refusedContactNumbers.has(refusalKey) || await contactNumberTakenByOther(contactNumber, userId).catch((checkErr: unknown) => {
+        logger.warn('[requireAuth] contact number check failed; number not stored this time', { userId, error: String((checkErr as any)?.message || checkErr) });
+        return null;
+      });
+      if (taken === null) contactNumber = null;
+      else if (taken) {
+        if (!refusedContactNumbers.has(refusalKey)) {
+          logger.warn('[SIGNUP_DUPLICATE_NUMBER] contact number already on another account; not stored', { userId });
+          if (refusedContactNumbers.size > 5000) refusedContactNumbers.clear();
+          refusedContactNumbers.add(refusalKey);
+        }
+        contactNumber = null;
+      }
+    }
 
     if (!userProfile) {
       // Admin panel switch: no new accounts while sign-ups are paused (Google sign-in included).

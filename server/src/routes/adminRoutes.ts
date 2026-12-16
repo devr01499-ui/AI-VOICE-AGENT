@@ -34,6 +34,7 @@ import { carrierBalanceView, saveLowBalanceThreshold } from '../services/Carrier
 import { createSupportLink, SupportViewError, SUPPORT_LINK_TTL_MS } from '../services/SupportViewService';
 import { env } from '../config/env';
 import { siteUrl } from '../utils/siteUrl';
+import { contactNumberTakenByOther, CONTACT_NUMBER_TAKEN_CODE } from '../utils/contactNumberOwner';
 
 /** Kept exported from here for existing importers; the implementation lives in admin/planLinks. */
 export { computedDiscountPercent };
@@ -1540,6 +1541,11 @@ adminRouter.patch('/customers/:id/account', requireStaff('customers:edit'), asyn
     const before = await prisma.user.findUnique({ where: { id: customerId }, select: { fullName: true, contactNumber: true, companyGstin: true } });
     if (!before) {
       res.status(404).json({ error: 'NOT_FOUND', message: 'Customer not found.' });
+      return;
+    }
+    // One mobile number, one account (owner rule 2026-12-16), for staff edits too.
+    if (data.contactNumber && await contactNumberTakenByOther(data.contactNumber, customerId)) {
+      res.status(409).json({ error: CONTACT_NUMBER_TAKEN_CODE, message: 'This mobile number is already on another customer account. Each mobile number can belong to one account only.' });
       return;
     }
     const updated = await withAudit(

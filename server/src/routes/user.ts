@@ -1,6 +1,7 @@
 import { Router, type RequestHandler } from 'express';
 import { prisma } from '../lib/prisma';
 import { validateContactNumber } from '../utils/contactNumber';
+import { contactNumberTakenByOther, CONTACT_NUMBER_TAKEN_CODE, CONTACT_NUMBER_TAKEN_MESSAGE } from '../utils/contactNumberOwner';
 import { checkEmailDomain } from '../utils/emailDomainCheck';
 import { requireAuth, requireRole, AuthenticatedRequest } from '../middleware/auth';
 import { logger } from '../utils/logger';
@@ -572,6 +573,14 @@ publicUserRouter.post('/validate-signup', signupLimiter, authIpThrottleDelay, as
         error: 'DUPLICATE_EMAIL',
         message: 'An account with this email address already exists. Please sign in instead.',
       });
+      return;
+    }
+
+    // 5. One mobile number, one account (owner rule 2026-12-16): a number already on another
+    // account is refused, whatever the email. `error` carries the readable text the form shows.
+    if (await contactNumberTakenByOther(phone.e164)) {
+      logger.warn('[SIGNUP_DUPLICATE_NUMBER] sign-up refused: the contact number is already on another account');
+      res.status(409).json({ success: false, error: CONTACT_NUMBER_TAKEN_MESSAGE, code: CONTACT_NUMBER_TAKEN_CODE, message: CONTACT_NUMBER_TAKEN_MESSAGE });
       return;
     }
 
