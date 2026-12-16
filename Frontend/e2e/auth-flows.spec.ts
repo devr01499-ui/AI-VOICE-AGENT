@@ -120,7 +120,9 @@ test.describe('Sign-in', () => {
     await page.locator('#auth-password').fill('wrong-password1');
     await page.getByRole('button', { name: /Sign In to Dashboard/ }).click();
 
-    await expect(page.getByText('Incorrect email or password.')).toBeVisible();
+    // Live client 2026-12-16: a never-confirmed password sign-up is removed when Google is used, so
+    // the message also points to Google and to Forgot password (same words for every account).
+    await expect(page.getByText(/^Incorrect email or password\. If you have signed in with Google before, use Continue with Google, or choose Forgot password/)).toBeVisible();
     const token = seen.find((r) => r.url.includes('/auth/v1/token'))!;
     expect(token.body.email).toBe('asha.verma@example.org');
   });

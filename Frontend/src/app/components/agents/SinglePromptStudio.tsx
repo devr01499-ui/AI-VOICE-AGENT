@@ -1289,6 +1289,26 @@ export default function SinglePromptStudio({
   const micRef = useRef<MicStream | null>(null);
   const playerRef = useRef<PcmPlayer | null>(null);
 
+  // Leaving the editor (or closing the tab) hangs up a running test call: the socket, the
+  // microphone and the speaker all stop. Before this, the agent kept talking on another page and
+  // the microphone stayed open (live client, 2026-12-16).
+  useEffect(() => {
+    const hangUp = () => {
+      micRef.current?.stop();
+      micRef.current = null;
+      playerRef.current?.close();
+      playerRef.current = null;
+      const ws = wsRef.current;
+      wsRef.current = null;
+      try { ws?.close(1000, 'Editor closed'); } catch {}
+    };
+    window.addEventListener('pagehide', hangUp);
+    return () => {
+      window.removeEventListener('pagehide', hangUp);
+      hangUp();
+    };
+  }, []);
+
   async function startWebsocketsTestCall() {
     try {
       // Created in the click that starts the test, so the browser lets it play right away.
@@ -1333,6 +1353,8 @@ export default function SinglePromptStudio({
       };
 
       ws.onmessage = (event) => {
+        // A test call that was hung up (or replaced) never plays or shows anything again.
+        if (wsRef.current !== ws) return;
         try {
           const msg = JSON.parse(event.data);
           if ((msg.event === 'audio' && msg.data) || (msg.event === 'media' && msg.media?.payload)) {

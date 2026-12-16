@@ -132,6 +132,41 @@ test('desktop test call: when the agent ends the call, the mic stops and the cal
 });
 
 /**
+ * Live client 2026-12-16: she pressed Run Test, then left the editor, and the agent kept talking
+ * "out of nowhere": nothing closed the test call when the editor closed, so the socket, the
+ * microphone and the speaker stayed on. Leaving the editor must hang up.
+ */
+test('desktop test call: leaving the editor hangs up the test call and turns the microphone off', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginAsTestUser(page);
+  await fakeSandboxSocket(page);
+  await stubBackend(page, {
+    [`/api/v2/agents/${AGENT.id}`]: (route) => ok(route, AGENT),
+    '/api/v2/agents': (route) => ok(route, [AGENT]),
+  });
+  await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'Edit Studio' }).click({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Run Test', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'End Test Call' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as any).__sent.length), { timeout: 15_000 }).toBeGreaterThan(5);
+
+  await page.getByRole('button', { name: 'Back to dashboard' }).click();
+  const leave = page.getByRole('button', { name: /leave|discard/i });
+  if (await leave.isVisible().catch(() => false)) await leave.click();
+  await expect(page.getByRole('button', { name: 'End Test Call' })).toHaveCount(0);
+
+  // The socket is closed and nothing more is sent from the microphone.
+  await expect.poll(() => page.evaluate(() => (window as any).__sandbox?.readyState), { timeout: 5_000 }).toBe(3);
+  const sentAfterLeave: number = await page.evaluate(() => (window as any).__sent.length);
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => (window as any).__sent.length)).toBe(sentAfterLeave);
+  // Agent audio arriving late is not played on another page.
+  const startsBefore: number = await page.evaluate(() => (window as any).__audioStarts);
+  await page.evaluate((data) => (window as any).__serverSays({ event: 'audio', data }), AGENT_AUDIO);
+  expect(await page.evaluate(() => (window as any).__audioStarts)).toBe(startsBefore);
+});
+
+/**
  * Live client 2026-12-15 ("run test error"): an account with no plan and no minutes pressed Run Test.
  * The server refuses with {event:'error', error:'Subscription required: ...'} then closes 4403; the page
  * read only `message`, so the reason was dropped and the client never learned a plan was needed.
