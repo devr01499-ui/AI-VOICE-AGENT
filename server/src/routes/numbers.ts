@@ -21,10 +21,35 @@ import { PlivoService } from '../core/telephony/PlivoService';
 import { NotificationService } from '../services/NotificationService';
 import { reportPaymentIssue } from '../services/PaymentIssueService';
 import { AppError } from '../types/errors';
+import { describeClaimFailure, ownerClaimAlertText, type ClaimFailure } from '../utils/numberClaimFailure';
 
 export { checkRequiredKycDocumentsVerified };
 
 const router = Router();
+
+/**
+ * A claim the owner must finish (carrier wallet short, number reserved but not assigned): an
+ * unowned FAILED_PROVISIONING alert, which the admin console lists (a customer-owned one only
+ * reached the customer's bell), plus an [ADMIN_ALERT] log line.
+ */
+function raiseOwnerClaimAlert(
+  failure: ClaimFailure,
+  ctx: { userId: string; carrier: string; numberRef: string; rawError: string; orderId?: string | null },
+) {
+  const { title, message } = ownerClaimAlertText(failure, ctx);
+  logger.error(`[ADMIN_ALERT][${failure.code === 'INSUFFICIENT_FUNDS' ? 'CARRIER_WALLET_SHORT' : 'NUMBER_CLAIM'}] ${title}`, {
+    userId: ctx.userId, carrier: ctx.carrier, numberRef: ctx.numberRef, orderId: ctx.orderId || null, code: failure.code,
+  });
+  NotificationService.createInAppNotification({
+    userId: null,
+    type: 'FAILED_PROVISIONING',
+    title,
+    message,
+    severity: 'critical',
+    isImportant: true,
+    metadata: { userId: ctx.userId, carrier: ctx.carrier, numberRef: ctx.numberRef, orderId: ctx.orderId || null, code: failure.code },
+  }).catch(() => {});
+}
 
 /**
  * New numbers on the second (business) carrier are behind an admin switch (Control Panel), off by
@@ -603,37 +628,16 @@ router.post('/claim', requireAuth, requireEditor, requirePaidPlan, sensitiveOper
     logger.error('[NUMBERS_CLAIM_ERROR] Failed to claim bundled number', { userId, vobizNumberId, error: rawError, orderId });
     await releaseNumberSlot(userId, 'claim_failed');
 
-    let code = 'PROVIDER_ERROR';
-    let message = 'Unable to complete phone number provisioning. Please try again.';
-    let retryable = true;
+    // The claim is billed to our carrier wallet: a short wallet is ours to fix, never the customer's.
+    const failure = describeClaimFailure(rawError);
+    const { code, message, retryable } = failure;
+    if (failure.ownerMustAct) raiseOwnerClaimAlert(failure, { userId, carrier: 'Vobiz', numberRef: String(vobizNumberId), rawError, orderId });
 
-    if (rawError.includes('KYC') || rawError.includes('kyc') || rawError.includes('Aadhaar')) {
-      code = 'KYC_NOT_VERIFIED';
-      message = 'Your KYC verification is required before claiming an Indian phone number. Please complete KYC verification in Settings.';
-      retryable = false;
-    } else if (rawError.includes('assignment') || rawError.includes('DID') || rawError.includes('assign')) {
-      code = 'ASSIGNMENT_FAILED';
-      message = 'Phone number was acquired but carrier assignment failed. Our operations team has been alerted.';
-      retryable = true;
-    } else if (rawError.includes('SubAccount') || rawError.includes('sub-account') || rawError.includes('subaccount')) {
-      code = 'SUBACCOUNT_FAILED';
-      message = 'Failed to configure telephony sub-account. Please retry in a few moments.';
-      retryable = true;
-    } else if (rawError.includes('not found') || rawError.includes('inventory') || rawError.includes('Price changed') || rawError.includes('unavailable')) {
-      code = 'NUMBER_UNAVAILABLE';
-      message = 'This phone number is no longer available in carrier inventory. Please select another number.';
-      retryable = true;
-    } else if (rawError.includes('balance') || rawError.includes('funds') || rawError.includes('credit')) {
-      code = 'INSUFFICIENT_FUNDS';
-      message = 'Account billing threshold reached. Please add balance or contact support.';
-      retryable = false;
-    }
-
-    // Persist alert in DB for admin dashboard visibility
+    // The customer's own notice (their bell): plain words, no internal codes.
     NotificationService.createInAppNotification({
       userId,
       type: 'FAILED_PROVISIONING',
-      title: `Number Claim Error: ${code}`,
+      title: failure.customerTitle,
       message: `${message} (Reference: ${orderId || 'N/A'})`,
       severity: 'error',
       metadata: {
@@ -1207,6 +1211,14 @@ router.post('/plivo/claim', requireAuth, requireBusinessCarrierOpen, requireEdit
   } catch (err: any) {
     logger.error('[PLIVO_CLAIM_ERROR]', { error: err.message, stack: err.stack });
     await releaseNumberSlot(userId, 'claim_failed');
+    // A short carrier wallet is ours to fix: alert the owner and never ask the customer to retry or pay.
+    const rawError = String(err?.message || err);
+    const failure = describeClaimFailure(rawError);
+    if (failure.code === 'INSUFFICIENT_FUNDS') {
+      raiseOwnerClaimAlert(failure, { userId, carrier: 'Plivo', numberRef: String(number), rawError });
+      res.status(503).json({ success: false, code: failure.code, error: failure.message, message: failure.message, retryable: false });
+      return;
+    }
     res.status(500).json({ success: false, error: 'The number could not be set up. Please try again or choose another number.' });
   }
 });
