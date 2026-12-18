@@ -107,7 +107,7 @@ export default function Navbar({ page, setPage, session }: NavbarProps) {
                     transition={{ duration: 0.15 }}
                     className="absolute top-full left-0 mt-2 w-64 rounded-[2px] bg-[#EBE9E2] border border-[#CBC8BE] p-2 z-50 shadow-md"
                   >
-                    {RESOURCE_ITEMS.map((item) => {
+                    {RESOURCE_ITEMS.filter((item) => session || item.id !== "guide").map((item) => {
                       const Icon = item.icon;
                       return (
                         <button key={item.label} onClick={() => navigate(item.id)}
@@ -202,7 +202,7 @@ export default function Navbar({ page, setPage, session }: NavbarProps) {
                   { label: "FAQ", id: "faq" as Page },
                   { label: "Blog & Insights", id: "blog" as Page },
                   { label: "Developer Docs", id: "docs" as Page },
-                ].map((l) => (
+                ].filter((l) => session || l.id !== "guide").map((l) => (
                   <button key={l.id} onClick={() => navigate(l.id)}
                     className={`w-full text-left px-3.5 py-2.5 rounded-[2px] font-mono text-xs transition-colors ${page === l.id ? "bg-[#DFDCD4] font-bold text-[#121212]" : "hover:bg-black/[0.04] text-[#5E5D57]"}`}>
                     {l.label}

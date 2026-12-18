@@ -180,7 +180,7 @@ export default function ContentPage({ slug, setPage }: ContentPageProps) {
                 <a href="/signup" className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#121212] hover:bg-[#262523] text-white text-sm font-bold rounded-[2px] transition-colors">
                   Create free account <ArrowRight className="w-4 h-4" />
                 </a>
-                <a href="/guide" onClick={(e) => go(e, "/guide")} className="inline-flex items-center gap-2 px-5 py-2.5 border border-[#CBC8BE] bg-[#DFDCD4] hover:bg-[#D5D2C9] text-[#121212] text-sm font-bold rounded-[2px] transition-colors">
+                <a href="/how-it-works" onClick={(e) => go(e, "/how-it-works")} className="inline-flex items-center gap-2 px-5 py-2.5 border border-[#CBC8BE] bg-[#DFDCD4] hover:bg-[#D5D2C9] text-[#121212] text-sm font-bold rounded-[2px] transition-colors">
                   See how it works
                 </a>
               </div>

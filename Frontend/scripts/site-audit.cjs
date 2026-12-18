@@ -7,7 +7,7 @@
  */
 const { chromium } = require('@playwright/test');
 const base = process.argv[2] || 'http://localhost:5173';
-const START = ['/', '/pricing', '/guide', '/faq', '/how-it-works', '/solutions', '/use-cases', '/voices', '/ai-voice-agent-software', '/docs', '/blog', '/blog/how-to-reduce-cod-rto', '/blog/healthcare-ai-calling', '/blog/fintech-collections-ai', '/security', '/privacy', '/terms', '/contact', '/voice-ai-index'];
+const START = ['/', '/pricing', '/faq', '/how-it-works', '/solutions', '/use-cases', '/voices', '/ai-voice-agent-software', '/docs', '/blog', '/blog/how-to-reduce-cod-rto', '/blog/healthcare-ai-calling', '/blog/fintech-collections-ai', '/security', '/privacy', '/terms', '/contact', '/voice-ai-index'];
 
 (async () => {
   const browser = await chromium.launch();

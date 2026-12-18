@@ -4,6 +4,9 @@ import { supabase } from "./lib/supabaseClient";
 import { getSupportView, isSupportView, signOutOrEndSupportView } from "./lib/supportView";
 import SupportViewBar from "./components/platform/SupportViewBar";
 import AuthGateway from "./components/auth/AuthGateway";
+import GuideAccountGate from "./components/auth/GuideAccountGate";
+import { GlobalConsentModal } from "./components/common/GlobalConsentModal";
+import { takeGuideReturn } from "./lib/signInIntent";
 import { readPendingPlan, clearPendingPlan } from "./lib/pendingPlan";
 import { planDisplayName } from "./lib/planNames";
 import SEO_PAGES_FILE from "./data/seoPages.json";
@@ -5876,6 +5879,19 @@ function DashboardPage({ session }: { session: Session }) {
               <HelpCircle className="w-4 h-4" />
               <span className="hidden sm:inline text-xs font-semibold">Tour</span>
             </button>
+            <a
+              href="/guide"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="guide-launch"
+              className="nm-icon-btn flex items-center gap-1.5 px-3"
+              style={{ width: "auto", minWidth: 40 }}
+              aria-label="Open the Product Guide in a new tab"
+              title="Product Guide: every screen step by step"
+            >
+              <BookOpen className="w-4 h-4" />
+              <span className="hidden sm:inline text-xs font-semibold">Guide</span>
+            </a>
             <NotificationBellDropdown onNavigate={(sec) => setSection(toDashSection(sec))} />
           </div>
         </div>
@@ -6073,7 +6089,8 @@ export default function App() {
     const industryKey = (page === "use-cases" || page === "industries") && currentIndustryId ? `use-cases/${currentIndustryId}` : null;
     const contentKey = page === "content" && currentContentId ? currentContentId : null;
     const seo = (industryKey && seoTable[industryKey]) || (contentKey && seoTable[contentKey]) || seoTable[navPathMap[page] ?? ""];
-    const isAppPage = page === "dashboard" || page === "numbers_buy" || page === "not-found";
+    // /guide is for account holders only (owner 2026-12-18): noindex like the dashboard.
+    const isAppPage = page === "dashboard" || page === "numbers_buy" || page === "not-found" || page === "guide";
     // The Voice AI Index page sets its own title, description and canonical (hub vs topic).
     const pageOwnsMeta = page === "voice-ai-index";
     // Signed-out visitors on /login, /signup etc. see the sign-in screen, not the dashboard: the tab
@@ -6209,6 +6226,9 @@ export default function App() {
         // refresh (audit #114).
         if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && readPendingPlan()) {
           openDashboardBilling();
+        } else if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && takeGuideReturn()) {
+          // Signed in with Google from the Product Guide: Google returns to /dashboard, so go back.
+          handleNavigate("guide");
         }
       } else {
         localStorage.removeItem('token');
@@ -6296,7 +6316,7 @@ export default function App() {
             {page === "home" && <Home setPage={handleNavigate} />}
             {page === "solutions" && <Solutions setPage={handleNavigate} />}
             {page === "pricing" && <Pricing setPage={handleNavigate} />}
-            {page === "how-it-works" && <HowItWorks setPage={handleNavigate} />}
+            {page === "how-it-works" && <HowItWorks setPage={handleNavigate} signedIn={!!session} />}
             {page === "blog" && <BlogIndex setPage={handleNavigate} />}
             {page === "blog-rto" && <BlogRTO setPage={handleNavigate} />}
             {page === "blog-healthcare" && <BlogHealthcare setPage={handleNavigate} />}
@@ -6306,8 +6326,15 @@ export default function App() {
             {page === "privacy" && <Privacy />}
             {page === "terms" && <Terms />}
             {page === "security" && <Security />}
-            {page === "faq" && <FAQ setPage={handleNavigate} />}
-            {page === "guide" && <Guide setPage={handleNavigate} />}
+            {page === "faq" && <FAQ setPage={handleNavigate} signedIn={!!session} />}
+            {/* The Product Guide is for account holders only (owner 2026-12-18). */}
+            {page === "guide" && (session ? (
+              <>
+                {/* Same consent check as the dashboard: a Google sign-up may come straight here. */}
+                <GlobalConsentModal userEmail={session.user.email} userFullName={session.user.user_metadata?.full_name} />
+                <Guide setPage={handleNavigate} />
+              </>
+            ) : !authLoading && <GuideAccountGate />)}
             {page === "contact" && <ContactUs />}
             {(page as string) === "dashboard" && <AuthGateway onSuccess={() => handleNavigate("dashboard")} />}
             {page === "voice-ai-index" && <VoiceAIIndex setPage={setPage} initialTopicId={currentTopicId} />}
@@ -6322,7 +6349,7 @@ export default function App() {
         </motion.div>
       </AnimatePresence>
 
-      <Footer setPage={handleNavigate} />
+      <Footer setPage={handleNavigate} signedIn={!!session} />
       {/* Website assistant: public pages only (the logged-out /dashboard sign-in screen is excluded). */}
       {(page as string) !== "dashboard" && (
         <SiteChatMount

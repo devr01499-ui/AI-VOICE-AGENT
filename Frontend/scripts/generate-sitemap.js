@@ -7,9 +7,7 @@ const __dirname = path.dirname(__filename);
 
 // Paths
 const topicsFilePath = path.resolve(__dirname, '../src/app/data/voiceAiTopics.ts');
-// The guide's screenshots are listed as images of /guide (image search).
-const GUIDE = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../src/app/data/guideContent.json'), 'utf-8'));
-const GUIDE_IMAGES = Object.values(GUIDE.sections).flatMap((s) => s.images);
+// The product guide (/guide) is for account holders only (owner 2026-12-18): not in the sitemap.
 const xmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const sitemapOutputPath = path.resolve(__dirname, '../public/sitemap.xml');
 // Industry pages, blog posts and landing pages come from the same files the app and the pre-render read.
@@ -32,7 +30,6 @@ if (slugs.length === 0) {
 // Base canonical URLs for the website (strictly 200 OK canonical endpoints)
 const baseUrls = [
   'https://www.claritiy.com/',
-  'https://www.claritiy.com/guide',
   'https://www.claritiy.com/pricing',
   'https://www.claritiy.com/how-it-works',
   'https://www.claritiy.com/use-cases',
@@ -68,8 +65,7 @@ ${allUrls.map(url => `  <url>
     <loc>${url}</loc>${LASTMOD[url] ? `
     <lastmod>${LASTMOD[url]}</lastmod>` : ''}
     <changefreq>weekly</changefreq>
-    <priority>${url === 'https://www.claritiy.com/' ? '1.0' : '0.8'}</priority>${url === 'https://www.claritiy.com/guide' ? GUIDE_IMAGES.map((img) => `
-    <image:image><image:loc>https://www.claritiy.com${img.src}</image:loc><image:caption>${xmlEsc(img.caption)}</image:caption></image:image>`).join('') : ''}
+    <priority>${url === 'https://www.claritiy.com/' ? '1.0' : '0.8'}</priority>
   </url>`).join('\n')}
 </urlset>
 `;

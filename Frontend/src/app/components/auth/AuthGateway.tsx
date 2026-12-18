@@ -5,6 +5,7 @@ import { initialAuthRedirect } from '../../lib/authRedirect';
 import { usePlatformState, AUTH_NOTICE_KEY } from '../../lib/plans';
 import { isValidEmailFormat, passwordPolicyError, suggestEmailCorrection } from '../../lib/phone';
 import { SmoothSelect } from './SignupFields';
+import { rememberGoogleContinueConsent, takeGoogleContinueConsent, rememberGuideReturn, takeGuideReturn } from '../../lib/signInIntent';
 
 // Every-country phone rules are loaded only when the sign-up form is used (first-load budget).
 type PhoneIntlModule = typeof import('../../lib/phoneIntl');
@@ -223,6 +224,8 @@ interface AuthGatewayProps {
   onSuccess?: () => void;
   /** Open directly on the "set new password" form (visitor arrived from a reset email). */
   forceReset?: boolean;
+  /** Shown above the card, e.g. why this page asks the visitor to sign in. */
+  notice?: React.ReactNode;
 }
 
 /** Turns raw auth/API errors into a message a customer can act on. Never shows internal codes. */
@@ -242,7 +245,7 @@ function friendlyAuthError(err: any, fallback: string): string {
   return raw || fallback;
 }
 
-export default function AuthGateway({ onSuccess, forceReset = false }: AuthGatewayProps = {}) {
+export default function AuthGateway({ onSuccess, forceReset = false, notice }: AuthGatewayProps = {}) {
   const [mode, setMode] = useState<'signin' | 'signup' | 'forgot' | 'reset'>(() => {
     if (forceReset || initialAuthRedirect.isRecovery) return 'reset';
     if (initialAuthRedirect.linkExpired) return 'forgot';
@@ -517,6 +520,11 @@ export default function AuthGateway({ onSuccess, forceReset = false }: AuthGatew
 
   const handleGoogleOAuth = async () => {
     setError('');
+    // One click: pressing this button under the notice "By continuing with Google ... you agree to our
+    // Terms and Privacy Policy" is the consent; it is recorded on return (lib/signInIntent.ts). A visitor
+    // who started on the Product Guide goes back to it after signing in.
+    rememberGoogleContinueConsent();
+    if (window.location.pathname === '/guide') rememberGuideReturn();
     try {
       // Sign-in asks Google for the basic profile only. Google Calendar is connected separately from
       // Dashboard > Integrations (owner instruction 2026-12-15: no calendar option on the login page).
@@ -529,6 +537,8 @@ export default function AuthGateway({ onSuccess, forceReset = false }: AuthGatew
       });
       if (oauthError) throw oauthError;
     } catch (err: any) {
+      takeGoogleContinueConsent();
+      takeGuideReturn();
       setError(friendlyAuthError(err, 'Google sign-in failed. Please try again.'));
     }
   };
@@ -565,6 +575,8 @@ export default function AuthGateway({ onSuccess, forceReset = false }: AuthGatew
             <AIVoiceVisualizer />
             <p className="text-white/60 text-xs mt-2 font-mono">Claritiy Voice — AI Voice Platform</p>
           </div>
+
+          {notice && <div className="mb-4" data-testid="auth-notice">{notice}</div>}
 
           {/* Card */}
           <div
@@ -846,11 +858,11 @@ export default function AuthGateway({ onSuccess, forceReset = false }: AuthGatew
               </button>
 
               {/* Footer note */}
-              <p className="text-center text-[10px] text-slate-400 leading-relaxed">
-                By continuing, you agree to our{' '}
+              <p className="text-center text-[11px] text-slate-500 leading-relaxed" data-testid="auth-terms-notice">
+                By continuing with Google or email, you confirm that you are 18 or older and agree to our{' '}
                 <a href="/terms" onClick={(e) => { e.preventDefault(); window.history.pushState({}, '', '/terms'); window.dispatchEvent(new Event('popstate')); }} className="text-[#059669] font-semibold cursor-pointer hover:underline">Terms of Service</a>{' '}
                 and{' '}
-                <a href="/privacy" onClick={(e) => { e.preventDefault(); window.history.pushState({}, '', '/privacy'); window.dispatchEvent(new Event('popstate')); }} className="text-[#059669] font-semibold cursor-pointer hover:underline">Privacy Policy</a>
+                <a href="/privacy" onClick={(e) => { e.preventDefault(); window.history.pushState({}, '', '/privacy'); window.dispatchEvent(new Event('popstate')); }} className="text-[#059669] font-semibold cursor-pointer hover:underline">Privacy Policy</a>.
               </p>
             </div>
           </div>

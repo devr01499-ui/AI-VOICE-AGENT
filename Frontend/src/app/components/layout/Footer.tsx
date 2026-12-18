@@ -38,9 +38,11 @@ const NEED_PAGES: [string, string][] = [
 
 interface FooterProps {
   setPage: (p: Page, extraId?: string) => void;
+  /** The Product Guide link shows only to signed-in users (account holders only, owner 2026-12-18). */
+  signedIn?: boolean;
 }
 
-export default function Footer({ setPage }: FooterProps) {
+export default function Footer({ setPage, signedIn = false }: FooterProps) {
   const navigate = (p: Page, href?: string) => {
     if (href && href.startsWith("/")) {
       window.history.pushState(null, "", href);
@@ -218,11 +220,13 @@ export default function Footer({ setPage }: FooterProps) {
             Platform & Tech
           </p>
           <ul className="space-y-2.5 text-sm">
-            <li>
-              <a href={hrefFor("guide")} onClick={(e) => go(e, "guide")} className="text-[#262523] hover:text-[#121212] hover:underline transition-colors text-left font-medium">
-                Product Guide (Dashboard How-To)
-              </a>
-            </li>
+            {signedIn && (
+              <li>
+                <a href={hrefFor("guide")} onClick={(e) => go(e, "guide")} className="text-[#262523] hover:text-[#121212] hover:underline transition-colors text-left font-medium">
+                  Product Guide (Dashboard How-To)
+                </a>
+              </li>
+            )}
             <li>
               <a href={hrefFor("how-it-works")} onClick={(e) => go(e, "how-it-works")} className="text-[#262523] hover:text-[#121212] hover:underline transition-colors text-left font-medium">
                 How a Call Works

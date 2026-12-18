@@ -30,7 +30,6 @@ const jsonLd = (html) => [...html.matchAll(/<script type="application\/ld\+json"
   .map((m) => { try { return JSON.parse(m[1]); } catch { problems.push('invalid JSON-LD'); return null; } })
   .filter(Boolean)
   .flatMap((j) => (Array.isArray(j['@graph']) ? j['@graph'] : [j]));
-const GUIDE = JSON.parse(fs.readFileSync(path.resolve(here, '../src/app/data/guideContent.json'), 'utf-8'));
 const publicDir = path.resolve(here, '../public');
 
 // 1. Titles and descriptions match the shared source
@@ -48,28 +47,25 @@ const faq = jsonLd(read('faq')).find((j) => j['@type'] === 'FAQPage');
 if (!faq || !Array.isArray(faq.mainEntity) || faq.mainEntity.length === 0) problems.push('/faq: FAQPage without questions (mainEntity)');
 else if (faq.mainEntity.some((q) => !q.name || !q.acceptedAnswer || !q.acceptedAnswer.text)) problems.push('/faq: a FAQ entry has no question or answer');
 
-// 2b. /guide: the whole guide is in the crawler HTML, with HowTo + FAQPage, and every screenshot exists
-const guideHtml = read('guide');
-const guideLd = jsonLd(guideHtml);
-const howTo = guideLd.find((j) => j['@type'] === 'HowTo');
-if (!howTo || !Array.isArray(howTo.step) || howTo.step.length !== GUIDE.quickStart.steps.length) problems.push('/guide: HowTo missing or without every quick-start step');
-const guideFaq = guideLd.find((j) => j['@type'] === 'FAQPage');
-if (!guideFaq || guideFaq.mainEntity.length !== GUIDE.faqs.length) problems.push('/guide: FAQPage missing or incomplete');
-for (const [id, s] of Object.entries(GUIDE.sections)) {
-  if (!guideHtml.includes(`id="${id}"`)) problems.push(`/guide: section #${id} not in the pre-rendered HTML`);
-  for (const img of s.images) {
-    if (!fs.existsSync(path.join(publicDir, img.src))) problems.push(`/guide: screenshot ${img.src} is missing from public/`);
-    if (!guideHtml.includes(`src="${img.src}"`)) problems.push(`/guide: screenshot ${img.src} not in the pre-rendered HTML`);
+// 2b. /guide is for account holders only (owner 2026-12-18): no crawler page (the noindex app shell
+// answers it), and no crawlable page, sitemap or llms.txt points to it.
+if (fs.existsSync(path.join(distDir, 'guide', 'index.html'))) problems.push('/guide: a crawler page was written; the guide is for account holders only');
+if (/claritiy\.com\/guide\b/.test(fs.readFileSync(path.join(publicDir, 'sitemap.xml'), 'utf-8'))) problems.push('sitemap.xml lists /guide (account holders only)');
+if (/claritiy\.com\/guide\b/.test(fs.readFileSync(path.join(publicDir, 'llms.txt'), 'utf-8'))) problems.push('llms.txt links /guide (account holders only)');
+(function walkGuideLinks(dir) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) walkGuideLinks(p);
+    else if (e.name.endsWith('.html') && /href="(https:\/\/www\.claritiy\.com)?\/guide["#?]/.test(fs.readFileSync(p, 'utf-8'))) problems.push(`${path.relative(distDir, p)}: links to /guide (account holders only)`);
   }
-}
-if (/\{(plans|lowestPlan|kbDocs|validity|grace)\}/.test(guideHtml)) problems.push('/guide: an unfilled {placeholder} reached the HTML');
+})(distDir);
 // Crawlers and AI assistants read this HTML: it must carry the real content, not a stub.
 // (Most AI crawlers and Bing's first pass do not run JavaScript.)
 const CONTENT = JSON.parse(fs.readFileSync(path.resolve(here, '../src/app/data/contentPages.json'), 'utf-8')).pages;
 const USE_CASES = JSON.parse(fs.readFileSync(path.resolve(here, '../src/app/data/useCases.json'), 'utf-8')).topics;
 const wordsOf = (html) => html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').split(' ').length;
-const MIN_WORDS = { guide: 2500, faq: 1000 };
-for (const rel of ['', 'pricing', 'guide', 'ai-voice-agent-software', 'compare', 'faq', 'use-cases', 'blog', ...Object.keys(CONTENT), ...USE_CASES.map((t) => `use-cases/${t.id}`)]) {
+const MIN_WORDS = { faq: 1000 };
+for (const rel of ['', 'pricing', 'ai-voice-agent-software', 'compare', 'faq', 'use-cases', 'blog', ...Object.keys(CONTENT), ...USE_CASES.map((t) => `use-cases/${t.id}`)]) {
   const words = wordsOf(read(rel));
   if (words < (MIN_WORDS[rel] ?? 300)) problems.push(`/${rel}: only ${words} words of crawlable text`);
 }
@@ -171,4 +167,4 @@ if (problems.length) {
   console.error(`❌ SEO output check failed (${problems.length}):\n  - ${problems.join('\n  - ')}`);
   process.exit(1);
 }
-console.log(`✅ SEO output: ${Object.keys(SEO).length} pages match seoPages.json, /faq FAQPage has ${faq.mainEntity.length} questions, /guide has ${Object.keys(GUIDE.sections).length} sections with HowTo + FAQPage, ${topics.length} index topics use the shared article.`);
+console.log(`✅ SEO output: ${Object.keys(SEO).length} pages match seoPages.json, /faq FAQPage has ${faq.mainEntity.length} questions, /guide has no crawler page or links (account holders only), ${topics.length} index topics use the shared article.`);

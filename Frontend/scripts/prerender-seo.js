@@ -27,8 +27,7 @@ const ARTICLE = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../src/app/d
 const escHtml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const fillArticle = (text, topic, title) => String(text).split('{title}').join(title).split('{titleLower}').join(title.toLowerCase()).split('{id}').join(topic.id);
 
-// The product guide (/guide), shared with pages/Guide.tsx.
-const GUIDE = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../src/app/data/guideContent.json'), 'utf-8'));
+// The product guide (/guide) is for account holders only (owner 2026-12-18): no crawler page, no links.
 
 // Plan facts come from lib/plans.ts (checked against the server by test:marketing-claims), never typed here.
 const PLANS_TS = fs.readFileSync(path.resolve(__dirname, '../src/app/lib/plans.ts'), 'utf-8');
@@ -109,7 +108,7 @@ const ul = (items) => `<ul style="padding-left: 1.25rem; line-height: 1.8; color
 const h2 = (t) => `<h2 style="font-size: 1.5rem; font-weight: 700; color: #111827; margin: 2rem 0 0.75rem;">${t}</h2>`;
 const p = (t) => `<p style="font-size: 1.05rem; line-height: 1.75; color: #374151; margin-bottom: 1rem;">${t}</p>`;
 const wrap = (inner) => `<div style="max-width: 1000px; margin: 0 auto; padding: 2rem 1rem; font-family: system-ui, -apple-system, sans-serif;">${inner}</div>`;
-const NAV_LINKS = [['/', 'Home'], ['/guide', 'Product guide'], ['/pricing', 'Pricing'], ['/how-it-works', 'How it works'], ['/solutions', 'Solutions'], ['/use-cases', 'Use cases'], ['/voices', 'Voices'], ['/faq', 'FAQ'], ['/compare', 'Compare platforms'], ['/docs', 'Developer docs'], ['/blog', 'Blog'], ['/contact', 'Contact']];
+const NAV_LINKS = [['/', 'Home'], ['/pricing', 'Pricing'], ['/how-it-works', 'How it works'], ['/solutions', 'Solutions'], ['/use-cases', 'Use cases'], ['/voices', 'Voices'], ['/faq', 'FAQ'], ['/compare', 'Compare platforms'], ['/docs', 'Developer docs'], ['/blog', 'Blog'], ['/contact', 'Contact']];
 // Pages people search for by need; linked from every crawler page so each one is reachable.
 const NEED_LINKS = [['/ai-receptionist', 'AI receptionist'], ['/ai-telecaller', 'AI telecaller'], ['/hindi-ai-voice-agent', 'Hindi AI voice agent'], ['/conversational-ivr', 'Conversational IVR alternative'], ['/ai-voice-agent-software', 'AI voice agent software'], ['/blog/ai-voice-agent-cost-india', 'AI voice agent cost in India']];
 const navLinks = () => `<nav style="display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 2rem; border-top: 1px solid #E5E7EB; padding-top: 1.5rem;">${NAV_LINKS.map(([href, text]) => a(href, text)).join('\n')}</nav>
@@ -171,7 +170,7 @@ const corePages = [
       ${p(`One-time minute plans, valid ${VALIDITY_DAYS} days, with no subscription and no separate speech or AI fees. You connect your own +91 number from your carrier account, which bills its call charges directly.`)}
       ${planList()}
       ${h2('Getting started')}
-      ${p(`Creating an account and building agents is free, and you can chat with your agent before you pay. The ${a('/guide', 'product guide')} shows every step with screenshots.`)}
+      ${p(`Creating an account and building agents is free, and you can chat with your agent before you pay.`)}
       ${navLinks()}
     `),
     jsonLd: () => [ORGANIZATION, { '@type': 'WebSite', '@id': `${SITE}/#website`, name: 'Claritiy Voice', url: SITE, publisher: { '@id': `${SITE}/#organization` }, inLanguage: 'en-IN' }, SOFTWARE],
@@ -273,7 +272,7 @@ const corePages = [
       ${p('Yes, through webhooks and custom API functions: the agent can call your APIs during a call, and every finished call can be sent to your system. Google Calendar is connected natively.')}
       <h3 style="font-size: 1.1rem; font-weight: 700; margin-top: 1rem;">Is call recording on?</h3>
       ${p('Only if you switch it on for an agent. Callers then hear a short notice, and recordings are deleted after 90 days at the latest, or sooner if you set a shorter retention period.')}
-      ${p(`${a('/dashboard', 'Create a free account')} or read the ${a('/guide', 'product guide')} first.`)}
+      ${p(`${a('/dashboard', 'Create a free account')} or read ${a('/how-it-works', 'how it works')} first.`)}
       ${navLinks()}
     `),
     jsonLd: () => [SOFTWARE],
@@ -310,55 +309,6 @@ const corePages = [
     `);
     },
     jsonLd: () => [breadcrumbLd([['/', 'Home'], ['/compare', 'Compare']])],
-  },
-  {
-    path: 'guide',
-    summary: GUIDE.intro[0],
-    customBody: () => {
-      const sections = GUIDE.groups.flatMap((g) => g.sections.map((id) => ({ id, group: g.title, ...GUIDE.sections[id] })));
-      return wrap(`
-        <nav style="margin-bottom: 1.5rem; font-size: 0.875rem;">${a('/', 'Home')} &gt; <span style="color: #6B7280;">Product guide</span></nav>
-        <h1 style="font-size: 2.25rem; font-weight: 800; color: #0D1117; margin-bottom: 1rem;">${escHtml(SEO_PAGES.guide.h1)}</h1>
-        ${GUIDE.intro.map((t) => p(escHtml(t))).join('')}
-        ${h2(escHtml(GUIDE.quickStart.title))}
-        ${p(escHtml(GUIDE.quickStart.lead))}
-        <ol style="padding-left: 1.25rem; line-height: 1.8; color: #374151;">${GUIDE.quickStart.steps.map((s) => `<li><strong>${escHtml(s.name)}.</strong> ${escHtml(fill(s.text))}</li>`).join('')}</ol>
-        ${sections.map((s) => `
-        <section id="${s.id}">
-          ${h2(escHtml(s.title))}
-          <p style="font-size: 0.85rem; color: #6B7280;">${escHtml(s.where)}</p>
-          ${p(escHtml(fill(s.lead)))}
-          <ol style="padding-left: 1.25rem; line-height: 1.8; color: #374151;">${s.steps.map((st) => `<li>${escHtml(fill(st))}</li>`).join('')}</ol>
-          ${s.images.map((img) => `<figure style="margin: 1rem 0;"><img src="${img.src}" alt="${escHtml(img.alt)}" width="1440" height="900" loading="lazy" style="max-width: 100%; height: auto;" /><figcaption style="font-size: 0.85rem; color: #6B7280;">${escHtml(img.caption)}</figcaption></figure>`).join('')}
-          ${s.tips.length ? ul(s.tips.map((t) => escHtml(fill(t)))) : ''}
-        </section>`).join('')}
-        ${h2('Questions people ask while setting up')}
-        ${GUIDE.faqs.map((f) => `<h3 style="font-size: 1.1rem; font-weight: 700; margin-top: 1rem;">${escHtml(f.q)}</h3>${p(escHtml(fill(f.a)))}`).join('')}
-        ${navLinks()}
-      `);
-    },
-    jsonLd: () => [
-      {
-        '@type': 'HowTo',
-        name: GUIDE.quickStart.title,
-        description: GUIDE.intro[0],
-        totalTime: 'PT1H',
-        step: GUIDE.quickStart.steps.map((s, i) => ({ '@type': 'HowToStep', position: i + 1, name: s.name, text: fill(s.text), url: `${SITE}/guide#${s.anchor}` })),
-      },
-      {
-        '@type': 'TechArticle',
-        headline: SEO_PAGES.guide.h1,
-        description: SEO_PAGES.guide.description,
-        dateModified: GUIDE.updated,
-        inLanguage: 'en-IN',
-        image: GUIDE.sections.agents.images.map((img) => `${SITE}${img.src}`),
-        author: { '@id': `${SITE}/#organization` },
-        publisher: { '@id': `${SITE}/#organization` },
-      },
-      { '@type': 'FAQPage', mainEntity: GUIDE.faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: fill(f.a) } })) },
-      { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE}/` }, { '@type': 'ListItem', position: 2, name: 'Product guide', item: `${SITE}/guide` }] },
-      ORGANIZATION,
-    ],
   },
 ];
 
