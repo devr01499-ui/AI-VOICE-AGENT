@@ -281,7 +281,7 @@ export default function Pricing({ setPage, isDashboard }: PricingProps) {
               </div>
               <p className="text-sm font-sans">
                 <span className="font-mono font-bold text-2xl mr-2">{formatInr(testPlan.price)}</span>
-                one-time · {testPlan.minutes.toLocaleString('en-IN')} minutes, valid {PLAN_VALIDITY_DAYS} days · all premium (Enterprise) features and limits · 1 local +91 number (after KYC)
+                one-time · {testPlan.minutes.toLocaleString('en-IN')} minutes, valid {PLAN_VALIDITY_DAYS} days · all premium (Enterprise) features and limits · 1 number from your own carrier account
               </p>
             </div>
             <button
@@ -300,7 +300,7 @@ export default function Pricing({ setPage, isDashboard }: PricingProps) {
             const featured = plan.key === 'growth';
             const features = [
               `${plan.minutes.toLocaleString('en-IN')} calling minutes, valid ${PLAN_VALIDITY_DAYS} days (one-time, no auto-renewal)`,
-              '1 local +91 phone number included (after KYC)',
+              'Use 1 +91 number from your own carrier account',
               plan.maxConcurrentCalls === 1 ? 'One call at a time' : `Up to ${plan.maxConcurrentCalls} simultaneous calls`,
               `${plan.kbDocuments.toLocaleString('en-IN')} knowledge-base documents`,
               `${plan.calendars} connected calendar${plan.calendars === 1 ? '' : 's'} · ${plan.bookingsPerMonth.toLocaleString('en-IN')} bookings / month`,

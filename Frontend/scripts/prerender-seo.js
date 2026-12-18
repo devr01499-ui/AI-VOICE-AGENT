@@ -101,7 +101,7 @@ const SOFTWARE = {
   url: SITE,
   description: `AI voice agents that answer and place phone calls for Indian businesses in ${LANGUAGES}: appointment booking, COD order confirmation, payment reminders, lead qualification and customer support.`,
   publisher: { '@id': `${SITE}/#organization` },
-  offers: PLANS.map((p) => ({ '@type': 'Offer', name: `${p.name} plan`, price: String(p.price), priceCurrency: 'INR', description: `${p.minutes.toLocaleString('en-IN')} calling minutes valid ${VALIDITY_DAYS} days, one-time payment, one local +91 number after KYC, ${callsAtOnce(p.concurrency)}` })),
+  offers: PLANS.map((p) => ({ '@type': 'Offer', name: `${p.name} plan`, price: String(p.price), priceCurrency: 'INR', description: `${p.minutes.toLocaleString('en-IN')} calling minutes valid ${VALIDITY_DAYS} days, one-time payment, use your own +91 number from your carrier account, ${callsAtOnce(p.concurrency)}` })),
 };
 
 const a = (href, text) => `<a href="${href}" style="color: #059669; font-weight: 600;">${text}</a>`;
@@ -127,7 +127,7 @@ const inlineMd = (text) => escHtml(fill(text))
   .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, t, href) => a(href, t));
 const tableHtml = (head, rows) => `<table style="width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.95rem;"><thead><tr>${head.map((h) => `<th scope="col" style="text-align: left; border-bottom: 2px solid #D1D5DB; padding: 0.5rem;">${escHtml(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => (i === 0 ? `<th scope="row" style="text-align: left; border-bottom: 1px solid #E5E7EB; padding: 0.5rem;">${inlineMd(c)}</th>` : `<td style="border-bottom: 1px solid #E5E7EB; padding: 0.5rem;">${inlineMd(c)}</td>`)).join('')}</tr>`).join('')}</tbody></table>`;
 const PLAN_TABLE_HTML = () => tableHtml(['Plan', 'Price', 'Minutes', 'Effective price per minute'], PLANS.map((pl) => [pl.name, inr(pl.price), pl.minutes.toLocaleString('en-IN'), `₹${(Math.round((pl.price / pl.minutes) * 100) / 100).toFixed(2)}`]));
-const ctaHtml = () => `<section style="background: #121212; color: #FFFFFF; padding: 1.5rem; margin-top: 2rem;"><p style="font-size: 1.25rem; font-weight: 700; margin: 0 0 0.5rem;">Build your first agent free</p><p style="margin: 0 0 1rem;">Create an account, pick a template and chat with your agent in the browser. Real calls start when you buy a plan, ${escHtml(FACTS.lowestPlan)}, with a local +91 number after KYC.</p><a href="/signup" style="color: #34D399; font-weight: 700;">Create free account</a> · <a href="/pricing" style="color: #34D399; font-weight: 700;">See pricing</a></section>`;
+const ctaHtml = () => `<section style="background: #121212; color: #FFFFFF; padding: 1.5rem; margin-top: 2rem;"><p style="font-size: 1.25rem; font-weight: 700; margin: 0 0 0.5rem;">Build your first agent free</p><p style="margin: 0 0 1rem;">Create an account, pick a template and chat with your agent in the browser. Real calls start when you buy a plan, ${escHtml(FACTS.lowestPlan)}, on your own +91 number from your carrier account.</p><a href="/signup" style="color: #34D399; font-weight: 700;">Create free account</a> · <a href="/pricing" style="color: #34D399; font-weight: 700;">See pricing</a></section>`;
 /** The blocks of a content page, the same ones pages/ContentPage.tsx renders. */
 const renderBlocks = (blocks) => blocks.map((b) => {
   if (b.h2) return h2(escHtml(b.h2));
@@ -168,7 +168,7 @@ const corePages = [
         `${a('/use-cases/realestate', 'Real estate')}: calling new enquiries and qualifying buyers.`,
       ])}
       ${h2('Pricing')}
-      ${p(`One-time minute plans, valid ${VALIDITY_DAYS} days, with no subscription and no per-service fees. Each plan includes one local +91 number after KYC.`)}
+      ${p(`One-time minute plans, valid ${VALIDITY_DAYS} days, with no subscription and no separate speech or AI fees. You connect your own +91 number from your carrier account, which bills its call charges directly.`)}
       ${planList()}
       ${h2('Getting started')}
       ${p(`Creating an account and building agents is free, and you can chat with your agent before you pay. The ${a('/guide', 'product guide')} shows every step with screenshots.`)}
@@ -178,15 +178,15 @@ const corePages = [
   },
   {
     path: 'pricing',
-    summary: `One-time minute plans valid ${VALIDITY_DAYS} days: ${FACTS.plans}. Each plan includes one local +91 number after KYC, speech, AI and telephony in the minute price, and no auto-renewal.`,
+    summary: `One-time minute plans valid ${VALIDITY_DAYS} days: ${FACTS.plans}. Speech and AI are in the minute price, your own +91 number connects from your carrier account (which bills its call charges), and nothing renews automatically.`,
     customBody: () => wrap(`
       <h1 style="font-size: 2.25rem; font-weight: 800; color: #0D1117; margin-bottom: 1rem;">${escHtml(SEO_PAGES.pricing.h1)}</h1>
-      ${p(`Every plan is a one-time pack of calling minutes, valid ${VALIDITY_DAYS} days. Speech, AI and telephony are all in the minute price, and there is no subscription, overage or separate per-service fee.`)}
+      ${p(`Every plan is a one-time pack of calling minutes, valid ${VALIDITY_DAYS} days. Speech and AI are in the minute price, and there is no subscription or overage. Your carrier account bills its call charges and number rental directly.`)}
       ${planList()}
       ${h2('How minutes are counted')}
       ${p('Each answered call uses its started minutes, with a minimum of one minute: a 1 minute 35 second call uses 2 minutes. Calls that are never answered use nothing.')}
       ${h2('What every plan includes')}
-      ${ul(['One local +91 business number after KYC', `${LANGUAGES}`, 'Prompt studio, visual flow builder and 17 agent templates', 'Knowledge base, batch campaigns, call recording (off by default) and analytics', 'REST API, signed webhooks and Google Calendar booking'])}
+      ${ul(['Use your own +91 number from your carrier account', `${LANGUAGES}`, 'Prompt studio, visual flow builder and 17 agent templates', 'Knowledge base, batch campaigns, call recording (off by default) and analytics', 'REST API, signed webhooks and Google Calendar booking'])}
       ${p(`A plan ends when its minutes are used up or after ${VALIDITY_DAYS} days, whichever comes first. Your number is kept for ${GRACE_DAYS} days after that so you can renew. GST is shown on your invoice.`)}
       ${h2('Pricing questions')}
       <h3 style="font-size: 1.1rem; font-weight: 700; margin-top: 1rem;">Can I try Claritiy Voice before I pay?</h3>
@@ -264,7 +264,7 @@ const corePages = [
         '<strong>Lead qualification</strong>: call new enquiries, ask your qualifying questions and label the result.',
       ])}
       ${h2('Pricing')}
-      ${p(`One-time minute plans valid ${VALIDITY_DAYS} days, each with a local +91 number after KYC:`)}
+      ${p(`One-time minute plans valid ${VALIDITY_DAYS} days, on your own +91 number from your carrier account:`)}
       ${planList()}
       ${h2('Questions')}
       <h3 style="font-size: 1.1rem; font-weight: 700; margin-top: 1rem;">How long does it take to set up?</h3>
@@ -290,7 +290,7 @@ const corePages = [
           pricing: `One-time minute packs, valid ${VALIDITY_DAYS} days. No monthly subscription or auto-renewal.`,
           entry: `${inr(LOWEST.price)} for ${LOWEST.minutes.toLocaleString('en-IN')} minutes (${LOWEST.name}).`,
           perMinute: `₹${Math.min(...RATES).toFixed(2)}–₹${Math.max(...RATES).toFixed(2)} per minute effective, by plan (${PLANS.map((pl) => `${pl.name} ${inr(pl.price)}`).join(', ')}). GST shown on the invoice.`,
-          included: 'Speech recognition, AI and voice in one price. One local +91 number included after KYC.',
+          included: 'Speech recognition, AI and voice in one price. Use your own +91 number from your carrier account.',
           free: 'No free call minutes. Creating an account and building agents is free; calls need a plan.',
           concurrency: `${callsAtOnce(Math.max(...PLANS.map((pl) => pl.concurrency))).replace(/^./, (c) => c.toUpperCase())} per account.`,
           languages: `${LANGUAGES}.`,

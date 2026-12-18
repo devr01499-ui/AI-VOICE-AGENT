@@ -14,7 +14,7 @@
       { "name": "Create an agent", "text": "Open Agents and click Create an Agent. Start from one of 17 ready templates (clinic receptionist, COD confirmation, EMI reminder and more) or from a blank page.", "anchor": "agents" },
       { "name": "Write and test the prompt", "text": "Describe how the agent should behave in plain words. Chat with it in Test LLM straight away; once you have a plan, Prompt Coach can tighten the prompt and Test Lab can run practice callers against it.", "anchor": "agent-editor" },
       { "name": "Give it your business knowledge", "text": "Upload your FAQ, price list or policies in Knowledge Base and link them to the agent, so it answers from your documents instead of guessing.", "anchor": "knowledge-base" },
-      { "name": "Choose a plan, complete KYC and get your number", "text": "Buy a plan in Billing ({lowestPlan}). Complete KYC in Settings, then pick your local +91 number in Phone Numbers. One number is included with every plan.", "anchor": "phone-numbers" },
+      { "name": "Choose a plan and connect your number", "text": "Buy a plan in Billing ({lowestPlan}). Then open Phone Numbers, connect your carrier account (its KYC and number rental happen on the carrier side) and choose the +91 number to use.", "anchor": "phone-numbers" },
       { "name": "Connect the number to your agent", "text": "In Calling Config, choose which agent answers inbound calls and which one places outbound calls, then press Test Call.", "anchor": "calling-config" },
       { "name": "Watch the results", "text": "Every call lands in Call History with its transcript. Call Reports labels the outcome, and Analytics shows the trend.", "anchor": "call-history" }
     ]
@@ -114,22 +114,21 @@
       ]
     },
     "phone-numbers": {
-      "title": "Phone Numbers and KYC: get your +91 business number",
-      "where": "Sidebar → Deploy → Phone Numbers, and Settings → KYC & Compliance",
-      "lead": "Every plan includes one local Indian (+91) number. Indian telecom rules require identity verification before a business number can make calls, so KYC comes first.",
+      "title": "Phone Numbers: connect your carrier account and +91 number",
+      "where": "Sidebar → Deploy → Phone Numbers",
+      "lead": "Your +91 number lives on your own carrier account. Indian telecom rules require identity verification before a business number can make calls, so the carrier checks your KYC before it gives you a number.",
       "steps": [
         "Buy a plan in Billing.",
-        "Open Settings → KYC & Compliance. Individuals and sole proprietors verify their PAN and complete Aadhaar verification through DigiLocker; companies verify a company PAN and upload their GST certificate.",
-        "When the documents show as verified, open Phone Numbers and click Buy number to choose your number.",
-        "Assign an agent to the number here or in Calling Config."
+        "Open an account with the supported carrier named on the Phone Numbers page, finish its online KYC, add balance and rent a +91 number there.",
+        "In the carrier's console, copy the Auth ID and Auth Token, then paste them in Phone Numbers and click Connect.",
+        "Pick the number from the list, choose the agent that answers it and click Use this number. You can change agents later in Calling Config."
       ],
       "tips": [
-        "Outbound calls stay blocked until KYC is verified. The KYC page tells you exactly which document is still pending.",
-        "A plan lasts {validity} days, or until its minutes run out. Your number is kept for {grace} days after the plan ends, so renew within that time to keep it."
+        "Your carrier bills call charges and number rental from its own balance. Keep it topped up: the dashboard warns you when it runs low.",
+        "A plan lasts {validity} days, or until its minutes run out. Your number stays on your carrier account either way; we never release it."
       ],
       "images": [
-        { "src": "/guide/phone-numbers.webp", "alt": "Phone Numbers page showing an active +91 number in Pune assigned to the dental receptionist agent", "caption": "Phone Numbers: your number, its region, the agent that uses it, and a quick Call button." },
-        { "src": "/guide/settings-kyc.webp", "alt": "KYC and Regulatory Compliance page with PAN verification, GST certificate upload and Aadhaar verification through DigiLocker", "caption": "KYC & Compliance: verify PAN, Aadhaar (DigiLocker) or GST before your number can call out." }
+        { "src": "/guide/phone-numbers.webp", "alt": "Phone Numbers page showing an active +91 number in Pune assigned to the dental receptionist agent", "caption": "Phone Numbers: your number, its region, the agent that uses it, and a quick Call button." }
       ]
     },
     "calling-config": {
@@ -313,7 +312,7 @@
         "Your minutes are added as soon as the payment is confirmed. GST is shown on your invoice."
       ],
       "tips": [
-        "Every plan includes speech, AI and telephony in the minute price; nothing is billed separately.",
+        "Every plan includes speech and AI in the minute price. Your own carrier account bills its call charges and number rental directly.",
         "When your minutes or validity run low, the dashboard tells you, so a campaign never stops by surprise."
       ],
       "images": [
@@ -345,7 +344,7 @@
     { "q": "Can I try it before paying?", "a": "Yes. Creating an account and building agents is free, and Test LLM lets you chat with an agent on any account. Real phone calls, Test Lab and Prompt Coach start when you buy a plan, {lowestPlan}." },
     { "q": "Which languages can the agent speak?", "a": "English, Hindi, Bengali, Kannada, Malayalam, Gujarati and Tamil. With automatic detection the agent answers in the caller's language and handles Hinglish naturally." },
     { "q": "How are calls billed?", "a": "Per started minute of each answered call, with a minimum of one minute. Calls that are never answered use no minutes. Plans are one-time packs: {plans}." },
-    { "q": "Why do I need KYC?", "a": "Indian telecom rules require a verified identity before a business number can place calls. You verify PAN and Aadhaar (through DigiLocker), or a company PAN and GST certificate, in Settings → KYC & Compliance." },
+    { "q": "Who does the KYC for my number?", "a": "Your carrier. Indian telecom rules require a verified identity before a business number can place calls, so the carrier where you open your account checks your documents before it gives you a +91 number. Claritiy Voice does not collect KYC documents." },
     { "q": "Is call recording legal, and is it on by default?", "a": "Recording is off by default. When you switch it on for an agent, the agent tells callers at the start of the call that it is being recorded, and recordings are deleted after 90 days at the latest, or sooner if you set a shorter retention period." },
     { "q": "Can the AI transfer a call to a human?", "a": "Yes, on every paid plan. Add a transfer step with your team's number; the agent tells the caller it is connecting them and the call rings your team. If nobody answers, the caller hears a short message and you get a call-back notification. You can also transfer a live call from Live Monitoring." },
     { "q": "Can the agent send WhatsApp messages?", "a": "Yes, approved templates from your own WhatsApp Business number, only after the caller agrees on the call. Connect WhatsApp in Integrations. Claritiy does not send SMS." }

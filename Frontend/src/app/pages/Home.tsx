@@ -135,7 +135,7 @@ function BentoCapabilitySection({ setPage }: { setPage: (p: Page) => void }) {
     },
     {
       title: "Real-Time Telephony",
-      desc: "Calls run on our carrier partners' phone networks with real-time audio streaming, on the local +91 number included with your plan.",
+      desc: "Calls run on our carrier partners' phone networks with real-time audio streaming, on the +91 number from your own carrier account.",
       icon: Phone,
     },
     {
@@ -264,7 +264,7 @@ function ComparisonSection({ setPage }: { setPage: (p: Page) => void }) {
     { feature: "Multilingual Support", claritiy: "✅ 7 Languages + Auto-Detect", vapi: "✅ Limited", legacy: "⚠️ Per hire" },
     { feature: "Concurrent Calls", claritiy: `✅ ${concurrencyText(plans)}`, vapi: "⚠️ Rate limited", legacy: "❌ Team capacity" },
     { feature: "RAG Knowledge Base", claritiy: "✅ Built-in", vapi: "⚠️ Manual setup", legacy: "❌ Scripts only" },
-    { feature: "Indian +91 Number", claritiy: "✅ Included after KYC", vapi: "⚠️ Bought separately", legacy: "⚠️ Your own lines" },
+    { feature: "Indian +91 Number", claritiy: "✅ Your own number, connected in minutes", vapi: "⚠️ Bought separately", legacy: "⚠️ Your own lines" },
     { feature: "Pricing Model", claritiy: "✅ All-inclusive minute plans", vapi: "❌ Each service billed separately", legacy: "❌ Salary per caller" },
     { feature: "Setup Time", claritiy: "✅ Same day", vapi: "⚠️ Days of engineering", legacy: "❌ Weeks of hiring" },
   ];
@@ -337,7 +337,7 @@ function FinalCTA({ setPage }: { setPage: (p: Page) => void }) {
                 Build Your First AI Voice Agent Today
               </h2>
               <p className="text-[#262523] text-sm sm:text-base leading-relaxed font-sans">
-                No engineering team and no calling floor. Pick a template, write what the agent should do, and chat with it before you pay. Real calls start with a plan from ₹3,799, with a +91 number included.
+                No engineering team and no calling floor. Pick a template, write what the agent should do, and chat with it before you pay. Real calls start with a plan from ₹3,799, on the +91 number from your own carrier account.
               </p>
               <div className="flex flex-wrap gap-3">
                 <button
@@ -581,7 +581,7 @@ function GridSteps() {
   const steps = [
     { n: "01", title: "Configure Your AI Agent", desc: "Name your agent, pick a voice persona, set language mode, and define the conversation goal.", icon: Bot },
     { n: "02", title: "Upload Knowledge Base", desc: "Add your FAQ, price list or policies as PDF, TXT, CSV or Markdown, or a web page. The agent answers from them instead of guessing.", icon: Database },
-    { n: "03", title: "Connect Phone Number", desc: "Every plan includes a local +91 number after KYC. Choose which agent answers it and which one calls out.", icon: Phone },
+    { n: "03", title: "Connect Phone Number", desc: "Connect your carrier account and pick your +91 number. Choose which agent answers it and which one calls out.", icon: Phone },
     { n: "04", title: "Launch & Monitor", desc: "Go live. Follow calls as they happen, read transcripts, check outcomes and improve the agent from the dashboard.", icon: BarChart3 },
   ];
 

@@ -173,7 +173,7 @@ const TAGLINES: { pre: string; hl: string; post: string }[] = [
   { pre: "Never miss a ", hl: "customer call", post: " again." },
   { pre: "Speaks ", hl: "Hindi, English", post: " and 5 more Indian languages." },
   { pre: "Books appointments. Confirms ", hl: "COD orders.", post: " Sends reminders." },
-  { pre: "Your own ", hl: "+91 number", post: ", ready after KYC." },
+  { pre: "Your own ", hl: "+91 number", post: ", from your own carrier account." },
   { pre: "Every call ", hl: "transcribed and summarised.", post: "" },
 ];
 
@@ -419,9 +419,9 @@ function HdGeometricalArchitectureDiagram({ onStart }: { onStart: () => void }) 
       id: 3,
       title: "Your +91 Business Number",
       badge: "Included With Every Plan",
-      desc: "Every plan includes one local +91 number after KYC. Answer inbound calls and place outbound calls and campaigns from it.",
+      desc: "Connect your carrier account and use your own local +91 number. Answer inbound calls and place outbound calls and campaigns from it.",
       icon: Phone,
-      stats: { primary: "+91", label: "Local Number", detail: "After KYC" }
+      stats: { primary: "+91", label: "Local Number", detail: "Your own carrier" }
     },
     {
       id: 4,

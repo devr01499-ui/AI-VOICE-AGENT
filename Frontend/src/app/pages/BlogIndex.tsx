@@ -59,7 +59,7 @@ Real people talk over each other. A good agent stops talking when the caller spe
 Watch for separate charges for speech, AI tokens and telephony. Claritiy Voice sells one-time minute packs that include all three, and bills each answered call per started minute. Unanswered calls cost nothing.
 
 ### 5. Do you get an Indian business number?
-Check whether a +91 number is included and what KYC is needed. Every Claritiy Voice plan includes one local +91 number after KYC.
+Check whether a +91 number is included and what KYC is needed. On Claritiy Voice you connect your own +91 number from your carrier account, which handles its KYC.
 
 ### 6. What about compliance?
 Look for recording that is off by default with a spoken notice, data retention you control, and an opt-out list that campaigns skip. Calling hours, DND scrubbing and DLT registration usually stay your responsibility.
@@ -80,7 +80,7 @@ You should be able to build an agent and talk to it before you commit. On Clarit
     featured: false,
     excerpt: "What you pay for in an AI phone call, how per-minute billing works, what unanswered calls cost, and how to estimate the minutes your business needs.",
     nonTechSummary: "One price per minute covers the phone line, the AI and the platform. Only answered calls use minutes, and building and testing an agent is free.",
-    techSummary: "Each answered call is billed per started minute (minimum one); unanswered, busy and failed calls use nothing. Plans are one-time minute packs with a +91 number after KYC.",
+    techSummary: "Each answered call is billed per started minute (minimum one); unanswered, busy and failed calls use nothing. Plans are one-time minute packs; you use your own +91 number from your carrier account.",
     content: `What you pay for in an AI phone call, how per-minute billing works and how to estimate your minutes. Read the full guide.`
   },
   {

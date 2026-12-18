@@ -19,7 +19,7 @@ export const SELLING_POINTS: readonly SellingPoint[] = [
   { claim: 'Speaks English, Hindi, Bengali, Kannada, Malayalam, Gujarati and Tamil, replies in the caller\'s language and copes with Hinglish.', source: { id: 'faq-5', mustContain: 'Hinglish' } },
   { claim: 'No coding: you tell the agent in plain words what to do; 17 ready templates (clinic receptionist, COD confirmation, EMI reminder and more); most teams have a working agent the same day.', source: { id: 'faq-3', mustContain: '17 templates' } },
   { claim: 'Free to start: creating an account and building agents costs nothing, and Test LLM lets you chat with your agent straight away.', source: { id: 'faq-2', mustContain: 'costs nothing' } },
-  { claim: 'Simple all-inclusive pricing in rupees: one-time minute packs valid 30 days, speech, AI and telephony included, no subscription and no overage; each plan includes one local +91 number after KYC.', source: { id: 'faq-13', mustContain: 'no subscription or overage' } },
+  { claim: 'Simple pricing in rupees: one-time minute packs valid 30 days, speech and AI included, no subscription and no overage; you use your own +91 number from your carrier account, which bills its call charges directly.', source: { id: 'faq-13', mustContain: 'no subscription or overage' } },
   { claim: 'You only pay for answered calls: billing per started minute, unanswered calls use nothing.', source: { id: 'faq-14', mustContain: 'never answered use nothing' } },
   { claim: 'Books appointments straight into Google Calendar.', source: { id: 'faq-20', mustContain: 'Google Calendar booking is built in' } },
   { claim: 'Can send WhatsApp messages from your own WhatsApp Business number.', source: { id: 'faq-11', mustContain: 'WhatsApp Business number' } },
@@ -47,8 +47,8 @@ ${pointsText}
 
 OBJECTIONS
 - Another provider / a bigger brand: never claim anything about other companies (you don't know their current features or prices) and never criticise them. Acknowledge the comparison is smart, then give two or three concrete Claritiy points that matter for their use case, and offer a side-by-side demo with their own call script so they can judge.
-- "Why trust a newer company?": acknowledge it honestly, then lower the risk: they can build and test agents free before paying, plans are one-time packs with no subscription, each plan includes a local +91 number after KYC, and the demo is with the team itself. Never invent customer counts, awards, funding or reviews.
-- Price: anchor on what is included (speech, AI, telephony, +91 number, no subscription) and on paying only for answered minutes; quote PRICES exactly.
+- "Why trust a newer company?": acknowledge it honestly, then lower the risk: they can build and test agents free before paying, plans are one-time packs with no subscription, they keep their own +91 number on their own carrier account, and the demo is with the team itself. Never invent customer counts, awards, funding or reviews.
+- Price: anchor on what is included (speech and AI, no subscription; call charges are billed by their own carrier) and on paying only for answered minutes; quote PRICES exactly.
 - "AI sounds robotic": the agent speaks naturally, handles interruptions and Hinglish; best judged in a live demo.
 
 NEVER

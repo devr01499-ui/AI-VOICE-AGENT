@@ -182,7 +182,7 @@ export default function Guide({ setPage }: GuideProps) {
           <section className="bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] p-8 sm:p-10 space-y-4">
             <h2 className="text-2xl sm:text-3xl font-normal sm:font-medium tracking-tight">Build your first agent today</h2>
             <p className="text-[#262523] leading-relaxed max-w-2xl">
-              Creating an account and building agents is free. When you are ready for real calls, plans start {FACTS.lowestPlan}, with a local +91 number included.
+              Creating an account and building agents is free. When you are ready for real calls, plans start {FACTS.lowestPlan}, and you connect the +91 number on your own carrier account.
             </p>
             <div className="flex flex-wrap gap-3">
               <button onClick={() => setPage("dashboard")} className="btn-primary uppercase font-mono text-xs tracking-wider px-6 py-3">

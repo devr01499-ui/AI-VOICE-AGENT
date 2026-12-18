@@ -3,9 +3,9 @@
 > Claritiy Voice is an AI voice agent platform for Indian businesses. Its AI agents answer and place real phone calls in English, Hindi, Bengali, Kannada, Malayalam, Gujarati and Tamil (plus automatic language detection, Hinglish included) on the business's own +91 number: appointment booking, cash-on-delivery (COD) order confirmation, EMI and payment reminders, lead qualification and customer support.
 
 ## Key facts
-- Pricing (INR, one-time minute plans valid 30 days, no subscription, no auto-renewal, no overage): Startup ₹3,799 for 750 minutes; Growth ₹10,799 for 2,865 minutes; Enterprise ₹30,799 for 10,000 minutes. Speech, AI and telephony are included in the minute price.
+- Pricing (INR, one-time minute plans valid 30 days, no subscription, no auto-renewal, no overage): Startup ₹3,799 for 750 minutes; Growth ₹10,799 for 2,865 minutes; Enterprise ₹30,799 for 10,000 minutes. Speech and AI are included in the minute price; call charges and number rental are billed by the customer's own carrier.
 - Billing: each answered call uses its started minutes, minimum one minute. Unanswered calls use no minutes. A plan ends when its minutes are used up or after 30 days, whichever comes first.
-- Phone numbers: every plan includes one local Indian (+91) number after KYC. The number is released 5 days after the plan ends unless a new plan is bought. Bring-your-own carrier or SIP trunk is not available.
+- Phone numbers: customers connect their own account with a supported carrier in the dashboard and use their own local Indian (+91) number on it. The carrier handles KYC for the number and bills its rental and call charges directly. Claritiy Voice never releases a customer's own number. One connected number per account.
 - KYC: individuals verify PAN and Aadhaar (via DigiLocker); companies verify a company PAN and GST certificate.
 - Calls at the same time: one call at a time per account on every plan for now (the next call starts when the previous one ends).
 - Voice: a single speech-to-speech AI model with real-time, interruptible replies; 30 male and female voices.

@@ -97,7 +97,7 @@ export default function ContentPage({ slug, setPage }: ContentPageProps) {
     <div className="bg-[#121212] text-white rounded-[2px] p-6 md:p-8 space-y-4">
       <p className="text-xl md:text-2xl font-bold">Build your first agent free</p>
       <p className="text-sm text-[#D1D5DB] leading-relaxed">
-        Create an account, pick a template and chat with your agent in the browser. Real calls start when you buy a plan, {fillContentFacts("{lowestPlan}")}, with a local +91 number after KYC.
+        Create an account, pick a template and chat with your agent in the browser. Real calls start when you buy a plan, {fillContentFacts("{lowestPlan}")}, on your own +91 number from your carrier account.
       </p>
       <div className="flex flex-wrap gap-3">
         <a href="/signup" className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#059669] hover:bg-[#047857] text-white text-sm font-bold rounded-[2px] transition-colors">

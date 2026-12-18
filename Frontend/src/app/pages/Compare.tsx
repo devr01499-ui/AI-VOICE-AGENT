@@ -46,7 +46,7 @@ export default function Compare({ setPage }: { setPage: (p: Page) => void }) {
       perMinute: rates.length
         ? `₹${Math.min(...rates).toFixed(2)}–₹${Math.max(...rates).toFixed(2)} per minute effective, by plan (${byPrice.map((p) => `${p.name} ${formatInr(p.price)}`).join(", ")}). GST shown on the invoice.`
         : "See pricing.",
-      included: "Speech recognition, AI and voice in one price. One local +91 number included after KYC.",
+      included: "Speech recognition, AI and voice in one price. Use your own +91 number from your carrier account.",
       free: "No free call minutes. Creating an account and building agents is free; calls need a plan.",
       concurrency: `${concurrencyText(plans)}.`,
       languages: OUR_LANGUAGES,
@@ -165,7 +165,7 @@ export default function Compare({ setPage }: { setPage: (p: Page) => void }) {
             <ul className="list-disc pl-5 space-y-2 text-sm leading-relaxed">
               <li>Prices in rupees, paid once per minute pack: no monthly platform fee and no dollar billing.</li>
               <li>One price covers speech recognition, AI and voice; Vapi, Retell AI and ElevenLabs list the AI model, voice or telephony as separate charges.</li>
-              <li>A local +91 number is included with every plan after KYC.</li>
+              <li>You use your own +91 number from your carrier account, which bills its call charges directly.</li>
             </ul>
           </div>
           <div className="bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] p-6 space-y-3">
