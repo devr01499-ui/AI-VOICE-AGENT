@@ -31,7 +31,8 @@ export function Aurora({ className = "" }: { className?: string }) {
     <div aria-hidden className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`}>
       {blob("w-[620px] h-[620px] -top-60 -left-40 bg-[#059669]/35", [0, 120, -40], [0, 60, 120], 18)}
       {blob("w-[520px] h-[520px] top-10 right-[-180px] bg-[#0D9488]/30", [0, -100, 40], [0, 80, -40], 22)}
-      {blob("w-[460px] h-[460px] bottom-[-220px] left-[30%] bg-[#F59E0B]/[0.16]", [0, 80, -80], [0, -60, 0], 26)}
+      {blob("w-[380px] h-[380px] top-[38%] right-[8%] bg-[#EA580C]/[0.18]", [0, -60, 30], [0, 50, -30], 20)}
+      {blob("w-[460px] h-[460px] bottom-[-220px] left-[30%] bg-[#F97316]/[0.22]", [0, 80, -80], [0, -60, 0], 26)}
     </div>
   );
 }
@@ -58,7 +59,7 @@ function VoiceDock() {
         >
           {isPlaying && (
             <svg className="absolute -inset-1 w-14 h-14 -rotate-90" viewBox="0 0 56 56" aria-hidden>
-              <circle cx="28" cy="28" r="26" fill="none" stroke="#34D399" strokeWidth="2.5" strokeDasharray={`${2 * Math.PI * 26}`} strokeDashoffset={`${2 * Math.PI * 26 * (1 - progress)}`} strokeLinecap="round" />
+              <circle cx="28" cy="28" r="26" fill="none" stroke="#FB923C" strokeWidth="2.5" strokeDasharray={`${2 * Math.PI * 26}`} strokeDashoffset={`${2 * Math.PI * 26 * (1 - progress)}`} strokeLinecap="round" />
             </svg>
           )}
           {isPlaying ? <Pause className="w-5 h-5" fill="currentColor" /> : <Play className="w-5 h-5 ml-0.5" fill="currentColor" />}
@@ -98,7 +99,7 @@ function FloatTag({ icon: Icon, children, className, delay }: { icon: typeof Lan
       transition={{ opacity: { delay, duration: 0.6 }, y: { delay, duration: 6, repeat: Infinity, ease: "easeInOut" } }}
       className={`absolute hidden sm:flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] backdrop-blur-md px-3.5 py-2 text-xs text-white/80 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.6)] ${className}`}
     >
-      <Icon className="w-3.5 h-3.5 text-[#6EE7B7]" />
+      <Icon className="w-3.5 h-3.5 text-[#FDBA74]" />
       {children}
     </motion.div>
   );
@@ -119,7 +120,7 @@ export default function AuroraHero({ setPage }: { setPage: (p: Page) => void }) 
       <div className="relative w-full max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-6 items-center">
         <div className="lg:col-span-7 text-center lg:text-left">
           <motion.p {...rise(0)} className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] pl-1.5 pr-3.5 py-1.5 text-xs text-white/70">
-            <span className="rounded-full bg-[#34D399]/15 text-[#6EE7B7] px-2 py-0.5 font-medium">Hinglish</span>
+            <span className="rounded-full bg-[#F97316]/15 text-[#FDBA74] px-2 py-0.5 font-medium">Hinglish</span>
             Talks the way your callers talk
           </motion.p>
           <motion.h1 {...rise(0.08)} className={`mt-6 text-white text-[2.7rem] leading-[1] sm:text-7xl lg:text-[4.9rem] font-medium tracking-[-0.02em] ${DISPLAY}`}>

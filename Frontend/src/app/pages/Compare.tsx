@@ -67,9 +67,9 @@ export default function Compare({ setPage }: { setPage: (p: Page) => void }) {
       {p.sources.map((s) => (
         <li key={s.url}>
           {s.url.startsWith("/") ? (
-            <a href={s.url} onClick={(e) => go(e, "pricing")} className="text-xs font-semibold text-[#059669] underline underline-offset-2 hover:text-[#047857]">{s.label}</a>
+            <a href={s.url} onClick={(e) => go(e, "pricing")} className="text-xs font-semibold text-[color:var(--pa-accent,#059669)] underline underline-offset-2 hover:text-[color:var(--pa-accent,#047857)]">{s.label}</a>
           ) : (
-            <a href={s.url} target="_blank" rel="nofollow noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-[#059669] underline underline-offset-2 hover:text-[#047857] break-all">
+            <a href={s.url} target="_blank" rel="nofollow noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-[color:var(--pa-accent,#059669)] underline underline-offset-2 hover:text-[color:var(--pa-accent,#047857)] break-all">
               {s.label} <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
             </a>
           )}
@@ -81,16 +81,16 @@ export default function Compare({ setPage }: { setPage: (p: Page) => void }) {
   const all = [ours, ...COMPETITORS];
 
   return (
-    <div className="min-h-screen bg-[#E5E3DC] text-[#262523] pt-28 pb-20 px-4 sm:px-6 font-sans" data-testid="compare-page">
+    <div className="min-h-screen bg-[color:var(--pa-page,#E5E3DC)] text-[color:var(--pa-body,#262523)] pt-28 pb-20 px-4 sm:px-6 font-sans" data-testid="compare-page">
       <div className="max-w-6xl mx-auto space-y-10">
         <header className="space-y-4">
-          <p className="text-[11px] font-mono font-bold uppercase tracking-widest text-[#059669]">Compare</p>
-          <h1 className="text-3xl md:text-5xl font-medium text-[#121212] tracking-tight leading-[1.1]">{SEO.compare.h1}</h1>
+          <p className="text-[11px] font-mono font-bold uppercase tracking-widest text-[color:var(--pa-accent,#059669)]">Compare</p>
+          <h1 className="text-3xl md:text-5xl font-medium text-[color:var(--pa-ink,#121212)] tracking-tight leading-[1.1]">{SEO.compare.h1}</h1>
           <p className="text-base md:text-lg leading-relaxed max-w-3xl">
             Pricing and features of ten AI voice agent platforms, side by side with Claritiy Voice. Every competitor figure is copied
             from that company's own website, with the page linked, and was checked on <strong>{DATA.checkedOnText}</strong>.
           </p>
-          <p className="text-sm leading-relaxed max-w-3xl text-[#5E5D57]">
+          <p className="text-sm leading-relaxed max-w-3xl text-[color:var(--pa-mute,#5E5D57)]">
             Prices are shown in the currency each company publishes ($ or ₹); we do not convert them. Many platforms charge
             separately for the AI model, voice or phone line, so read "What the price covers" before comparing per-minute figures.
             Prices change: follow the source links for the current numbers.
@@ -98,10 +98,10 @@ export default function Compare({ setPage }: { setPage: (p: Page) => void }) {
         </header>
 
         <section aria-labelledby="glance" className="space-y-4">
-          <h2 id="glance" className="text-2xl font-bold text-[#121212]">At a glance</h2>
-          <div className="overflow-x-auto border border-[#CBC8BE] rounded-[2px] bg-[#EBE9E2]">
+          <h2 id="glance" className="text-2xl font-bold text-[color:var(--pa-ink,#121212)]">At a glance</h2>
+          <div className="overflow-x-auto border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] bg-[color:var(--pa-card,#EBE9E2)]">
             <table className="w-full min-w-[760px] text-sm text-left" data-testid="compare-table">
-              <thead className="bg-[#DFDCD4] text-[#121212]">
+              <thead className="bg-[color:var(--pa-card2,#DFDCD4)] text-[color:var(--pa-ink,#121212)]">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-bold">Platform</th>
                   <th scope="col" className="px-4 py-3 font-bold">Per-minute price</th>
@@ -111,10 +111,10 @@ export default function Compare({ setPage }: { setPage: (p: Page) => void }) {
               </thead>
               <tbody>
                 {all.map((p) => (
-                  <tr key={p.id} className={`border-t border-[#CBC8BE] ${p.id === "claritiy" ? "bg-[#DFDCD4]" : ""}`}>
-                    <th scope="row" className="px-4 py-3 font-semibold text-[#121212] align-top whitespace-nowrap">
+                  <tr key={p.id} className={`border-t border-[color:var(--pa-line,#CBC8BE)] ${p.id === "claritiy" ? "bg-[color:var(--pa-card2,#DFDCD4)]" : ""}`}>
+                    <th scope="row" className="px-4 py-3 font-semibold text-[color:var(--pa-ink,#121212)] align-top whitespace-nowrap">
                       {p.name}
-                      <span className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[#5E5D57]">{p.region}</span>
+                      <span className="block text-[10px] font-mono font-bold uppercase tracking-wider text-[color:var(--pa-mute,#5E5D57)]">{p.region}</span>
                     </th>
                     <td className="px-4 py-3 align-top">{p.facts.perMinute}</td>
                     <td className="px-4 py-3 align-top">{p.facts.concurrency}</td>
@@ -127,29 +127,29 @@ export default function Compare({ setPage }: { setPage: (p: Page) => void }) {
         </section>
 
         <section aria-labelledby="details" className="space-y-4">
-          <h2 id="details" className="text-2xl font-bold text-[#121212]">Platform by platform</h2>
+          <h2 id="details" className="text-2xl font-bold text-[color:var(--pa-ink,#121212)]">Platform by platform</h2>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {all.map((p) => (
               <article
                 key={p.id}
                 id={p.id}
                 data-testid={`compare-card-${p.id}`}
-                className={`min-w-0 rounded-[2px] p-5 md:p-6 space-y-4 ${p.id === "claritiy" ? "bg-[#121212] text-white border-2 border-[#121212] lg:col-span-2" : "bg-[#EBE9E2] border border-[#CBC8BE]"}`}
+                className={`min-w-0 rounded-[var(--pa-r-card,2px)] p-5 md:p-6 space-y-4 ${p.id === "claritiy" ? "bg-[color:var(--pa-panel,#121212)] text-white border-2 border-[color:var(--pa-inkline,#121212)] lg:col-span-2" : "bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)]"}`}
               >
                 <div className="flex items-baseline justify-between gap-3 flex-wrap">
-                  <h3 className={`text-xl font-bold ${p.id === "claritiy" ? "text-white" : "text-[#121212]"}`}>{p.name}</h3>
-                  <span className={`text-[10px] font-mono font-bold uppercase tracking-wider ${p.id === "claritiy" ? "text-[#34D399]" : "text-[#5E5D57]"}`}>{p.region}</span>
+                  <h3 className={`text-xl font-bold ${p.id === "claritiy" ? "text-white" : "text-[color:var(--pa-ink,#121212)]"}`}>{p.name}</h3>
+                  <span className={`text-[10px] font-mono font-bold uppercase tracking-wider ${p.id === "claritiy" ? "text-[#34D399]" : "text-[color:var(--pa-mute,#5E5D57)]"}`}>{p.region}</span>
                 </div>
                 <dl className={`grid grid-cols-1 sm:grid-cols-[11rem_1fr] gap-x-4 gap-y-2 text-sm ${p.id === "claritiy" ? "lg:grid-cols-[11rem_1fr_11rem_1fr]" : ""}`}>
                   {ROWS.map((r) => (
                     <div key={r.key} className="contents">
-                      <dt className={`font-semibold ${p.id === "claritiy" ? "text-[#D1D5DB]" : "text-[#121212]"}`}>{r.label}</dt>
+                      <dt className={`font-semibold ${p.id === "claritiy" ? "text-[color:var(--pa-faint,#D1D5DB)]" : "text-[color:var(--pa-ink,#121212)]"}`}>{r.label}</dt>
                       <dd className="min-w-0 break-words mb-2 sm:mb-0">{p.facts[r.key]}</dd>
                     </div>
                   ))}
                 </dl>
-                <div className={`pt-3 border-t ${p.id === "claritiy" ? "border-white/20" : "border-[#CBC8BE]"}`}>
-                  <p className={`text-[11px] font-mono font-bold uppercase tracking-wider mb-1 ${p.id === "claritiy" ? "text-[#D1D5DB]" : "text-[#5E5D57]"}`}>
+                <div className={`pt-3 border-t ${p.id === "claritiy" ? "border-white/20" : "border-[color:var(--pa-line,#CBC8BE)]"}`}>
+                  <p className={`text-[11px] font-mono font-bold uppercase tracking-wider mb-1 ${p.id === "claritiy" ? "text-[color:var(--pa-faint,#D1D5DB)]" : "text-[color:var(--pa-mute,#5E5D57)]"}`}>
                     {p.id === "claritiy" ? "Source" : `Sources (read ${DATA.checkedOnText})`}
                   </p>
                   {sourceLinks(p)}
@@ -160,16 +160,16 @@ export default function Compare({ setPage }: { setPage: (p: Page) => void }) {
         </section>
 
         <section aria-labelledby="honest" className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] p-6 space-y-3">
-            <h2 id="honest" className="text-xl font-bold text-[#121212]">Where Claritiy Voice fits</h2>
+          <div className="bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-6 space-y-3">
+            <h2 id="honest" className="text-xl font-bold text-[color:var(--pa-ink,#121212)]">Where Claritiy Voice fits</h2>
             <ul className="list-disc pl-5 space-y-2 text-sm leading-relaxed">
               <li>Prices in rupees, paid once per minute pack: no monthly platform fee and no dollar billing.</li>
               <li>One price covers speech recognition, AI and voice; Vapi, Retell AI and ElevenLabs list the AI model, voice or telephony as separate charges.</li>
               <li>You use your own +91 number from your carrier account, which bills its call charges directly.</li>
             </ul>
           </div>
-          <div className="bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] p-6 space-y-3">
-            <h2 className="text-xl font-bold text-[#121212]">Where others are ahead today</h2>
+          <div className="bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-6 space-y-3">
+            <h2 className="text-xl font-bold text-[color:var(--pa-ink,#121212)]">Where others are ahead today</h2>
             <ul className="list-disc pl-5 space-y-2 text-sm leading-relaxed">
               <li>Most platforms here run several calls at the same time; Claritiy Voice plans run {concurrencyText(plans).toLowerCase()}.</li>
               <li>Most list third-party security certifications such as SOC 2 or ISO 27001; Claritiy Voice has not published one yet.</li>
@@ -178,7 +178,7 @@ export default function Compare({ setPage }: { setPage: (p: Page) => void }) {
           </div>
         </section>
 
-        <section className="text-xs leading-relaxed text-[#5E5D57] space-y-2 border-t border-[#CBC8BE] pt-6" data-testid="compare-disclaimer">
+        <section className="text-xs leading-relaxed text-[color:var(--pa-mute,#5E5D57)] space-y-2 border-t border-[color:var(--pa-line,#CBC8BE)] pt-6" data-testid="compare-disclaimer">
           <p>
             Company and product names are trademarks of their owners. Claritiy Voice is not affiliated with, endorsed by or sponsored by
             any company on this page. The figures were copied from each company's public website on {DATA.checkedOnText} and are
@@ -187,19 +187,19 @@ export default function Compare({ setPage }: { setPage: (p: Page) => void }) {
           </p>
           <p>
             Spotted something out of date or wrong?{" "}
-            <a href="/contact" onClick={(e) => go(e, "contact")} className="font-semibold text-[#059669] underline underline-offset-2">Tell us</a>{" "}
+            <a href="/contact" onClick={(e) => go(e, "contact")} className="font-semibold text-[color:var(--pa-accent,#059669)] underline underline-offset-2">Tell us</a>{" "}
             and we will correct it.
           </p>
         </section>
 
-        <div className="bg-[#121212] text-white rounded-[2px] p-6 md:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div className="bg-[color:var(--pa-panel,#121212)] text-white rounded-[var(--pa-r-card,2px)] p-6 md:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="space-y-1">
             <p className="text-xl md:text-2xl font-bold">See the full plan details</p>
-            <p className="text-sm text-[#D1D5DB]">
+            <p className="text-sm text-[color:var(--pa-faint,#D1D5DB)]">
               {lowest ? `Plans from ${formatInr(lowest.price)} for ${lowest.minutes.toLocaleString("en-IN")} minutes, valid ${PLAN_VALIDITY_DAYS} days.` : "One-time minute plans in INR."}
             </p>
           </div>
-          <a href="/pricing" onClick={(e) => go(e, "pricing")} className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#059669] hover:bg-[#047857] text-white text-sm font-bold rounded-[2px] transition-colors self-start md:self-auto">
+          <a href="/pricing" onClick={(e) => go(e, "pricing")} className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#059669] hover:bg-[#047857] text-white text-sm font-bold rounded-[var(--pa-r-btn,2px)] transition-colors self-start md:self-auto">
             View pricing <ArrowRight className="w-4 h-4" />
           </a>
         </div>

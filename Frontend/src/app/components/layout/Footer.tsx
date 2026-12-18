@@ -49,6 +49,7 @@ const DARK_VARS = {
   "--f-ink": "#FFFFFF", "--f-body": "rgba(255,255,255,0.62)", "--f-mute": "rgba(255,255,255,0.42)",
   "--f-line": "rgba(255,255,255,0.08)", "--f-hover": "rgba(255,255,255,0.08)", "--f-bg": "#050807",
   "--f-card": "rgba(255,255,255,0.04)", "--f-solid": "#34D399",
+  "--f-cta": "#FFFFFF", "--f-cta-hover": "#ECFDF5", "--f-on-cta": "#04110B",
 } as React.CSSProperties;
 
 export default function Footer({ setPage, hideCta = false, dark = false }: FooterProps) {
@@ -92,7 +93,7 @@ export default function Footer({ setPage, hideCta = false, dark = false }: Foote
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto relative z-10">
             <button
               onClick={() => navigate("dashboard")}
-              className="px-6 py-3.5 bg-[var(--f-solid,#121212)] hover:bg-black text-white font-mono text-xs uppercase tracking-wider rounded-[2px] transition-colors flex items-center justify-center gap-2"
+              className="px-6 py-3.5 bg-[var(--f-cta,#121212)] hover:bg-[var(--f-cta-hover,#000)] text-[var(--f-on-cta,#fff)] font-mono text-xs uppercase tracking-wider rounded-[2px] transition-colors flex items-center justify-center gap-2"
             >
               Create a Free Account <ArrowRight className="w-4 h-4" />
             </button>

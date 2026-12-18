@@ -16,7 +16,7 @@ const H4 = ({ children }: { children: ReactNode }) => (
   <h4 className="font-sora text-lg font-bold text-ink mt-4 mb-2">{children}</h4>
 );
 const Code = ({ children }: { children: ReactNode }) => (
-  <code className="text-xs bg-slate-100 px-1 py-0.5 rounded break-all">{children}</code>
+  <code className="text-xs bg-[color:var(--pa-card2,#F1F5F9)] px-1 py-0.5 rounded break-all">{children}</code>
 );
 const A = ({ href, children }: { href: string; children: ReactNode }) => {
   const external = href.startsWith('http');
@@ -69,20 +69,20 @@ const PROVIDERS: Array<[string, string, string]> = [
   ['Google Fonts and Fontshare', 'Website fonts (they receive your IP address when the fonts load)', 'Global'],
 ];
 
-const cell = 'p-2 border border-[#CBC8BE]';
+const cell = 'p-2 border border-[color:var(--pa-line,#CBC8BE)]';
 
 export default function Privacy() {
   return (
-    <div className="pt-32 px-6 max-w-4xl mx-auto pb-32 bg-[#E5E3DC] min-h-screen text-[#262523] font-sans">
+    <div className="pt-32 px-6 max-w-4xl mx-auto pb-32 bg-[color:var(--pa-page,#E5E3DC)] min-h-screen text-[color:var(--pa-body,#262523)] font-sans">
       <div className="space-y-4 mb-12">
-        <span className="text-xs font-bold text-[#121212] uppercase tracking-wider bg-[#DFDCD4] border border-[#CBC8BE] px-3 py-1 rounded-[2px] font-mono">
+        <span className="text-xs font-bold text-[color:var(--pa-ink,#121212)] uppercase tracking-wider bg-[color:var(--pa-card2,#DFDCD4)] border border-[color:var(--pa-line,#CBC8BE)] px-3 py-1 rounded-[var(--pa-r-chip,2px)] font-mono">
           PRIVACY POLICY
         </span>
-        <h1 className="text-4xl md:text-5xl font-extrabold text-[#121212] leading-tight">Privacy Policy</h1>
-        <p className="text-xs font-bold text-[#5E5D57] font-mono">Last Updated: December 18, 2026</p>
+        <h1 className="text-4xl md:text-5xl font-extrabold text-[color:var(--pa-ink,#121212)] leading-tight">Privacy Policy</h1>
+        <p className="text-xs font-bold text-[color:var(--pa-mute,#5E5D57)] font-mono">Last Updated: December 18, 2026</p>
       </div>
 
-      <div className="prose prose-lg text-[#262523] text-sm md:text-base leading-relaxed space-y-6 bg-[#EBE9E2] border border-[#CBC8BE] p-6 md:p-12 rounded-[2px] break-words">
+      <div className="prose prose-lg text-[color:var(--pa-body,#262523)] text-sm md:text-base leading-relaxed space-y-6 bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] p-6 md:p-12 rounded-[var(--pa-r-card,2px)] break-words">
         <p>
           This Privacy Policy explains how Claritiy Voice Solutions (&quot;Claritiy Voice&quot;, &quot;we&quot;, &quot;us&quot; or &quot;our&quot;) collects, uses, shares and protects personal data when you visit www.claritiy.com, create or use an account on our AI voice agent platform, talk to our website assistant, or otherwise contact us (together, the &quot;Services&quot;).
         </p>
@@ -90,8 +90,8 @@ export default function Privacy() {
           It is written to meet India&apos;s Digital Personal Data Protection Act, 2023 and the Digital Personal Data Protection Rules, 2025 (together, the &quot;DPDP Act&quot;) and the Information Technology Act, 2000 and its rules, and, for people there, the EU and UK General Data Protection Regulation (&quot;GDPR&quot;) and California privacy law (CCPA/CPRA). Where a law that applies to you gives you more protection than this policy, that law applies.
         </p>
 
-        <div className="bg-[#DFDCD4] border border-[#CBC8BE] rounded-[2px] p-5 space-y-2 not-prose text-sm">
-          <p className="font-bold text-[#121212]">In short</p>
+        <div className="bg-[color:var(--pa-card2,#DFDCD4)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-5 space-y-2 not-prose text-sm">
+          <p className="font-bold text-[color:var(--pa-ink,#121212)]">In short</p>
           <ul className="list-disc pl-5 space-y-1">
             <li>We collect only what we need to run your account, your AI agents and your billing.</li>
             <li>We do not sell personal data, we do not show ads, and our website uses no advertising or analytics trackers.</li>
@@ -102,7 +102,7 @@ export default function Privacy() {
         </div>
 
         <nav aria-label="Contents" className="not-prose text-sm">
-          <p className="font-bold text-[#121212] mb-2">Contents</p>
+          <p className="font-bold text-[color:var(--pa-ink,#121212)] mb-2">Contents</p>
           <ol className="grid sm:grid-cols-2 gap-x-6 gap-y-1">
             {CONTENTS.map(([id, label]) => (
               <li key={id}><a href={`#${id}`} className="text-mint-primary hover:underline">{label}</a></li>
@@ -194,8 +194,8 @@ export default function Privacy() {
 
         <H2 id="how-we-use">4. Why we use personal data (purposes and legal grounds)</H2>
         <div className="not-prose overflow-x-auto">
-          <table className="w-full min-w-[560px] text-sm border border-[#CBC8BE]">
-            <thead className="bg-[#DFDCD4] text-left">
+          <table className="w-full min-w-[560px] text-sm border border-[color:var(--pa-line,#CBC8BE)]">
+            <thead className="bg-[color:var(--pa-card2,#DFDCD4)] text-left">
               <tr>
                 <th className={cell}>Purpose</th>
                 <th className={cell}>India (DPDP Act)</th>
@@ -232,8 +232,8 @@ export default function Privacy() {
           We do not sell personal data, and we do not share it for cross-context behavioural advertising. We share it only with the service providers below, who process it on our behalf under contracts that require them to protect it and use it only to provide their service to us:
         </p>
         <div className="not-prose overflow-x-auto">
-          <table className="w-full min-w-[560px] text-sm border border-[#CBC8BE]">
-            <thead className="bg-[#DFDCD4] text-left">
+          <table className="w-full min-w-[560px] text-sm border border-[color:var(--pa-line,#CBC8BE)]">
+            <thead className="bg-[color:var(--pa-card2,#DFDCD4)] text-left">
               <tr>
                 <th className={cell}>Provider</th>
                 <th className={cell}>What it does for us</th>

@@ -176,7 +176,7 @@ function Phone({ step }: { step: number }) {
         <div className="absolute top-2.5 left-1/2 -translate-x-1/2 w-24 h-6 rounded-full bg-black" />
         <div className="relative px-5 pt-14">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#34D399] via-[#2DD4BF] to-[#FBBF24]" />
+            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#34D399] via-[#2DD4BF] to-[#FB923C]" />
             <div className="flex-1 min-w-0">
               <p className="text-sm text-white font-medium">Lotus Dental Clinic</p>
               <p className="text-[11px] text-white/45">Example call</p>
@@ -193,7 +193,7 @@ function Phone({ step }: { step: number }) {
         </div>
         <div className="absolute bottom-6 left-0 right-0 flex justify-center gap-1.5" aria-hidden>
           {STEPS.map((_, k) => (
-            <span key={k} className={`h-1 rounded-full transition-all duration-500 ${k === step ? "w-6 bg-[#34D399]" : "w-1.5 bg-white/20"}`} />
+            <span key={k} className={`h-1 rounded-full transition-all duration-500 ${k === step ? "w-6 bg-[#FB923C]" : "w-1.5 bg-white/20"}`} />
           ))}
         </div>
       </div>
@@ -224,11 +224,11 @@ export default function CallStory() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
         <ol className="relative">
           <span aria-hidden className="hidden lg:block absolute left-[15px] top-2 bottom-2 w-px bg-white/10" />
-          <motion.span aria-hidden className="hidden lg:block absolute left-[15px] top-2 w-px bg-gradient-to-b from-[#34D399] to-[#FBBF24] origin-top" animate={{ height: `${(step / (STEPS.length - 1)) * 100}%` }} transition={{ duration: 0.5 }} />
+          <motion.span aria-hidden className="hidden lg:block absolute left-[15px] top-2 w-px bg-gradient-to-b from-[#34D399] to-[#FB923C] origin-top" animate={{ height: `${(step / (STEPS.length - 1)) * 100}%` }} transition={{ duration: 0.5 }} />
           {STEPS.map((s, k) => (
             <li key={s.title} ref={(el) => { refs.current[k] = el; }} data-step={k} className="relative lg:min-h-[62vh] flex lg:items-center pb-12 lg:pb-0">
               <div className="flex gap-5 w-full">
-                <span className={`relative z-10 mt-1 w-8 h-8 flex-shrink-0 rounded-full flex items-center justify-center text-xs transition-colors duration-500 ${k <= step ? "bg-[#34D399] text-[#04110B]" : "bg-[#0B1410] border border-white/15 text-white/50"}`}>{k + 1}</span>
+                <span className={`relative z-10 mt-1 w-8 h-8 flex-shrink-0 rounded-full flex items-center justify-center text-xs transition-colors duration-500 ${k === step ? "bg-[#F97316] text-white shadow-[0_0_24px_rgba(249,115,22,0.6)]" : k < step ? "bg-[#34D399] text-[#04110B]" : "bg-[#0B1410] border border-white/15 text-white/50"}`}>{k + 1}</span>
                 <div className="flex-1 min-w-0">
                   <h3 className={`text-2xl sm:text-[2rem] leading-tight font-medium transition-colors duration-500 ${DISPLAY} ${k === step ? "text-white" : "text-white lg:text-white/45"}`}>{s.title}</h3>
                   <p className={`mt-3 text-base leading-relaxed max-w-md transition-colors duration-500 ${k === step ? "text-white/65" : "text-white/65 lg:text-white/45"}`}>{s.body}</p>

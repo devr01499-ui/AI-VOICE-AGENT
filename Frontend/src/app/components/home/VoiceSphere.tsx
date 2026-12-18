@@ -77,11 +77,11 @@ export default function VoiceSphere({ level, className = "", points = 1400 }: {
         const px = cx + x1 * d * R * persp * 1.25;
         const py = cy + y2 * d * R * persp * 1.25;
         const s = 0.7 + depth * 1.9 + energy * depth * 1.4;
-        // Emerald at the top, saffron toward the bottom; the back is dimmer.
+        // Emerald at the top, orange toward the bottom; the back is dimmer.
         const k = (y0 + 1) / 2;
-        const rC = Math.round(52 + (251 - 52) * (1 - k) * 0.55);
-        const gC = Math.round(211 + (191 - 211) * (1 - k) * 0.55);
-        const bC = Math.round(153 + (36 - 153) * (1 - k) * 0.55);
+        const rC = Math.round(52 + (251 - 52) * (1 - k) * 0.85);
+        const gC = Math.round(211 + (146 - 211) * (1 - k) * 0.85);
+        const bC = Math.round(153 + (60 - 153) * (1 - k) * 0.85);
         g.fillStyle = `rgba(${rC},${gC},${bC},${0.15 + depth * 0.8})`;
         g.fillRect(px - s / 2, py - s / 2, s, s);
       }

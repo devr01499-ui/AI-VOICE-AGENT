@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { motion, useScroll } from "motion/react";
 import AuroraHero from "../components/home/AuroraHero";
 import CallStory from "../components/home/CallStory";
@@ -14,7 +13,7 @@ const GRAIN = "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/
 
 function ScrollProgress() {
   const { scrollYProgress } = useScroll();
-  return <motion.div className="fixed top-0 left-0 right-0 h-[2px] z-[999] origin-left bg-gradient-to-r from-[#34D399] via-[#2DD4BF] to-[#FBBF24]" style={{ scaleX: scrollYProgress }} />;
+  return <motion.div className="fixed top-0 left-0 right-0 h-[2px] z-[999] origin-left bg-gradient-to-r from-[#34D399] via-[#2DD4BF] to-[#FB923C]" style={{ scaleX: scrollYProgress }} />;
 }
 
 // Home page, "Aurora" design (2026-12-18). A dark page with one shared voice player: the sphere in the
@@ -22,12 +21,6 @@ function ScrollProgress() {
 // (docs/COMPLIANCE_NOTES.md); examples are labelled as examples, and there are no customer logos or
 // quotes we cannot show.
 export default function Home({ setPage }: HomeProps) {
-  // index.html marks <html> on "/" so the loading splash is dark; keep the mark only while home is shown,
-  // so a later loading splash for a light page stays light.
-  useEffect(() => {
-    document.documentElement.classList.add("cv-dark-home");
-    return () => document.documentElement.classList.remove("cv-dark-home");
-  }, []);
   return (
     <VoicePlayerProvider>
       {/* -mt-20 cancels the shared page wrapper's pt-20 (App.tsx): the hero runs under the see-through navbar. */}

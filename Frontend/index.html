@@ -28,12 +28,13 @@
       .cv-splash__bar::after { content: ''; display: block; width: 40%; height: 100%; border-radius: 999px; background: #059669; animation: cv-splash-slide 1.1s ease-in-out infinite; }
       @keyframes cv-splash-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
       @media (prefers-reduced-motion: reduce) { .cv-splash__bar::after { animation: none; width: 100%; opacity: 0.5; } }
-      /* The home page is dark: its splash is dark too, so the first paint does not flash light. */
+      /* The public website is dark: its splash is dark too, so the first paint does not flash light.
+         The dashboard and sign-in addresses keep the light splash (same list as APP_PREFIXES in lib/routes.ts). */
       html.cv-dark-home, html.cv-dark-home body, html.cv-dark-home .cv-splash { background: #050807; }
       html.cv-dark-home .cv-splash__word { color: #FFFFFF; }
       html.cv-dark-home .cv-splash__word span { color: #34D399; }
     </style>
-    <script>if (location.pathname === "/") document.documentElement.classList.add("cv-dark-home");</script>
+    <script>if (!/^\/(dashboard|compliance|settings|login|signup|register|auth|confirm)(\/|$)/.test(location.pathname)) document.documentElement.classList.add("cv-dark-home");</script>
     <!-- Without JavaScript the splash would never be removed, so hide it and show the page content. -->
     <noscript><style>.cv-splash { display: none; }</style></noscript>
   </head>

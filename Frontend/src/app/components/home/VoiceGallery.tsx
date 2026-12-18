@@ -9,7 +9,7 @@ type Page = any;
 
 const AVATAR = [
   "from-[#34D399] via-[#10B981] to-[#0F766E]",
-  "from-[#FBBF24] via-[#F59E0B] to-[#B45309]",
+  "from-[#FDBA74] via-[#F97316] to-[#C2410C]",
   "from-[#2DD4BF] via-[#0EA5E9] to-[#1E3A8A]",
   "from-[#F9A8D4] via-[#F472B6] to-[#9D174D]",
 ];

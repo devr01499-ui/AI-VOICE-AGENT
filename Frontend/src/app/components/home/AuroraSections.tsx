@@ -8,7 +8,7 @@ import LazyLottie from "../animation/LazyLottie";
 import { pulseRingsLottie } from "./homeLotties";
 import VoiceSphere from "./VoiceSphere";
 import { useVoicePlayer } from "./voicePlayer";
-import { ACCENT_TEXT, BTN_GHOST, BTN_PRIMARY, DISPLAY, Eyebrow, GLASS, Reveal, SectionHead, useInView } from "./ui";
+import { ACCENT_TEXT, ORANGE_TEXT, BTN_GHOST, BTN_PRIMARY, DISPLAY, Eyebrow, GLASS, Reveal, SectionHead, useInView } from "./ui";
 import { effectiveRate, formatInr, PLAN_VALIDITY_DAYS, usePublicPlans } from "../../lib/plans";
 import { API_BASE } from "../../api";
 
@@ -24,7 +24,7 @@ function Spotlight({ children, className = "" }: { children: ReactNode; classNam
   };
   return (
     <div onMouseMove={move} className={`group relative overflow-hidden ${GLASS} ${className}`}>
-      <div aria-hidden className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-[radial-gradient(380px_circle_at_var(--x)_var(--y),rgba(52,211,153,0.13),transparent_60%)]" />
+      <div aria-hidden className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-[radial-gradient(380px_circle_at_var(--x)_var(--y),rgba(249,115,22,0.14),transparent_60%)]" />
       <div className="relative h-full">{children}</div>
     </div>
   );
@@ -48,8 +48,8 @@ export function UseCases({ setPage }: { setPage: (p: Page) => void }) {
           <Reveal key={it.title} delay={(k % 3) * 0.06} className={it.wide ? "md:col-span-2" : ""}>
             <Spotlight className="p-6 sm:p-7 h-full min-h-[200px] flex flex-col">
               <div className="flex items-center justify-between">
-                <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#34D399]/25 to-[#34D399]/5 border border-[#34D399]/20 flex items-center justify-center">
-                  <it.icon className="w-5 h-5 text-[#6EE7B7]" />
+                <span className={`w-11 h-11 rounded-2xl border flex items-center justify-center ${k % 2 ? "bg-gradient-to-br from-[#F97316]/25 to-[#F97316]/5 border-[#F97316]/25" : "bg-gradient-to-br from-[#34D399]/25 to-[#34D399]/5 border-[#34D399]/20"}`}>
+                  <it.icon className={`w-5 h-5 ${k % 2 ? "text-[#FDBA74]" : "text-[#6EE7B7]"}`} />
                 </span>
                 <span className="text-[11px] rounded-full border border-white/10 px-2.5 py-1 text-white/50">{it.tag}</span>
               </div>
@@ -112,7 +112,7 @@ export function Campaigns() {
     return () => clearInterval(id);
   }, [inView, reduced]);
   const rows = Array.from({ length: 5 }, (_, i) => CAMPAIGN_ROWS[(offset + i) % CAMPAIGN_ROWS.length]);
-  const tone = { ok: "text-[#6EE7B7] bg-[#34D399]/10", retry: "text-[#FCD34D] bg-[#FBBF24]/10", skip: "text-white/50 bg-white/[0.06]", warn: "text-[#FDA4AF] bg-[#FB7185]/10" };
+  const tone = { ok: "text-[#6EE7B7] bg-[#34D399]/10", retry: "text-[#FDBA74] bg-[#F97316]/10", skip: "text-white/50 bg-white/[0.06]", warn: "text-[#FDA4AF] bg-[#FB7185]/10" };
   return (
     <section className="py-16 lg:py-24 px-5 sm:px-6 lg:px-8 max-w-7xl mx-auto">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
@@ -155,7 +155,7 @@ export function Campaigns() {
               ))}
             </div>
             <div className="mt-5 h-2 rounded-full bg-white/[0.06] overflow-hidden">
-              <div className="h-full rounded-full bg-gradient-to-r from-[#34D399] via-[#2DD4BF] to-[#FBBF24] transition-[width] duration-300" style={{ width: `${pct}%` }} />
+              <div className="h-full rounded-full bg-gradient-to-r from-[#34D399] via-[#2DD4BF] to-[#FB923C] transition-[width] duration-300" style={{ width: `${pct}%` }} />
             </div>
             <p className="mt-2 text-xs text-white/40">{pct}% called</p>
             <ul className="mt-5 space-y-1.5 min-h-[230px]">
@@ -218,7 +218,7 @@ export function OneModel({ setPage }: { setPage: (p: Page) => void }) {
             <div className="flex flex-col items-center gap-2 text-xs text-white/50"><Mic className="w-5 h-5 text-white/70" />Caller</div>
             <div className="relative w-32 h-32 flex items-center justify-center">
               <LazyLottie animationData={RINGS} loop autoplay className="absolute -inset-8" />
-              <div className="relative w-20 h-20 rounded-full bg-gradient-to-br from-[#34D399] via-[#2DD4BF] to-[#FBBF24] shadow-[0_0_60px_rgba(52,211,153,0.55)] flex items-center justify-center">
+              <div className="relative w-20 h-20 rounded-full bg-gradient-to-br from-[#34D399] via-[#2DD4BF] to-[#FB923C] shadow-[0_0_60px_rgba(52,211,153,0.55)] flex items-center justify-center">
                 <AudioLines className="w-8 h-8 text-[#04110B]" />
               </div>
             </div>
@@ -330,7 +330,7 @@ export function ThreeSteps() {
         {steps.map(([t, b], k) => (
           <Reveal key={t} delay={k * 0.08}>
             <Spotlight className="p-7 h-full">
-              <span className={`text-6xl ${DISPLAY} ${ACCENT_TEXT}`}>{k + 1}</span>
+              <span className={`text-6xl ${DISPLAY} ${k === 1 ? ORANGE_TEXT : ACCENT_TEXT}`}>{k + 1}</span>
               <h3 className={`mt-6 text-2xl text-white font-medium ${DISPLAY}`}>{t}</h3>
               <p className="mt-2 text-sm leading-relaxed text-white/55">{b}</p>
             </Spotlight>
@@ -389,13 +389,13 @@ export function Pricing({ setPage }: { setPage: (p: Page) => void }) {
         {plans.map((p, k) => {
           const hi = k === 1;
           return (
-            <Reveal key={p.key} delay={k * 0.08} className={`relative rounded-3xl p-px ${hi ? "bg-gradient-to-b from-[#34D399] via-[#2DD4BF]/50 to-[#FBBF24]/40" : "bg-white/[0.08]"}`}>
+            <Reveal key={p.key} delay={k * 0.08} className={`relative rounded-3xl p-px ${hi ? "bg-gradient-to-b from-[#34D399] via-[#2DD4BF]/50 to-[#FB923C]/40" : "bg-white/[0.08]"}`}>
               <div className={`h-full rounded-[23px] p-6 sm:p-7 flex flex-col ${hi ? "bg-[#06120D]" : "bg-[#070C0A]"}`}>
                 <div className="flex items-center justify-between">
                   <h3 className={`text-xl text-white font-medium ${DISPLAY}`}>{p.name}</h3>
                   <span className="text-[11px] rounded-full px-2.5 py-1 border border-white/10 text-white/55">{p.tag}</span>
                 </div>
-                <p className={`mt-6 text-5xl text-white tracking-tight ${DISPLAY}`}>{formatInr(p.price)}</p>
+                <p className={`mt-6 text-5xl tracking-tight ${DISPLAY} ${hi ? ORANGE_TEXT : "text-white"}`}>{formatInr(p.price)}</p>
                 <p className="mt-2 text-sm text-white/50">{p.minutes.toLocaleString("en-IN")} minutes · about ₹{effectiveRate(p)} a minute</p>
                 <p className="mt-5 text-sm leading-relaxed text-white/60 flex-1">{p.description}</p>
                 <button type="button" onClick={() => setPage("pricing")} className={`mt-7 ${hi ? BTN_PRIMARY : BTN_GHOST}`}>
@@ -467,6 +467,8 @@ export function FinalCta({ setPage }: { setPage: (p: Page) => void }) {
           <VoiceSphere level={level} points={1100} />
         </div>
         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(60%_50%_at_50%_0%,rgba(6,16,12,0.9),transparent)]" />
+        <div aria-hidden className="absolute -top-40 -right-40 w-[520px] h-[520px] rounded-full bg-[#F97316]/[0.14] blur-[120px]" />
+        <div aria-hidden className="absolute -top-40 -left-40 w-[460px] h-[460px] rounded-full bg-[#10B981]/[0.12] blur-[120px]" />
         <div className="relative max-w-3xl mx-auto px-6 pt-20 pb-64 sm:pt-28 sm:pb-80 text-center">
           <Eyebrow>Start today</Eyebrow>
           <h2 className={`mt-6 text-white text-5xl sm:text-7xl font-medium tracking-[-0.02em] leading-[0.98] ${DISPLAY}`}>

@@ -172,19 +172,19 @@ export default function VoiceAIIndex({ setPage, initialTopicId }: VoiceAIIndexPr
   };
 
   return (
-    <div className="min-h-screen bg-[#E5E3DC] relative overflow-hidden flex flex-col font-sans">
+    <div className="min-h-screen bg-[color:var(--pa-page,#E5E3DC)] relative overflow-hidden flex flex-col font-sans">
       {/* Navbar overlay specifically for the book view */}
-      <div className="relative z-20 flex justify-between items-center px-8 py-4 bg-[#DFDCD4] border-b border-[#CBC8BE]">
+      <div className="relative z-20 flex justify-between items-center px-8 py-4 bg-[color:var(--pa-card2,#DFDCD4)] border-b border-[color:var(--pa-line,#CBC8BE)]">
         <button
           onClick={() => {
             window.history.pushState({}, "", "/");
             setPage("home");
           }}
-          className="inline-flex items-center gap-2 text-xs font-mono font-bold text-[#121212] uppercase tracking-wider hover:underline transition-colors"
+          className="inline-flex items-center gap-2 text-xs font-mono font-bold text-[color:var(--pa-ink,#121212)] uppercase tracking-wider hover:underline transition-colors"
         >
           <ArrowLeft className="w-4 h-4" /> Exit Book
         </button>
-        <div className="text-[#5E5D57] text-xs font-mono tracking-widest uppercase">
+        <div className="text-[color:var(--pa-mute,#5E5D57)] text-xs font-mono tracking-widest uppercase">
           Claritiy Voice Architecture Index (2026)
         </div>
       </div>
@@ -193,19 +193,19 @@ export default function VoiceAIIndex({ setPage, initialTopicId }: VoiceAIIndexPr
       <div className="relative z-10 flex-1 w-full max-w-7xl mx-auto px-4 py-8 md:py-12 flex items-center justify-center">
         
         {/* The Open Book */}
-        <div className="w-full h-[80vh] md:h-[85vh] bg-[#FDFBF7] rounded-sm md:rounded-lg shadow-[0_35px_60px_-15px_rgba(0,0,0,0.5),inset_0_0_80px_rgba(0,0,0,0.05)] flex flex-col md:flex-row relative overflow-hidden">
+        <div className="w-full h-[80vh] md:h-[85vh] bg-[color:var(--pa-card,#FDFBF7)] rounded-sm md:rounded-lg shadow-[0_35px_60px_-15px_rgba(0,0,0,0.5),inset_0_0_80px_rgba(0,0,0,0.05)] flex flex-col md:flex-row relative overflow-hidden">
           
           {/* Book Spine Shadow Overlay */}
           <div className="hidden md:block absolute left-1/2 top-0 bottom-0 w-12 -ml-6 bg-gradient-to-r from-transparent via-black/10 to-transparent pointer-events-none z-30" />
           <div className="hidden md:block absolute left-1/2 top-0 bottom-0 w-[1px] bg-black/10 pointer-events-none z-30" />
           
           {/* ── LEFT PAGE: Table of Contents ── */}
-          <div className="w-full md:w-1/2 h-full border-b md:border-b-0 md:border-r border-[#EADEC9] bg-[#FDFBF7] flex flex-col relative">
+          <div className="w-full md:w-1/2 h-full border-b md:border-b-0 md:border-r border-[#EADEC9] bg-[color:var(--pa-card,#FDFBF7)] flex flex-col relative">
             {/* Paper Texture */}
             <div className="absolute inset-0 opacity-30 mix-blend-multiply pointer-events-none" style={{ backgroundImage: "url('https://www.transparenttextures.com/patterns/cream-paper.png')" }} />
             
             <div className="px-8 py-10 border-b border-[#EADEC9] relative z-10 flex items-center justify-between">
-              <h2 className="text-3xl font-bold text-[#2A2A2A]" style={{ fontFamily: "'Playfair Display', serif" }}>
+              <h2 className="text-3xl font-bold text-[color:var(--pa-body,#2A2A2A)]" style={{ fontFamily: "'Playfair Display', serif" }}>
                 Index
               </h2>
               <div className="relative w-48">
@@ -215,7 +215,7 @@ export default function VoiceAIIndex({ setPage, initialTopicId }: VoiceAIIndexPr
                   placeholder="Search topics..."
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
-                  className="w-full bg-white/50 border border-[#EADEC9] rounded-md pl-8 pr-3 py-1.5 text-xs text-[#2A2A2A] placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#059669] transition-all font-sans"
+                  className="w-full bg-[color:var(--pa-card,rgba(255,255,255,0.5))] border border-[color:var(--pa-line,#EADEC9)] rounded-md pl-8 pr-3 py-1.5 text-xs text-[color:var(--pa-body,#2A2A2A)] placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#059669] transition-all font-sans"
                 />
               </div>
             </div>
@@ -232,10 +232,10 @@ export default function VoiceAIIndex({ setPage, initialTopicId }: VoiceAIIndexPr
                   return (
                     <div key={cIdx} className="space-y-4">
                       <div className="flex items-baseline gap-3">
-                        <span className="text-[#059669] font-bold font-sans text-xs uppercase tracking-widest">
+                        <span className="text-[color:var(--pa-accent,#059669)] font-bold font-sans text-xs uppercase tracking-widest">
                           Chapter {chapterNum}
                         </span>
-                        <h3 className="text-xl font-bold text-[#2A2A2A] border-b border-[#EADEC9] flex-1 pb-1" style={{ fontFamily: "'Playfair Display', serif" }}>
+                        <h3 className="text-xl font-bold text-[color:var(--pa-body,#2A2A2A)] border-b border-[#EADEC9] flex-1 pb-1" style={{ fontFamily: "'Playfair Display', serif" }}>
                           {cat.name}
                         </h3>
                       </div>
@@ -254,10 +254,10 @@ export default function VoiceAIIndex({ setPage, initialTopicId }: VoiceAIIndexPr
                                 e.preventDefault();
                                 goToTopic(flatIndex);
                               }}
-                              className={`group flex items-end justify-between cursor-pointer no-underline ${isActive ? "text-[#059669]" : "text-[#4A4A4A] hover:text-[#059669]"}`}
+                              className={`group flex items-end justify-between cursor-pointer no-underline ${isActive ? "text-[color:var(--pa-accent,#059669)]" : "text-[color:var(--pa-body,#4A4A4A)] hover:text-[color:var(--pa-accent,#059669)]"}`}
                             >
                               <div className="flex items-center gap-3">
-                                <span className={`font-mono text-xs font-semibold ${isActive ? "text-[#059669]" : "text-slate-400"}`}>
+                                <span className={`font-mono text-xs font-semibold ${isActive ? "text-[color:var(--pa-accent,#059669)]" : "text-slate-400"}`}>
                                   {chapterNum}.{tIndex}
                                 </span>
                                 <span className={`text-sm ${isActive ? "font-bold" : "font-medium"} transition-colors`} style={{ fontFamily: isActive ? "'Playfair Display', serif" : "sans-serif" }}>
@@ -279,7 +279,7 @@ export default function VoiceAIIndex({ setPage, initialTopicId }: VoiceAIIndexPr
           </div>
 
           {/* ── RIGHT PAGE: Reading Pane ── */}
-          <div className="w-full md:w-1/2 h-full bg-[#FDFBF7] flex flex-col relative">
+          <div className="w-full md:w-1/2 h-full bg-[color:var(--pa-card,#FDFBF7)] flex flex-col relative">
             {/* Paper Texture */}
             <div className="absolute inset-0 opacity-30 mix-blend-multiply pointer-events-none" style={{ backgroundImage: "url('https://www.transparenttextures.com/patterns/cream-paper.png')" }} />
             
@@ -288,7 +288,7 @@ export default function VoiceAIIndex({ setPage, initialTopicId }: VoiceAIIndexPr
               <span className="text-[10px] font-mono text-slate-400 uppercase tracking-widest font-bold">
                 Chapter {activeTopic.chapNum} — {activeTopic.category}
               </span>
-              <Bookmark className="w-4 h-4 text-[#059669] opacity-50" />
+              <Bookmark className="w-4 h-4 text-[color:var(--pa-accent,#059669)] opacity-50" />
             </div>
 
             <div id="reading-pane" className="flex-1 overflow-y-auto px-10 pb-10 relative z-10 scrollbar-thin scrollbar-thumb-emerald-600/30 scrollbar-track-transparent hover:scrollbar-thumb-emerald-600/50">
@@ -302,35 +302,35 @@ export default function VoiceAIIndex({ setPage, initialTopicId }: VoiceAIIndexPr
                   className="space-y-6"
                 >
                   <div className="space-y-4 mb-8">
-                    <h1 className="text-4xl text-[#1A1A1A] font-bold leading-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
+                    <h1 className="text-4xl text-[color:var(--pa-body,#1A1A1A)] font-bold leading-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
                       <span className="block text-xl text-slate-400 font-normal mb-2" style={{ fontFamily: "'Playfair Display', serif" }}>
                         Topic {activeTopic.chapNum}.{activeTopic.topNum}
                       </span>
                       {activeTopic.title}
                     </h1>
-                    <p className="text-sm text-[#4A4A4A] italic leading-relaxed" style={{ fontFamily: "'Georgia', serif" }}>
+                    <p className="text-sm text-[color:var(--pa-body,#4A4A4A)] italic leading-relaxed" style={{ fontFamily: "'Georgia', serif" }}>
                       {activeTopic.summary}
                     </p>
                   </div>
 
                   {activeTopic.sections.map((sec, sIdx) => (
                     <div key={sIdx} className="space-y-4 mb-8">
-                      <h3 className="text-lg font-bold text-[#2A2A2A] border-b border-[#EADEC9] pb-1" style={{ fontFamily: "'Playfair Display', serif" }}>
+                      <h3 className="text-lg font-bold text-[color:var(--pa-body,#2A2A2A)] border-b border-[#EADEC9] pb-1" style={{ fontFamily: "'Playfair Display', serif" }}>
                         {sec.subtitle}
                       </h3>
                       {sec.paragraphs.map((p, pIdx) => (
-                        <p key={pIdx} className="text-[15px] text-[#333333] leading-[1.8] text-justify" style={{ fontFamily: "'Georgia', serif" }}>
+                        <p key={pIdx} className="text-[15px] text-[color:var(--pa-body,#333333)] leading-[1.8] text-justify" style={{ fontFamily: "'Georgia', serif" }}>
                           {p}
                         </p>
                       ))}
 
                       {sec.code && (
-                        <div className="relative rounded-md bg-[#F4F1EA] border border-[#EADEC9] p-5 my-4 font-mono text-[11px] text-[#2A2A2A] overflow-x-auto shadow-inner">
+                        <div className="relative rounded-md bg-[color:var(--pa-card,#F4F1EA)] border border-[#EADEC9] p-5 my-4 font-mono text-[11px] text-[color:var(--pa-body,#2A2A2A)] overflow-x-auto shadow-inner">
                           <button
                             onClick={() => copyToClipboard(sec.code || "")}
-                            className="absolute right-3 top-3 w-6 h-6 rounded bg-white hover:bg-slate-50 flex items-center justify-center border border-[#EADEC9] transition-colors shadow-sm"
+                            className="absolute right-3 top-3 w-6 h-6 rounded bg-[color:var(--pa-card2,#fff)] hover:bg-[color:var(--pa-card3,#F8FAFC)] flex items-center justify-center border border-[color:var(--pa-line,#EADEC9)] transition-colors shadow-sm"
                           >
-                            {copied ? <Check className="w-3 h-3 text-[#059669]" /> : <Copy className="w-3 h-3 text-slate-500" />}
+                            {copied ? <Check className="w-3 h-3 text-[color:var(--pa-accent,#059669)]" /> : <Copy className="w-3 h-3 text-slate-500" />}
                           </button>
                           <pre>{sec.code}</pre>
                         </div>
@@ -339,7 +339,7 @@ export default function VoiceAIIndex({ setPage, initialTopicId }: VoiceAIIndexPr
                       {sec.bullets && (
                         <ul className="space-y-2.5 pt-2 pl-4">
                           {sec.bullets.map((b, bIdx) => (
-                            <li key={bIdx} className="flex items-start gap-3 text-[14px] text-[#333333] leading-[1.7]" style={{ fontFamily: "'Georgia', serif" }}>
+                            <li key={bIdx} className="flex items-start gap-3 text-[14px] text-[color:var(--pa-body,#333333)] leading-[1.7]" style={{ fontFamily: "'Georgia', serif" }}>
                               <span className="w-1.5 h-1.5 rounded-full bg-[#059669] mt-2 flex-shrink-0 opacity-70" />
                               <span>{b}</span>
                             </li>
@@ -362,13 +362,13 @@ export default function VoiceAIIndex({ setPage, initialTopicId }: VoiceAIIndexPr
             </div>
 
             {/* Bottom Page Footer with Navigation */}
-            <div className="h-20 border-t border-[#EADEC9] flex flex-col justify-center px-10 relative z-10 bg-gradient-to-t from-[#FDFBF7] to-transparent">
+            <div className="h-20 border-t border-[#EADEC9] flex flex-col justify-center px-10 relative z-10 bg-gradient-to-t from-[color:var(--pa-card,#FDFBF7)] to-transparent">
               <div className="flex items-center justify-between w-full">
                 <button
                   onClick={handlePrev}
                   disabled={currentTopicIndex === 0}
                   className={`flex items-center gap-2 text-xs font-bold uppercase tracking-widest transition-all ${
-                    currentTopicIndex === 0 ? "text-slate-300 cursor-not-allowed" : "text-[#059669] hover:text-[#047857]"
+                    currentTopicIndex === 0 ? "text-slate-300 cursor-not-allowed" : "text-[color:var(--pa-accent,#059669)] hover:text-[color:var(--pa-accent,#047857)]"
                   }`}
                 >
                   <ChevronLeft className="w-4 h-4" /> Prev Page
@@ -382,7 +382,7 @@ export default function VoiceAIIndex({ setPage, initialTopicId }: VoiceAIIndexPr
                   onClick={handleNext}
                   disabled={currentTopicIndex === ALL_TOPICS.length - 1}
                   className={`flex items-center gap-2 text-xs font-bold uppercase tracking-widest transition-all ${
-                    currentTopicIndex === ALL_TOPICS.length - 1 ? "text-slate-300 cursor-not-allowed" : "text-[#059669] hover:text-[#047857]"
+                    currentTopicIndex === ALL_TOPICS.length - 1 ? "text-slate-300 cursor-not-allowed" : "text-[color:var(--pa-accent,#059669)] hover:text-[color:var(--pa-accent,#047857)]"
                   }`}
                 >
                   Next Page <ChevronRight className="w-4 h-4" />

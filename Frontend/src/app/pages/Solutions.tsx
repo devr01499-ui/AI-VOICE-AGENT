@@ -516,12 +516,12 @@ POST https://your-system.example.com/claritiy-webhook
   const currentSolution = solutions.find((s) => s.id === activeTab) || solutions[0];
 
   return (
-    <div className="space-y-20 pb-32 pt-28 bg-[#E5E3DC] min-h-screen relative font-sans text-[#121212]">
+    <div className="space-y-20 pb-32 pt-28 bg-[color:var(--pa-page,#E5E3DC)] min-h-screen relative font-sans text-[color:var(--pa-ink,#121212)]">
       
       {/* ── Hero Section ────────────────────────────────────────────────── */}
       <section className="px-6 max-w-5xl mx-auto text-center space-y-6 relative z-10">
         <div className="hatched-strip h-10 w-full mb-8" />
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[2px] bg-[#DFDCD4] border border-[#CBC8BE] text-[#121212] text-xs font-mono uppercase tracking-wider">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[var(--pa-r-card,2px)] bg-[color:var(--pa-card2,#DFDCD4)] border border-[color:var(--pa-line,#CBC8BE)] text-[color:var(--pa-ink,#121212)] text-xs font-mono uppercase tracking-wider">
           <span>|</span>
           <span>Enterprise Industry Solutions & Templates</span>
         </div>
@@ -529,7 +529,7 @@ POST https://your-system.example.com/claritiy-webhook
         <motion.h1 
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
-          className="text-4xl md:text-5xl lg:text-6xl font-normal md:font-medium text-[#121212] tracking-tight leading-[1.08] font-sans"
+          className="text-4xl md:text-5xl lg:text-6xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] tracking-tight leading-[1.08] font-sans"
         >
           Voice AI Engineered For Your Exact Business Operations
         </motion.h1>
@@ -538,43 +538,43 @@ POST https://your-system.example.com/claritiy-webhook
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="text-[#262523] text-base md:text-lg max-w-3xl mx-auto font-sans leading-relaxed"
+          className="text-[color:var(--pa-body,#262523)] text-base md:text-lg max-w-3xl mx-auto font-sans leading-relaxed"
         >
           Missed calls, COD returns and slow lead follow-up all cost money. Explore 15 example templates for Indian businesses, each with the rules it gives the agent, a sample conversation and the data it sends to your systems.
         </motion.p>
 
         {/* Operational Highlights Pill Grid */}
         <div className="pt-4 grid grid-cols-2 md:grid-cols-4 gap-3 max-w-4xl mx-auto">
-          <div className="bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] p-4 text-center">
-            <span className="text-2xl font-bold text-[#121212] font-mono block">30</span>
-            <span className="text-xs text-[#262523] font-mono">AI Voices</span>
+          <div className="bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-4 text-center">
+            <span className="text-2xl font-bold text-[color:var(--pa-ink,#121212)] font-mono block">30</span>
+            <span className="text-xs text-[color:var(--pa-body,#262523)] font-mono">AI Voices</span>
           </div>
-          <div className="bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] p-4 text-center">
-            <span className="text-2xl font-bold text-[#121212] font-mono block">Real-time</span>
-            <span className="text-xs text-[#262523] font-mono">Replies</span>
+          <div className="bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-4 text-center">
+            <span className="text-2xl font-bold text-[color:var(--pa-ink,#121212)] font-mono block">Real-time</span>
+            <span className="text-xs text-[color:var(--pa-body,#262523)] font-mono">Replies</span>
           </div>
-          <div className="bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] p-4 text-center">
-            <span className="text-2xl font-bold text-[#121212] font-mono block">7</span>
-            <span className="text-xs text-[#262523] font-mono">Indian Languages</span>
+          <div className="bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-4 text-center">
+            <span className="text-2xl font-bold text-[color:var(--pa-ink,#121212)] font-mono block">7</span>
+            <span className="text-xs text-[color:var(--pa-body,#262523)] font-mono">Indian Languages</span>
           </div>
-          <div className="bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] p-4 text-center">
-            <span className="text-2xl font-bold text-[#121212] font-mono block">15</span>
-            <span className="text-xs text-[#262523] font-mono">Template Examples</span>
+          <div className="bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-4 text-center">
+            <span className="text-2xl font-bold text-[color:var(--pa-ink,#121212)] font-mono block">15</span>
+            <span className="text-xs text-[color:var(--pa-body,#262523)] font-mono">Template Examples</span>
           </div>
         </div>
       </section>
 
       {/* ── FEATURED: 15 Production Templates Interactive Explorer ────────── */}
       <section className="px-6 max-w-7xl mx-auto relative z-10 space-y-8">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#CBC8BE] pb-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[color:var(--pa-line,#CBC8BE)] pb-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-1.5 text-xs font-mono text-[#121212] uppercase tracking-widest">
+            <div className="inline-flex items-center gap-1.5 text-xs font-mono text-[color:var(--pa-ink,#121212)] uppercase tracking-widest">
               <Bot className="w-4 h-4" /> READY-TO-DEPLOY PRODUCTION TEMPLATES
             </div>
-            <h2 className="text-3xl md:text-4xl font-normal md:font-medium text-[#121212] font-sans tracking-tight">
+            <h2 className="text-3xl md:text-4xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
               Explore Pre-Configured Agent Architectures
             </h2>
-            <p className="text-[#262523] text-sm max-w-2xl font-sans">
+            <p className="text-[color:var(--pa-body,#262523)] text-sm max-w-2xl font-sans">
               Each template contains pre-tested conversational flowgraphs or system prompt guardrails designed for high-stakes business calls.
             </p>
           </div>
@@ -582,7 +582,7 @@ POST https://your-system.example.com/claritiy-webhook
           <div className="flex items-center gap-2">
             <button
               onClick={() => setPage("dashboard")}
-              className="px-5 py-2.5 rounded-[2px] bg-[#121212] hover:bg-black text-white font-mono uppercase tracking-wider text-xs flex items-center gap-2 transition-colors cursor-pointer font-medium"
+              className="px-5 py-2.5 rounded-[var(--pa-r-btn,2px)] bg-[color:var(--pa-solid,#121212)] hover:bg-[color:var(--pa-solid-hover,#000)] text-[color:var(--pa-on-solid,#fff)] font-mono uppercase tracking-wider text-xs flex items-center gap-2 transition-colors cursor-pointer font-medium"
             >
               Open Studio Builder <ArrowRight className="w-3.5 h-3.5" />
             </button>
@@ -595,10 +595,10 @@ POST https://your-system.example.com/claritiy-webhook
             <button
               key={cat}
               onClick={() => setTemplateCategoryFilter(cat)}
-              className={`px-3.5 py-1.5 rounded-[2px] text-xs font-mono uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-[var(--pa-r-btn,2px)] text-xs font-mono uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer ${
                 templateCategoryFilter === cat
-                  ? "bg-[#121212] text-white border border-[#121212]"
-                  : "bg-[#DFDCD4] text-[#121212] hover:bg-[#D5D1C7] border border-[#CBC8BE]"
+                  ? "bg-[color:var(--pa-solid,#121212)] text-[color:var(--pa-on-solid,#fff)] border border-[color:var(--pa-inkline,#121212)]"
+                  : "bg-[color:var(--pa-card2,#DFDCD4)] text-[color:var(--pa-ink,#121212)] hover:bg-[color:var(--pa-card3,#D5D1C7)] border border-[color:var(--pa-line,#CBC8BE)]"
               }`}
             >
               {cat}
@@ -616,25 +616,25 @@ POST https://your-system.example.com/claritiy-webhook
                 <div
                   key={tpl.id}
                   onClick={() => setSelectedTemplate(tpl)}
-                  className={`p-5 rounded-[2px] border transition-all cursor-pointer text-left ${
+                  className={`p-5 rounded-[var(--pa-r-card,2px)] border transition-all cursor-pointer text-left ${
                     isSelected
-                      ? "bg-[#DFDCD4] border-[#121212] ring-1 ring-[#121212] shadow-sm"
-                      : "bg-[#EBE9E2] border-[#CBC8BE] hover:border-[#9C998F]"
+                      ? "bg-[color:var(--pa-card2,#DFDCD4)] border-[color:var(--pa-inkline,#121212)] ring-1 ring-[color:var(--pa-inkline,#121212)] shadow-sm"
+                      : "bg-[color:var(--pa-card,#EBE9E2)] border-[color:var(--pa-line,#CBC8BE)] hover:border-[color:var(--pa-line2,#9C998F)]"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3 mb-2">
-                    <span className="font-medium text-sm text-[#121212] font-sans">{tpl.name}</span>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-[1px] font-bold bg-[#DFDCD4] text-[#121212] border border-[#CBC8BE] flex-shrink-0">
+                    <span className="font-medium text-sm text-[color:var(--pa-ink,#121212)] font-sans">{tpl.name}</span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-[1px] font-bold bg-[color:var(--pa-card2,#DFDCD4)] text-[color:var(--pa-ink,#121212)] border border-[color:var(--pa-line,#CBC8BE)] flex-shrink-0">
                       {tpl.impactMetric}
                     </span>
                   </div>
 
-                  <p className="text-xs text-[#262523] line-clamp-2 leading-relaxed mb-3 font-sans">
+                  <p className="text-xs text-[color:var(--pa-body,#262523)] line-clamp-2 leading-relaxed mb-3 font-sans">
                     {tpl.problemSolved}
                   </p>
 
-                  <div className="flex items-center justify-between text-[11px] font-mono text-[#262523] border-t border-[#CBC8BE] pt-2.5">
-                    <span className="text-[#121212] font-semibold">{tpl.persona.split("•")[0].trim()}</span>
+                  <div className="flex items-center justify-between text-[11px] font-mono text-[color:var(--pa-body,#262523)] border-t border-[color:var(--pa-line,#CBC8BE)] pt-2.5">
+                    <span className="text-[color:var(--pa-ink,#121212)] font-semibold">{tpl.persona.split("•")[0].trim()}</span>
                     <span>{tpl.type}</span>
                   </div>
                 </div>
@@ -643,21 +643,21 @@ POST https://your-system.example.com/claritiy-webhook
           </div>
 
           {/* Right Column: Template Detailed Inspector */}
-          <div className="lg:col-span-7 bg-[#EBE9E2] rounded-[2px] border border-[#CBC8BE] p-7 md:p-9 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#CBC8BE] pb-5">
+          <div className="lg:col-span-7 bg-[color:var(--pa-card,#EBE9E2)] rounded-[var(--pa-r-card,2px)] border border-[color:var(--pa-line,#CBC8BE)] p-7 md:p-9 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--pa-line,#CBC8BE)] pb-5">
               <div>
-                <span className="text-[11px] font-mono font-medium text-[#121212] uppercase tracking-wider block">
+                <span className="text-[11px] font-mono font-medium text-[color:var(--pa-ink,#121212)] uppercase tracking-wider block">
                   {selectedTemplate.category} · {selectedTemplate.type}
                 </span>
-                <h3 className="text-2xl font-medium text-[#121212] mt-1 font-sans tracking-tight">
+                <h3 className="text-2xl font-medium text-[color:var(--pa-ink,#121212)] mt-1 font-sans tracking-tight">
                   {selectedTemplate.name}
                 </h3>
-                <p className="text-xs text-[#262523] font-mono mt-0.5">{selectedTemplate.persona}</p>
+                <p className="text-xs text-[color:var(--pa-body,#262523)] font-mono mt-0.5">{selectedTemplate.persona}</p>
               </div>
 
               <button
                 onClick={() => setPage("dashboard")}
-                className="px-4 py-2.5 bg-[#121212] hover:bg-black text-white font-mono uppercase tracking-wider text-xs rounded-[2px] transition-colors flex items-center gap-1.5 cursor-pointer font-medium"
+                className="px-4 py-2.5 bg-[color:var(--pa-solid,#121212)] hover:bg-[color:var(--pa-solid-hover,#000)] text-[color:var(--pa-on-solid,#fff)] font-mono uppercase tracking-wider text-xs rounded-[var(--pa-r-btn,2px)] transition-colors flex items-center gap-1.5 cursor-pointer font-medium"
               >
                 Deploy in Studio <ArrowRight className="w-3.5 h-3.5" />
               </button>
@@ -665,23 +665,23 @@ POST https://your-system.example.com/claritiy-webhook
 
             {/* Why This Matters / Problem Solved */}
             <div className="space-y-2">
-              <h4 className="text-xs font-mono font-medium text-[#121212] uppercase tracking-wider">
+              <h4 className="text-xs font-mono font-medium text-[color:var(--pa-ink,#121212)] uppercase tracking-wider">
                 OPERATIONAL PROBLEM SOLVED:
               </h4>
-              <p className="text-sm text-[#262523] leading-relaxed bg-[#DFDCD4] p-3.5 rounded-[2px] border border-[#CBC8BE] font-sans">
+              <p className="text-sm text-[color:var(--pa-body,#262523)] leading-relaxed bg-[color:var(--pa-card2,#DFDCD4)] p-3.5 rounded-[var(--pa-r-card,2px)] border border-[color:var(--pa-line,#CBC8BE)] font-sans">
                 {selectedTemplate.problemSolved}
               </p>
             </div>
 
             {/* Operational Guardrails */}
             <div className="space-y-2.5">
-              <h4 className="text-xs font-mono font-medium text-[#121212] uppercase tracking-wider">
+              <h4 className="text-xs font-mono font-medium text-[color:var(--pa-ink,#121212)] uppercase tracking-wider">
                 RULES THE TEMPLATE GIVES THE AGENT:
               </h4>
               <div className="space-y-1.5">
                 {selectedTemplate.guardrails.map((gr, idx) => (
-                  <div key={idx} className="flex items-start gap-2.5 text-xs text-[#121212] font-sans">
-                    <ShieldCheck className="w-4 h-4 text-[#121212] flex-shrink-0 mt-0.5" />
+                  <div key={idx} className="flex items-start gap-2.5 text-xs text-[color:var(--pa-ink,#121212)] font-sans">
+                    <ShieldCheck className="w-4 h-4 text-[color:var(--pa-ink,#121212)] flex-shrink-0 mt-0.5" />
                     <span>{gr}</span>
                   </div>
                 ))}
@@ -691,27 +691,27 @@ POST https://your-system.example.com/claritiy-webhook
             {/* Live Conversation Simulation */}
             <div className="space-y-2.5 pt-2">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-mono font-medium text-[#121212] uppercase tracking-wider flex items-center gap-1.5">
-                  <MessageSquare className="w-3.5 h-3.5 text-[#121212]" /> LIVE DIALOGUE SIMULATION:
+                <h4 className="text-xs font-mono font-medium text-[color:var(--pa-ink,#121212)] uppercase tracking-wider flex items-center gap-1.5">
+                  <MessageSquare className="w-3.5 h-3.5 text-[color:var(--pa-ink,#121212)]" /> LIVE DIALOGUE SIMULATION:
                 </h4>
-                <span className="text-[10px] font-mono text-[#121212] font-medium bg-[#DFDCD4] px-2 py-0.5 rounded-[1px] border border-[#CBC8BE]">
+                <span className="text-[10px] font-mono text-[color:var(--pa-ink,#121212)] font-medium bg-[color:var(--pa-card2,#DFDCD4)] px-2 py-0.5 rounded-[1px] border border-[color:var(--pa-line,#CBC8BE)]">
                   REAL-TIME VOICE
                 </span>
               </div>
 
-              <div className="space-y-2 bg-[#DFDCD4] text-[#121212] p-4 rounded-[2px] border border-[#CBC8BE] text-xs">
+              <div className="space-y-2 bg-[color:var(--pa-card2,#DFDCD4)] text-[color:var(--pa-ink,#121212)] p-4 rounded-[var(--pa-r-card,2px)] border border-[color:var(--pa-line,#CBC8BE)] text-xs">
                 {selectedTemplate.sampleDialogue.map((turn, idx) => {
                   const isAgent = turn.speaker.includes("AI") || turn.speaker.includes("Agent") || turn.speaker.includes("Voice");
                   return (
                     <div
                       key={idx}
-                      className={`p-2.5 rounded-[2px] space-y-1 ${
+                      className={`p-2.5 rounded-[var(--pa-r-card,2px)] space-y-1 ${
                         isAgent
-                          ? "bg-[#EBE9E2] text-[#121212] border border-[#CBC8BE]"
-                          : "bg-[#E5E3DC] text-[#121212] border border-[#CBC8BE] ml-4"
+                          ? "bg-[color:var(--pa-card,#EBE9E2)] text-[color:var(--pa-ink,#121212)] border border-[color:var(--pa-line,#CBC8BE)]"
+                          : "bg-[color:var(--pa-page,#E5E3DC)] text-[color:var(--pa-ink,#121212)] border border-[color:var(--pa-line,#CBC8BE)] ml-4"
                       }`}
                     >
-                      <span className="text-[10px] font-mono font-bold block text-[#121212]">
+                      <span className="text-[10px] font-mono font-bold block text-[color:var(--pa-ink,#121212)]">
                         {turn.speaker}
                       </span>
                       <p className="leading-relaxed font-sans">{turn.text}</p>
@@ -727,19 +727,19 @@ POST https://your-system.example.com/claritiy-webhook
       {/* ── Industry Deep-Dive Section with Unified Inspector ───────────── */}
       <section className="px-6 max-w-7xl mx-auto relative z-10 space-y-8">
         <div className="text-center max-w-3xl mx-auto space-y-3">
-          <span className="text-xs font-mono text-[#121212] uppercase tracking-widest">
+          <span className="text-xs font-mono text-[color:var(--pa-ink,#121212)] uppercase tracking-widest">
             | INDUSTRY ARCHITECTURE & WORKFLOWS
           </span>
-          <h2 className="text-3xl md:text-4xl font-normal md:font-medium text-[#121212] font-sans tracking-tight">
+          <h2 className="text-3xl md:text-4xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
             Operational Blueprints Across Verticals
           </h2>
-          <p className="text-[#262523] text-sm font-sans">
+          <p className="text-[color:var(--pa-body,#262523)] text-sm font-sans">
             Select an industry below to review how Claritiy Voice handles customer conversations, live event triggers, and backend CRM integration schemas.
           </p>
         </div>
 
         {/* Industry Switcher Buttons */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-4 justify-start md:justify-center border-b border-[#CBC8BE]">
+        <div className="flex items-center gap-2 overflow-x-auto pb-4 justify-start md:justify-center border-b border-[color:var(--pa-line,#CBC8BE)]">
           {solutions.map((s) => {
             const Icon = s.icon;
             const isActive = activeTab === s.id;
@@ -750,10 +750,10 @@ POST https://your-system.example.com/claritiy-webhook
                   setActiveTab(s.id);
                   setInspectorMode("dialogue");
                 }}
-                className={`px-3.5 py-2 rounded-[2px] font-mono text-xs uppercase tracking-wider transition-all flex items-center gap-2 whitespace-nowrap border cursor-pointer ${
+                className={`px-3.5 py-2 rounded-[var(--pa-r-btn,2px)] font-mono text-xs uppercase tracking-wider transition-all flex items-center gap-2 whitespace-nowrap border cursor-pointer ${
                   isActive
-                    ? "bg-[#121212] text-white border-[#121212]"
-                    : "bg-[#DFDCD4] text-[#121212] border-[#CBC8BE] hover:bg-[#D5D1C7]"
+                    ? "bg-[color:var(--pa-solid,#121212)] text-[color:var(--pa-on-solid,#fff)] border-[color:var(--pa-inkline,#121212)]"
+                    : "bg-[color:var(--pa-card2,#DFDCD4)] text-[color:var(--pa-ink,#121212)] border-[color:var(--pa-line,#CBC8BE)] hover:bg-[color:var(--pa-card3,#D5D1C7)]"
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -764,30 +764,30 @@ POST https://your-system.example.com/claritiy-webhook
         </div>
 
         {/* Selected Industry Card with Unified Multi-Tab Inspector */}
-        <div className="bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] p-8 md:p-12 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+        <div className="bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-8 md:p-12 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           {/* Left Content Column */}
           <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[2px] bg-[#DFDCD4] text-[#121212] font-mono text-xs border border-[#CBC8BE]">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[var(--pa-r-card,2px)] bg-[color:var(--pa-card2,#DFDCD4)] text-[color:var(--pa-ink,#121212)] font-mono text-xs border border-[color:var(--pa-line,#CBC8BE)]">
               <span>WHAT IT DOES: {currentSolution.metric}</span>
             </div>
             
-            <h2 className="text-3xl font-medium text-[#121212] font-sans tracking-tight">
+            <h2 className="text-3xl font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
               {currentSolution.tagline}
             </h2>
             
-            <p className="text-[#262523] leading-relaxed font-sans text-base">
+            <p className="text-[color:var(--pa-body,#262523)] leading-relaxed font-sans text-base">
               {currentSolution.summary}
             </p>
 
             {/* Core Use Cases */}
             <div className="space-y-3 pt-2">
-              <h4 className="font-mono text-xs uppercase tracking-wider text-[#121212]">
+              <h4 className="font-mono text-xs uppercase tracking-wider text-[color:var(--pa-ink,#121212)]">
                 CORE AUTOMATED USE CASES
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {currentSolution.useCases.map((uc) => (
-                  <div key={uc} className="flex items-center gap-2 text-xs text-[#121212] bg-[#DFDCD4] p-2.5 rounded-[2px] border border-[#CBC8BE] font-sans">
-                    <CheckCircle2 className="w-4 h-4 text-[#121212] flex-shrink-0" />
+                  <div key={uc} className="flex items-center gap-2 text-xs text-[color:var(--pa-ink,#121212)] bg-[color:var(--pa-card2,#DFDCD4)] p-2.5 rounded-[var(--pa-r-card,2px)] border border-[color:var(--pa-line,#CBC8BE)] font-sans">
+                    <CheckCircle2 className="w-4 h-4 text-[color:var(--pa-ink,#121212)] flex-shrink-0" />
                     <span>{uc}</span>
                   </div>
                 ))}
@@ -795,20 +795,20 @@ POST https://your-system.example.com/claritiy-webhook
             </div>
 
             {/* Integrations & Triggers */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[#CBC8BE] font-mono text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[color:var(--pa-line,#CBC8BE)] font-mono text-xs">
               <div>
-                <span className="text-[#262523] block mb-1">EVENT TRIGGERS:</span>
+                <span className="text-[color:var(--pa-body,#262523)] block mb-1">EVENT TRIGGERS:</span>
                 <div className="flex flex-wrap gap-1">
                   {currentSolution.triggers.map((t) => (
-                    <span key={t} className="px-2 py-0.5 bg-[#DFDCD4] border border-[#CBC8BE] text-[#121212] rounded-[1px]">{t}</span>
+                    <span key={t} className="px-2 py-0.5 bg-[color:var(--pa-card2,#DFDCD4)] border border-[color:var(--pa-line,#CBC8BE)] text-[color:var(--pa-ink,#121212)] rounded-[1px]">{t}</span>
                   ))}
                 </div>
               </div>
               <div>
-                <span className="text-[#262523] block mb-1">CONNECTS THROUGH:</span>
+                <span className="text-[color:var(--pa-body,#262523)] block mb-1">CONNECTS THROUGH:</span>
                 <div className="flex flex-wrap gap-1">
                   {currentSolution.integrations.map((i) => (
-                    <span key={i} className="px-2 py-0.5 bg-[#DFDCD4] text-[#121212] rounded-[1px] border border-[#CBC8BE]">{i}</span>
+                    <span key={i} className="px-2 py-0.5 bg-[color:var(--pa-card2,#DFDCD4)] text-[color:var(--pa-ink,#121212)] rounded-[1px] border border-[color:var(--pa-line,#CBC8BE)]">{i}</span>
                   ))}
                 </div>
               </div>
@@ -816,16 +816,16 @@ POST https://your-system.example.com/claritiy-webhook
           </div>
 
           {/* Right Interactive Inspector Column */}
-          <div className="lg:col-span-5 bg-[#DFDCD4] text-[#121212] rounded-[2px] p-6 border border-[#CBC8BE] space-y-4">
+          <div className="lg:col-span-5 bg-[color:var(--pa-card2,#DFDCD4)] text-[color:var(--pa-ink,#121212)] rounded-[var(--pa-r-card,2px)] p-6 border border-[color:var(--pa-line,#CBC8BE)] space-y-4">
             {/* Contextual Sub-Tab Switcher */}
-            <div className="flex items-center justify-between border-b border-[#CBC8BE] pb-3">
-              <div className="flex items-center gap-1.5 bg-[#EBE9E2] p-1 rounded-[2px] border border-[#CBC8BE]">
+            <div className="flex items-center justify-between border-b border-[color:var(--pa-line,#CBC8BE)] pb-3">
+              <div className="flex items-center gap-1.5 bg-[color:var(--pa-card,#EBE9E2)] p-1 rounded-[var(--pa-r-card,2px)] border border-[color:var(--pa-line,#CBC8BE)]">
                 <button
                   onClick={() => setInspectorMode("dialogue")}
                   className={`px-3 py-1 rounded-[1px] text-xs font-mono transition-all flex items-center gap-1 cursor-pointer ${
                     inspectorMode === "dialogue"
-                      ? "bg-[#121212] text-white"
-                      : "text-[#262523] hover:text-[#121212]"
+                      ? "bg-[color:var(--pa-solid,#121212)] text-[color:var(--pa-on-solid,#fff)]"
+                      : "text-[color:var(--pa-body,#262523)] hover:text-[color:var(--pa-ink,#121212)]"
                   }`}
                 >
                   <MessageSquare className="w-3.5 h-3.5" /> Call Dialogue
@@ -834,8 +834,8 @@ POST https://your-system.example.com/claritiy-webhook
                   onClick={() => setInspectorMode("schema")}
                   className={`px-3 py-1 rounded-[1px] text-xs font-mono transition-all flex items-center gap-1 cursor-pointer ${
                     inspectorMode === "schema"
-                      ? "bg-[#121212] text-white"
-                      : "text-[#262523] hover:text-[#121212]"
+                      ? "bg-[color:var(--pa-solid,#121212)] text-[color:var(--pa-on-solid,#fff)]"
+                      : "text-[color:var(--pa-body,#262523)] hover:text-[color:var(--pa-ink,#121212)]"
                   }`}
                 >
                   <Code2 className="w-3.5 h-3.5" /> API Schema
@@ -844,15 +844,15 @@ POST https://your-system.example.com/claritiy-webhook
                   onClick={() => setInspectorMode("metrics")}
                   className={`px-3 py-1 rounded-[1px] text-xs font-mono transition-all flex items-center gap-1 cursor-pointer ${
                     inspectorMode === "metrics"
-                      ? "bg-[#121212] text-white"
-                      : "text-[#262523] hover:text-[#121212]"
+                      ? "bg-[color:var(--pa-solid,#121212)] text-[color:var(--pa-on-solid,#fff)]"
+                      : "text-[color:var(--pa-body,#262523)] hover:text-[color:var(--pa-ink,#121212)]"
                   }`}
                 >
                   <Activity className="w-3.5 h-3.5" /> Telemetry
                 </button>
               </div>
 
-              <span className="font-mono text-[10px] text-[#121212] bg-[#EBE9E2] px-2 py-0.5 rounded-[1px] border border-[#CBC8BE]">
+              <span className="font-mono text-[10px] text-[color:var(--pa-ink,#121212)] bg-[color:var(--pa-card,#EBE9E2)] px-2 py-0.5 rounded-[1px] border border-[color:var(--pa-line,#CBC8BE)]">
                 LIVE DEMO
               </span>
             </div>
@@ -863,14 +863,14 @@ POST https://your-system.example.com/claritiy-webhook
                 {currentSolution.transcript.map((line, idx) => (
                   <div
                     key={idx}
-                    className={`p-3 rounded-[2px] space-y-1 ${
+                    className={`p-3 rounded-[var(--pa-r-card,2px)] space-y-1 ${
                       line.speaker === "agent"
-                        ? "bg-[#EBE9E2] border border-[#CBC8BE] text-[#121212]"
-                        : "bg-[#E5E3DC] border border-[#CBC8BE] text-[#121212] ml-4"
+                        ? "bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] text-[color:var(--pa-ink,#121212)]"
+                        : "bg-[color:var(--pa-page,#E5E3DC)] border border-[color:var(--pa-line,#CBC8BE)] text-[color:var(--pa-ink,#121212)] ml-4"
                     }`}
                   >
-                    <div className="flex justify-between items-center font-mono text-[10px] text-[#262523]">
-                      <span className="font-bold text-[#121212]">
+                    <div className="flex justify-between items-center font-mono text-[10px] text-[color:var(--pa-body,#262523)]">
+                      <span className="font-bold text-[color:var(--pa-ink,#121212)]">
                         {line.speaker === "agent" ? "Claritiy Voice Agent" : "Customer"}
                       </span>
                     </div>
@@ -883,10 +883,10 @@ POST https://your-system.example.com/claritiy-webhook
             {/* Sub-Tab 2: Webhook Schema */}
             {inspectorMode === "schema" && (
               <div className="space-y-2">
-                <pre className="text-[#121212] font-mono text-[11px] bg-[#EBE9E2] p-4 rounded-[2px] border border-[#CBC8BE] overflow-x-auto leading-relaxed max-h-72">
+                <pre className="text-[color:var(--pa-ink,#121212)] font-mono text-[11px] bg-[color:var(--pa-card,#EBE9E2)] p-4 rounded-[var(--pa-r-card,2px)] border border-[color:var(--pa-line,#CBC8BE)] overflow-x-auto leading-relaxed max-h-72">
                   {currentSolution.techSchema}
                 </pre>
-                <p className="text-[11px] text-[#262523] font-mono">
+                <p className="text-[11px] text-[color:var(--pa-body,#262523)] font-mono">
                   Post-call webhook delivered over HTTPS with an HMAC signature you can verify.
                 </p>
               </div>
@@ -895,32 +895,32 @@ POST https://your-system.example.com/claritiy-webhook
             {/* Sub-Tab 3: Telemetry & Latency */}
             {inspectorMode === "metrics" && (
               <div className="grid grid-cols-2 gap-3 font-mono text-xs">
-                <div className="bg-[#EBE9E2] p-3.5 rounded-[2px] border border-[#CBC8BE] space-y-1">
-                  <span className="text-[10px] text-[#262523] uppercase block">REPLIES</span>
-                  <span className="text-[#121212] font-bold text-sm block">{currentSolution.metricsData.latency}</span>
-                  <span className="text-[10px] text-[#262523] block">One speech-to-speech model</span>
+                <div className="bg-[color:var(--pa-card,#EBE9E2)] p-3.5 rounded-[var(--pa-r-card,2px)] border border-[color:var(--pa-line,#CBC8BE)] space-y-1">
+                  <span className="text-[10px] text-[color:var(--pa-body,#262523)] uppercase block">REPLIES</span>
+                  <span className="text-[color:var(--pa-ink,#121212)] font-bold text-sm block">{currentSolution.metricsData.latency}</span>
+                  <span className="text-[10px] text-[color:var(--pa-body,#262523)] block">One speech-to-speech model</span>
                 </div>
-                <div className="bg-[#EBE9E2] p-3.5 rounded-[2px] border border-[#CBC8BE] space-y-1">
-                  <span className="text-[10px] text-[#262523] uppercase block">CALLS AT ONCE</span>
-                  <span className="text-[#121212] font-bold text-sm block">{concurrencyText(plans)}</span>
-                  <span className="text-[10px] text-[#262523] block">Same limit on every plan today</span>
+                <div className="bg-[color:var(--pa-card,#EBE9E2)] p-3.5 rounded-[var(--pa-r-card,2px)] border border-[color:var(--pa-line,#CBC8BE)] space-y-1">
+                  <span className="text-[10px] text-[color:var(--pa-body,#262523)] uppercase block">CALLS AT ONCE</span>
+                  <span className="text-[color:var(--pa-ink,#121212)] font-bold text-sm block">{concurrencyText(plans)}</span>
+                  <span className="text-[10px] text-[color:var(--pa-body,#262523)] block">Same limit on every plan today</span>
                 </div>
-                <div className="bg-[#EBE9E2] p-3.5 rounded-[2px] border border-[#CBC8BE] space-y-1">
-                  <span className="text-[10px] text-[#262523] uppercase block">OUTCOME LABELS</span>
-                  <span className="text-[#121212] font-bold text-sm block">{currentSolution.metricsData.successRate}</span>
-                  <span className="text-[10px] text-[#262523] block">One label per call in Call Reports</span>
+                <div className="bg-[color:var(--pa-card,#EBE9E2)] p-3.5 rounded-[var(--pa-r-card,2px)] border border-[color:var(--pa-line,#CBC8BE)] space-y-1">
+                  <span className="text-[10px] text-[color:var(--pa-body,#262523)] uppercase block">OUTCOME LABELS</span>
+                  <span className="text-[color:var(--pa-ink,#121212)] font-bold text-sm block">{currentSolution.metricsData.successRate}</span>
+                  <span className="text-[10px] text-[color:var(--pa-body,#262523)] block">One label per call in Call Reports</span>
                 </div>
-                <div className="bg-[#EBE9E2] p-3.5 rounded-[2px] border border-[#CBC8BE] space-y-1">
-                  <span className="text-[10px] text-[#262523] uppercase block">PRIVACY</span>
-                  <span className="text-[#121212] font-bold text-sm block">{currentSolution.metricsData.format}</span>
-                  <span className="text-[10px] text-[#262523] block">Set per agent</span>
+                <div className="bg-[color:var(--pa-card,#EBE9E2)] p-3.5 rounded-[var(--pa-r-card,2px)] border border-[color:var(--pa-line,#CBC8BE)] space-y-1">
+                  <span className="text-[10px] text-[color:var(--pa-body,#262523)] uppercase block">PRIVACY</span>
+                  <span className="text-[color:var(--pa-ink,#121212)] font-bold text-sm block">{currentSolution.metricsData.format}</span>
+                  <span className="text-[10px] text-[color:var(--pa-body,#262523)] block">Set per agent</span>
                 </div>
               </div>
             )}
 
             <button
               onClick={() => setPage("dashboard")}
-              className="w-full py-3 bg-[#121212] hover:bg-black text-white font-mono uppercase tracking-wider rounded-[2px] transition-colors flex items-center justify-center gap-2 text-xs cursor-pointer font-medium"
+              className="w-full py-3 bg-[color:var(--pa-solid,#121212)] hover:bg-[color:var(--pa-solid-hover,#000)] text-[color:var(--pa-on-solid,#fff)] font-mono uppercase tracking-wider rounded-[var(--pa-r-card,2px)] transition-colors flex items-center justify-center gap-2 text-xs cursor-pointer font-medium"
             >
               Test This Solution In Dashboard <ArrowRight className="w-4 h-4" />
             </button>
@@ -931,10 +931,10 @@ POST https://your-system.example.com/claritiy-webhook
       {/* ── All Covered Verticals Grid ──────────────────────────────────── */}
       <section className="px-6 max-w-7xl mx-auto relative z-10 space-y-8">
         <div className="text-center max-w-3xl mx-auto space-y-3">
-          <span className="text-xs font-mono text-[#121212] uppercase tracking-widest">
+          <span className="text-xs font-mono text-[color:var(--pa-ink,#121212)] uppercase tracking-widest">
             | ALL COVERED VERTICALS
           </span>
-          <h2 className="text-3xl md:text-4xl font-normal md:font-medium text-[#121212] font-sans tracking-tight">
+          <h2 className="text-3xl md:text-4xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
             Pre-Built Agent Templates For 12 Verticals
           </h2>
         </div>
@@ -943,23 +943,23 @@ POST https://your-system.example.com/claritiy-webhook
 
       {/* ── Bottom Callout ──────────────────────────────────────────────── */}
       <section className="px-6 max-w-5xl mx-auto relative z-10">
-        <div className="bg-[#EBE9E2] text-[#121212] rounded-[2px] p-8 md:p-12 text-center space-y-6 border border-[#CBC8BE]">
-          <h2 className="text-3xl md:text-4xl font-normal md:font-medium text-[#121212] font-sans tracking-tight">
+        <div className="bg-[color:var(--pa-card,#EBE9E2)] text-[color:var(--pa-ink,#121212)] rounded-[var(--pa-r-card,2px)] p-8 md:p-12 text-center space-y-6 border border-[color:var(--pa-line,#CBC8BE)]">
+          <h2 className="text-3xl md:text-4xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
             Deploy Your First Production Agent in 10 Minutes
           </h2>
-          <p className="text-[#262523] max-w-2xl mx-auto text-sm sm:text-base font-sans leading-relaxed">
+          <p className="text-[color:var(--pa-body,#262523)] max-w-2xl mx-auto text-sm sm:text-base font-sans leading-relaxed">
             Pick a template, adjust it in plain words, connect your +91 number and go live, without an engineering team.
           </p>
           <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-4 relative z-10">
             <button
               onClick={() => setPage("dashboard")}
-              className="py-3 px-8 text-xs font-mono uppercase tracking-wider bg-[#121212] hover:bg-black text-white font-medium rounded-[2px] inline-flex items-center gap-2 transition-colors cursor-pointer"
+              className="py-3 px-8 text-xs font-mono uppercase tracking-wider bg-[color:var(--pa-solid,#121212)] hover:bg-[color:var(--pa-solid-hover,#000)] text-[color:var(--pa-on-solid,#fff)] font-medium rounded-[var(--pa-r-btn,2px)] inline-flex items-center gap-2 transition-colors cursor-pointer"
             >
               Create a Free Account <ArrowRight className="w-4 h-4" />
             </button>
             <button
               onClick={() => setPage("contact")}
-              className="py-3 px-8 text-xs font-mono uppercase tracking-wider bg-[#DFDCD4] hover:bg-[#D5D1C7] text-[#121212] font-medium rounded-[2px] inline-flex items-center gap-2 border border-[#CBC8BE] cursor-pointer transition-colors"
+              className="py-3 px-8 text-xs font-mono uppercase tracking-wider bg-[color:var(--pa-card2,#DFDCD4)] hover:bg-[color:var(--pa-card3,#D5D1C7)] text-[color:var(--pa-ink,#121212)] font-medium rounded-[var(--pa-r-btn,2px)] inline-flex items-center gap-2 border border-[color:var(--pa-line,#CBC8BE)] cursor-pointer transition-colors"
             >
               Book Architecture Review
             </button>

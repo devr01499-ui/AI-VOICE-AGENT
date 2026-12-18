@@ -13,8 +13,8 @@ import path from 'path';
  *  - the Lottie animations really paint shapes
  *  - the voice gallery switches language and plays / pauses the real preview files
  *  - reduced motion: everything is shown, still
- *  - no sideways scroll at phone, tablet, laptop and wide sizes; the footer is dark on the home page
- *    and unchanged (light, with its call to action) on other pages
+ *  - no sideways scroll at phone, tablet, laptop and wide sizes; the footer call to action is not
+ *    repeated on the home page (other pages keep it)
  */
 const PROOF = path.resolve(process.cwd(), '../docs/proof/home-redesign');
 const H1 = 'Human-Like AI Voice Agents for Indian Businesses';
@@ -179,7 +179,7 @@ test('reduced motion: everything is shown, still', async ({ browser }) => {
   await ctx.close();
 });
 
-test('no sideways scroll at any size; dark footer only on the home page (proof screenshots)', async ({ page }) => {
+test('no sideways scroll at any size; footer call to action only off the home page (proof screenshots)', async ({ page }) => {
   test.setTimeout(120_000);
   for (const [w, h] of [[390, 844], [768, 1024], [1440, 900], [1920, 1080]]) {
     await open(page, w, h);
@@ -189,7 +189,8 @@ test('no sideways scroll at any size; dark footer only on the home page (proof s
   await expect(page.getByText('Ready to put your phone calls on autopilot?')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Give every caller an answer.' })).toHaveCount(1);
   expect(await page.locator('footer').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(5, 8, 7)');
+  // the whole public site is dark now (e2e/public-aurora.spec.ts); other pages keep the footer call to action
   await page.goto('/pricing');
   await expect(page.getByText('Ready to put your phone calls on autopilot?')).toBeVisible({ timeout: 30_000 });
-  expect(await page.locator('footer').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(223, 220, 212)');
+  expect(await page.locator('footer').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(5, 8, 7)');
 });
