@@ -4,7 +4,8 @@ import { ArrowLeft, ArrowRight, BookOpen, X } from "lucide-react";
 /**
  * Short "next, next" dashboard tour (owner request 2026-12-05: "like CRMs, a short important tour
  * to use the platform"). Each step points at one sidebar item and says in one or two lines what it
- * is for, in the order a new customer goes live: agent -> knowledge -> plan -> KYC -> number ->
+ * is for, in the order a new customer goes live: agent -> knowledge -> plan -> own carrier account
+ * (KYC is done with the carrier, owner 2026-12-18) -> number ->
  * calling -> batch -> results. It opens by itself once per user on this device and can be reopened
  * from the "Tour" button in the dashboard header. It only highlights; it never changes anything.
  */
@@ -18,7 +19,7 @@ export interface TourStep {
 export const TOUR_STEPS: TourStep[] = [
   {
     title: "Welcome! A one-minute tour",
-    body: "Here is where everything lives and the order to go live: build an agent, test it, pick a plan, verify your business, get a number, then start calling.",
+    body: "Here is where everything lives and the order to go live: build an agent, test it, pick a plan, connect your phone number, then start calling.",
   },
   {
     target: "agents",
@@ -36,14 +37,14 @@ export const TOUR_STEPS: TourStep[] = [
     body: "Choose a plan. Your minutes and plan features are added as soon as the payment is confirmed.",
   },
   {
-    target: "settings",
-    title: "4. Settings: business verification (KYC)",
-    body: "Complete KYC under Settings. A phone number is issued only after your business is verified.",
+    target: "numbers",
+    title: "4. Phone Numbers: your carrier account",
+    body: "Your number lives on your own carrier account. The Phone Numbers page shows how to open one, finish its online KYC and rent a +91 number.",
   },
   {
     target: "numbers",
-    title: "5. Phone Numbers",
-    body: "After KYC, claim the number included in your paid plan. It is set up for you automatically.",
+    title: "5. Phone Numbers: choose your number",
+    body: "Paste your carrier account's keys, then pick the number your agents answer and call from.",
   },
   {
     target: "calling",

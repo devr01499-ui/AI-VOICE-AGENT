@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { loginAsTestUser, stubBackend, ok } from './helpers/dashboard';
+import { loginAsTestUser, stubBackend, ok, managedNumbersOn } from './helpers/dashboard';
 
 /**
  * Audit batch 13 — remaining dashboard low findings (docs/AUDIT_FINDINGS.md):
@@ -83,6 +83,7 @@ test('#105 switching carrier searches once; #106 no carrier rental price on an i
   let standard = 0;
   let business = 0;
   await stubBackend(page, {
+    ...managedNumbersOn, // the number picker belongs to the managed-number flow (admin switch, off by default)
     '/api/v2/numbers/search': (route) => { standard++; return ok(route, { results: [{ id: 'inv-1', e164: '+918045670001', region: 'Bengaluru', country: 'IN', capabilities: { voice: true, sms: false }, aadhaar_verification_required: false }], total: 1, hasMore: false }); },
     '/api/v2/numbers/plivo/search': (route) => { business++; return ok(route, { results: [{ id: 'pl-1', number: '+912240000001', region: 'Mumbai', monthlyRental: 450, taxes: 81 }], total: 1, page: 1, per_page: 15, hasMore: false }); },
     '/api/v2/public/platform': (route) => ok(route, { plans: [], businessCarrierNumbers: true }),

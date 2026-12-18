@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { loginAsTestUser, stubBackend, ok } from './helpers/dashboard';
+import { managedNumbersOn } from './helpers/dashboard';
 
 /**
  * Buyer-journey audit 2026-12-05 (J2): after the carrier's hosted KYC page the customer is sent back
@@ -12,6 +13,7 @@ async function open(page: import('@playwright/test').Page, path: string, viewpor
   await page.setViewportSize(viewport);
   await loginAsTestUser(page);
   await stubBackend(page, {
+    ...managedNumbersOn, // covers the managed-number flow (admin switch, off by default)
     '/api/v2/kyc/status': (route) => ok(route, { isVerified: false, kycStatus: 'pending' }),
     '/api/v2/kyc/documents': (route) => ok(route, []),
   });

@@ -30,6 +30,7 @@ test('smoke: sign up → agent → plan → number → call → history + record
     plan: 'free' as string,
     numbers: [] as any[],
     calls: [] as any[],
+    connection: null as any,
   };
   const seen: { url: string; method: string; body: any }[] = [];
   const dialogs: string[] = [];
@@ -63,6 +64,20 @@ test('smoke: sign up → agent → plan → number → call → history + record
     // Plan checkout — server side: test_billing_verification (21), test_payment_gateway_security
     if (path.endsWith('/api/v2/billing/create-plan-order')) return ok(route, { id: 'order_test_1', orderId: 'order_test_1', amount: 379900, currency: 'INR', keyId: 'rzp_test_public' });
     if (path.endsWith('/api/v2/billing/verify-plan')) { state.plan = 'startup'; return ok(route, { message: 'Plan purchased successfully.', plan: 'startup', planName: 'Startup', alreadyActive: false }); }
+
+    // Own carrier account (bring your own carrier, the default since 2026-12-18) — server side: test_byoc_vobiz (14)
+    if (path.endsWith('/api/v2/carrier-connections/numbers') && method === 'POST') {
+      state.numbers = [{ ...NUMBER, source: 'byoc' }];
+      return json(route, 201, { success: true, data: { phoneNumberId: NUMBER.id, phoneNumber: NUMBER.phoneNumber, inboundReady: true } });
+    }
+    if (path.endsWith('/api/v2/carrier-connections/numbers')) {
+      return ok(route, { numbers: [{ phoneNumber: NUMBER.phoneNumber, carrierStatus: 'active', usable: true, linked: state.numbers.length > 0, phoneNumberId: state.numbers[0]?.id || null, agentId: state.numbers[0] ? AGENT_ID : null, inboundReady: state.numbers.length > 0 }] });
+    }
+    if (path.endsWith('/api/v2/carrier-connections') && method === 'POST') {
+      state.connection = { id: 'conn-1', provider: 'vobiz', authIdMasked: 'MA_****123', tokenLast4: body.authToken.slice(-4), status: 'active', connectedAt: new Date().toISOString(), lastHealthAt: null, lastHealthError: null, balance: 1500, balanceCurrency: 'INR', lowBalance: false, numbersLinked: 0 };
+      return json(route, 201, { success: true, data: { connection: state.connection } });
+    }
+    if (path.endsWith('/api/v2/carrier-connections')) return ok(route, { connection: state.connection, managedNumbers: false });
 
     // Number (simulated carrier) — server side: test_number_entitlement (9), test_security_hardening (agent ownership)
     if (path.endsWith('/api/v2/numbers/status')) return ok(route, { numberLocked: state.numbers.length > 0, number: state.numbers[0]?.phoneNumber || null });
@@ -133,7 +148,7 @@ test('smoke: sign up → agent → plan → number → call → history + record
   expect(dialogs, 'no browser popups anywhere in the journey').toEqual([]);
   expect(seen.find((r) => r.url.includes('/create-plan-order'))?.body).toEqual({ planName: 'Startup' });
 
-  // ── 5. Claim the plan's number (simulated carrier) ──
+  // ── 5. Connect the customer's own carrier account and choose its number (simulated carrier) ──
   // The app may reload the page after the purchase-success dialog; do not race that reload.
   for (let attempt = 0; ; attempt++) {
     try { await page.goto('/dashboard/numbers'); break; } catch (e) {
@@ -141,17 +156,20 @@ test('smoke: sign up → agent → plan → number → call → history + record
       await page.waitForLoadState('load');
     }
   }
-  await expect(page.getByText("You haven't provisioned any numbers yet")).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('button', { name: 'Buy number' }).first().click();
-  await page.locator('#select-btn-inv-1').click({ timeout: 30_000 });
-  await page.locator('#confirm-permanent-checkbox').check();
-  await page.locator('#confirm-claim-btn').click();
-  await expect(page.getByText('Number Secured!')).toBeVisible({ timeout: 15_000 });
-  const claim = seen.find((r) => r.url.includes('/api/v2/numbers/claim'));
-  expect(claim?.body).toMatchObject({ vobizNumberId: 'inv-1' });
-  expect(JSON.stringify(claim?.body)).not.toMatch(/price|amount/i);
-  await page.locator('#go-to-numbers-btn').click();
-  await expect(page.getByText(NUMBER.phoneNumber).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('carrier-connect-panel')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Buy number' })).toHaveCount(0);
+  await page.getByTestId('carrier-auth-id').fill('MA_SMOKE123');
+  await page.getByTestId('carrier-auth-token').fill('smoke_token_abcd');
+  await page.getByTestId('carrier-connect-submit').click();
+  await page.getByTestId('carrier-connected-dialog').getByRole('button', { name: 'OK' }).click({ timeout: 15_000 });
+  const connect = seen.find((r) => r.method === 'POST' && new URL(r.url).pathname.endsWith('/api/v2/carrier-connections'));
+  expect(connect?.body).toEqual({ authId: 'MA_SMOKE123', authToken: 'smoke_token_abcd' });
+  await page.getByTestId(`carrier-link-${NUMBER.phoneNumber}`).click({ timeout: 15_000 });
+  await page.getByTestId('carrier-number-linked-dialog').getByRole('button', { name: 'OK' }).click({ timeout: 15_000 });
+  const linkReq = seen.find((r) => r.method === 'POST' && new URL(r.url).pathname.endsWith('/api/v2/carrier-connections/numbers'));
+  expect(linkReq?.body).toMatchObject({ phoneNumber: NUMBER.phoneNumber, agentId: AGENT_ID });
+  expect(JSON.stringify(linkReq?.body)).not.toMatch(/price|amount/i);
+  await expect(page.getByRole('cell', { name: NUMBER.phoneNumber })).toBeVisible({ timeout: 15_000 });
 
   // ── 6. Place a test call ──
   await page.getByRole('button', { name: 'Call', exact: true }).first().click();

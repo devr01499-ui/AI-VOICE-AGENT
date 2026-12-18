@@ -133,6 +133,12 @@ export class VobizProvider implements ITelephonyProvider {
       return { authId: this.authId, authToken: this.authToken };
     }
 
+    // The customer's OWN connected carrier account (bring your own carrier) comes first: their
+    // numbers live there, so calls, hang-ups and transfers must use its keys.
+    const { CarrierConnectionService } = await import('../../services/byoc/CarrierConnectionService');
+    const own = await CarrierConnectionService.getActiveCredentials(userId);
+    if (own) return { authId: own.authId, authToken: own.authToken };
+
     try {
       const subAccount = await prisma.vobizSubAccount.findUnique({
         where: { userId },

@@ -8,7 +8,8 @@
 
 import { Router } from 'express';
 import { CallController } from '../controllers/CallController';
-import { verifyVobizWebhook } from '../middleware/vobizWebhook';
+import { verifyVobizWebhook, verifyConnectionVobizWebhook } from '../middleware/vobizWebhook';
+import { enforceByocWebhookScope } from '../middleware/byocWebhookScope';
 import { verifyPlivoWebhook } from '../middleware/plivoWebhook';
 import { handleRecordingCallback, streamRecording } from '../services/RecordingService';
 import { webhookRateLimiter, generalApiLimiter } from '../middleware/rateLimiter';
@@ -39,6 +40,17 @@ router.post('/vobiz/status', verifyVobizWebhook, CallController.handleVobizStatu
  * Triggers session cleanup and transcript finalization.
  */
 router.post('/vobiz/hangup', verifyVobizWebhook, CallController.handleVobizHangup);
+
+/**
+ * Customer-owned carrier accounts (bring your own carrier): the same three callbacks, on a path per
+ * connection so each is verified with that customer's own token, then scoped to that customer's
+ * calls and numbers. URLs are set on the customer's account by CarrierConnectionService. No
+ * webhookRateLimiter (100 per 15 min per IP): every callback comes from the carrier's few IPs, so it
+ * would cut off live calls under load; the managed routes above skip it for the same reason.
+ */
+router.post('/vobiz/c/:connectionId/answer', verifyConnectionVobizWebhook, enforceByocWebhookScope, CallController.handleVobizAnswer);
+router.post('/vobiz/c/:connectionId/status', verifyConnectionVobizWebhook, enforceByocWebhookScope, CallController.handleVobizStatus);
+router.post('/vobiz/c/:connectionId/hangup', verifyConnectionVobizWebhook, enforceByocWebhookScope, CallController.handleVobizHangup);
 
 /**
  * ─────────────────────────────────────────────

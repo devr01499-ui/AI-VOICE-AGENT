@@ -1,6 +1,13 @@
 # Bring Your Own Carrier (BYOC): Vobiz first
 
-Status: **DESIGN, awaiting owner approval.** Nothing in this document is built yet, and managed KYC and number purchase are still live.
+Status: **BUILT 2026-12-18** (owner: "go ahead, do not delete the current flow, just remove it"; branch feat/byoc-vobiz). Managed KYC and number purchase are switched off by the admin switch `managedNumbers` (Admin > Control Panel, default OFF); their code is kept.
+
+What the build settled against the Vobiz docs (read 2026-12-18):
+- Numbers on an account: `GET /Account/{auth_id}/numbers?page&per_page&search` returns `items[]` with `e164`, `status` (active, pending_purchase, pending_release, released, blocked) and `application_id`. Only `active` numbers can be linked.
+- Callback signature: V3 = base64(HMAC-SHA256(auth token, URL without query + "." + nonce)). The plain headers are signed with the token of the account that owns the call, so each connection's webhooks are checked with that connection's own token only (`verifyConnectionVobizWebhook`), and every call or number they touch must belong to that connection (`enforceByocWebhookScope`).
+- Routes differ from the sketch below: one connection per workspace, so they are `/api/v2/carrier-connections` (GET, POST, POST /rotate, DELETE, GET/POST /numbers, DELETE /numbers/:phoneNumberId). Per-connection webhooks: `/api/v2/webhooks/vobiz/c/:connectionId/answer|status|hangup`.
+- Numbers per account: 1 (same rule as the managed flow); platform accounts have no cap.
+- Not confirmed by the docs: the exact path for deleting an Application (`DELETE /Application/{app_id}/` assumed; a failure is logged and does not block disconnect).
 Written: 2026-12-18. Owner: Rohit. Scope: Vobiz first, then Plivo using the same model.
 
 ---

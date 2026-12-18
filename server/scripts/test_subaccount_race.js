@@ -11,6 +11,7 @@ if (!process.env.SIP_ENCRYPTION_KEY && !process.env.VOBIZ_WEBHOOK_SECRET) {
 }
 
 const { prisma } = require('../dist/lib/prisma');
+require('../dist/services/PlatformConfigService').PlatformConfigService.overrideSwitchesForTests({ managedNumbers: true }); // covers the managed-number flow (admin switch, off by default since 2026-12-18)
 const { VobizSubAccountService } = require('../dist/services/VobizSubAccountService');
 const kycRouter = require('../dist/routes/kyc').default;
 

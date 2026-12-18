@@ -23,6 +23,15 @@ export const json = (route: Route, status: number, body: unknown) =>
 /** Standard API envelope used by the backend: { success, data }. */
 export const ok = (route: Route, data: unknown) => json(route, 200, { success: true, data });
 
+/**
+ * The old managed-number flow (Claritiy buys the number, KYC in Settings) sits behind an admin switch
+ * that is OFF by default since 2026-12-18 (customers connect their own carrier account instead).
+ * Specs that cover the managed flow spread this into their stubBackend handlers.
+ */
+export const managedNumbersOn: Record<string, StubHandler> = {
+  '/api/v2/carrier-connections': (route) => ok(route, { connection: null, managedNumbers: true }),
+};
+
 /** `once`: plant the session on the first page load only, so a sign-out by the app sticks. */
 export async function loginAsTestUser(page: Page, opts: { once?: boolean } = {}): Promise<void> {
   await page.addInitScript(({ user, once }) => {

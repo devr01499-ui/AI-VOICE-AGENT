@@ -325,7 +325,7 @@ export class CallOrchestrator extends EventEmitter {
       const { prisma } = await import('../../lib/prisma');
       const fromNumberRecord = await prisma.phoneNumber.findFirst({
         where: { phoneNumber: { in: fromVariants } },
-        select: { telephonyProvider: true, plivoSubAuthId: true },
+        select: { telephonyProvider: true, plivoSubAuthId: true, source: true, connectionId: true },
       });
 
       const isPlivo = fromNumberRecord?.telephonyProvider === 'plivo';
@@ -350,13 +350,18 @@ export class CallOrchestrator extends EventEmitter {
       } else {
         const providerName = 'vobiz';
         const telephonyProvider = ProviderManager.instance.getProvider<any>(providerName);
+        // A number on the customer's own carrier account (bring your own carrier): the carrier signs
+        // its callbacks with THEIR token, so they go to that connection's own webhook path.
+        const hookBase = fromNumberRecord?.source === 'byoc' && fromNumberRecord.connectionId
+          ? `${publicUrl}/api/v2/webhooks/vobiz/c/${fromNumberRecord.connectionId}`
+          : `${publicUrl}/api/v2/webhooks/vobiz`;
 
         result = await telephonyProvider.initiateCall({
           to: phoneNumber,
           from: fromPhoneNumber,
-          answerUrl: `${publicUrl}/api/v2/webhooks/vobiz/answer?callId=${call.id}`,
-          ringUrl: `${publicUrl}/api/v2/webhooks/vobiz/status?callId=${call.id}`,
-          hangupUrl: `${publicUrl}/api/v2/webhooks/vobiz/hangup?callId=${call.id}`,
+          answerUrl: `${hookBase}/answer?callId=${call.id}`,
+          ringUrl: `${hookBase}/status?callId=${call.id}`,
+          hangupUrl: `${hookBase}/hangup?callId=${call.id}`,
           userId,
           record,
         });

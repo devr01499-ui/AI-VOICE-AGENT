@@ -8,6 +8,7 @@ import { readPendingPlan, clearPendingPlan } from "./lib/pendingPlan";
 import { planDisplayName } from "./lib/planNames";
 import SEO_PAGES_FILE from "./data/seoPages.json";
 import { showErrorDialog, confirmDialog, notify } from './lib/systemDialog';
+import { useNumberSourcing } from './lib/numberSourcing';
 const SEO_PAGES = SEO_PAGES_FILE.pages;
 import { Session } from "@supabase/supabase-js";
 import { loadLivePlatform, getPlatformState, AUTH_NOTICE_KEY } from "./lib/plans";
@@ -71,6 +72,7 @@ const DASHBOARD_PARTS = {
   calendar: () => import('./components/calendar/CalendarOverview'),
   companionCall: () => import('./DashCompanionCall'),
   numberPurchase: () => import('./components/numbers/NumberSearchAndPurchase'),
+  carrierConnect: () => import('./components/numbers/CarrierConnectPanel'),
   callingConfig: () => import('./components/calling/DashCallingConfig'),
   chatHistory: () => import('./components/chat/DashChatHistory'),
   contacts: () => import('./components/contacts/DashContacts'),
@@ -106,6 +108,7 @@ const SinglePromptStudio = deferred(() => DASHBOARD_PARTS.promptStudio().then((m
 const DashCalendar = deferred(() => DASHBOARD_PARTS.calendar().then((m) => m.DashCalendar));
 const DashCompanionCall = deferred(() => DASHBOARD_PARTS.companionCall().then((m) => m.DashCompanionCall));
 const NumberSearchAndPurchase = deferred(() => DASHBOARD_PARTS.numberPurchase().then((m) => m.NumberSearchAndPurchase));
+const CarrierConnectPanel = deferred(() => DASHBOARD_PARTS.carrierConnect().then((m) => m.CarrierConnectPanel));
 const DashCallingConfig = deferred(() => DASHBOARD_PARTS.callingConfig().then((m) => m.DashCallingConfig));
 const DashChatHistory = deferred(() => DASHBOARD_PARTS.chatHistory().then((m) => m.DashChatHistory));
 const DashContacts = deferred(() => DASHBOARD_PARTS.contacts().then((m) => m.DashContacts));
@@ -3226,6 +3229,9 @@ function DashNumbers({ profile, onNavigateToBilling, onNavigateToKyc }: { profil
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<'list' | 'buy'>('list');
   const [realCallModal, setRealCallModal] = useState<{ open: boolean; agentId?: string; fromNumber?: string }>({ open: false });
+  // Off by default (owner 2026-12-18): customers connect their own carrier account instead of buying
+  // a number and doing KYC here. The admin switch "Claritiy-managed numbers & KYC" brings that back.
+  const { managedNumbers } = useNumberSourcing();
 
 
 
@@ -3237,12 +3243,13 @@ function DashNumbers({ profile, onNavigateToBilling, onNavigateToKyc }: { profil
         setNumbers(res.data.data.map((n: any) => ({
           id: n.id,
           number: n.phoneNumber,
-          label: n.label || 'Provisioned Number',
+          label: n.label || (n.source === 'byoc' ? 'Your own number' : 'Provisioned Number'),
           type: n.type || 'local',
           agentId: n.assignedAgentId || null,
           region: n.region || 'IN Region',
           status: n.status || 'active',
           kycStatus: n.kycStatus || 'pending',
+          source: n.source || 'managed',
         })));
       }
     } catch (err) {
@@ -3261,6 +3268,7 @@ function DashNumbers({ profile, onNavigateToBilling, onNavigateToKyc }: { profil
   // The paid amount is confirmed by the server with the payment gateway; no price is sent from here.
 
   const [deleteModal, setDeleteModal] = useState<{ open: boolean, id: string }>({ open: false, id: '' });
+  const deletingOwnNumber = numbers.find((n) => n.id === deleteModal.id)?.source === 'byoc';
   async function performDelete(id: string) {
     try {
       const response = await apiClient.delete(`/api/v2/numbers/${id}`);
@@ -3293,18 +3301,26 @@ function DashNumbers({ profile, onNavigateToBilling, onNavigateToKyc }: { profil
         open={deleteModal.open} 
         onClose={() => setDeleteModal({ open: false, id: '' })} 
         onConfirm={() => performDelete(deleteModal.id)} 
-        title="Delete Phone Number" 
-        message="Are you sure you want to delete this phone number? It will be removed permanently." 
+        title={deletingOwnNumber ? "Stop using this number" : "Delete Phone Number"}
+        message={deletingOwnNumber
+          ? "Claritiy will stop answering and calling from this number. It stays yours on your carrier account."
+          : "Are you sure you want to delete this phone number? It will be removed permanently."}
       />
+
+      {!managedNumbers && (
+        <CarrierConnectPanel agents={liveAgents.map((a) => ({ id: a.id, name: a.name }))} onNumbersChanged={loadNumbers} />
+      )}
 
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground" style={{fontFamily:"'Outfit', sans-serif"}}>{numbers.length} {numbers.length === 1 ? 'number' : 'numbers'} provisioned</p>
-        <div className="flex gap-2"><DBtn onClick={() => setViewMode('buy')}><Plus className="w-4 h-4"/> Buy number</DBtn></div>
+        <p className="text-sm text-muted-foreground" style={{fontFamily:"'Outfit', sans-serif"}}>{numbers.length} {numbers.length === 1 ? 'number' : 'numbers'} {managedNumbers ? 'provisioned' : 'in use'}</p>
+        {managedNumbers && <div className="flex gap-2"><DBtn onClick={() => setViewMode('buy')}><Plus className="w-4 h-4"/> Buy number</DBtn></div>}
       </div>
       
       {loading && numbers.length === 0 ? (
         <div className="p-8 text-center text-xs font-bold text-[var(--nm-text)]" style={{fontFamily:"'Outfit', sans-serif"}}>LOADING PHONE NUMBERS...</div>
+      ) : numbers.length === 0 && !managedNumbers ? (
+        <p className="text-xs font-bold text-[var(--nm-text)] nm-pressed rounded-2xl p-4" style={{fontFamily:"'Outfit', sans-serif"}} data-testid="numbers-none-connected">No number in use yet. Connect your carrier account above and choose a number.</p>
       ) : numbers.length === 0 ? (
         <div className="p-12 text-center nm-card">
           <Phone className="w-10 h-10 text-[var(--nm-text)] mx-auto mb-4"/>
@@ -3334,8 +3350,8 @@ function DashNumbers({ profile, onNavigateToBilling, onNavigateToKyc }: { profil
                           {n.status === 'activation_pending' ? 'Activation Pending' : n.status}
                         </span>
                       </div>
-                      {n.kycStatus === 'pending' && <span className="text-[10px] text-amber-500 font-bold" style={{fontFamily:"'Outfit', sans-serif"}}>KYC Pending</span>}
-                      {n.kycStatus === 'failed' && <span className="text-[10px] text-red-500 font-bold" style={{fontFamily:"'Outfit', sans-serif"}}>KYC Failed</span>}
+                      {managedNumbers && n.source !== 'byoc' && n.kycStatus === 'pending' && <span className="text-[10px] text-amber-500 font-bold" style={{fontFamily:"'Outfit', sans-serif"}}>KYC Pending</span>}
+                      {managedNumbers && n.source !== 'byoc' && n.kycStatus === 'failed' && <span className="text-[10px] text-red-500 font-bold" style={{fontFamily:"'Outfit', sans-serif"}}>KYC Failed</span>}
                     </div>
                   </td>
                   <td className="px-5 py-4"><div className="flex gap-2">
@@ -3346,7 +3362,7 @@ function DashNumbers({ profile, onNavigateToBilling, onNavigateToKyc }: { profil
                     >
                       <PhoneCall className="w-3.5 h-3.5 mr-1" /> Call
                     </DBtn>
-                    {(n.kycStatus === 'pending' || n.kycStatus === 'failed') && (
+                    {managedNumbers && n.source !== 'byoc' && (n.kycStatus === 'pending' || n.kycStatus === 'failed') && (
                       <DBtn size="sm" variant="secondary" onClick={() => { if (onNavigateToKyc) onNavigateToKyc(); }}>
                         {n.kycStatus === 'failed' ? 'Fix KYC' : 'View KYC'}
                       </DBtn>
@@ -4447,11 +4463,18 @@ function DashSettings({ profile }: { profile: ApiProfile | null }) {
     return () => window.removeEventListener('open_settings_tab', onOpenTab);
   }, []);
   const [kycOverallStatus, setKycOverallStatus] = useState<string>('pending');
+  // KYC in Claritiy belongs to the managed-number flow (admin switch, off by default since
+  // 2026-12-18): with it off, customers do KYC with their own carrier and this tab is hidden.
+  const { loaded: sourcingLoaded, managedNumbers } = useNumberSourcing();
+  useEffect(() => {
+    if (sourcingLoaded && !managedNumbers && stab === 'kyc') setStab('workspace');
+  }, [sourcingLoaded, managedNumbers, stab]);
   const [team, setTeam] = useState<any[]>([]);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<'admin' | 'developer' | 'analyst' | 'viewer'>('viewer');
 
   useEffect(() => {
+    if (!managedNumbers) return;
     // Fetch initial KYC overall status for the tab badge
     apiClient.get('/api/v2/kyc/documents')
       .then(res => {
@@ -4460,7 +4483,7 @@ function DashSettings({ profile }: { profile: ApiProfile | null }) {
         }
       })
       .catch(() => {});
-  }, []);
+  }, [managedNumbers]);
 
   const canManageTeam = !profile?.workspaceRole || profile.workspaceRole === 'admin' || profile.workspaceRole === 'owner';
 
@@ -4597,8 +4620,8 @@ function DashSettings({ profile }: { profile: ApiProfile | null }) {
 
   const tabConfig: { id: "workspace"|"kyc"|"api"|"webhooks"|"team"; label: string; icon: any; badge?: React.ReactNode }[] = [
     { id: "workspace", label: "General & Voice", icon: Sliders },
-    { 
-      id: "kyc", 
+    ...(!managedNumbers ? [] : [{ 
+      id: "kyc" as const, 
       label: "KYC & Compliance", 
       icon: ShieldCheck, 
       badge: (
@@ -4611,7 +4634,7 @@ function DashSettings({ profile }: { profile: ApiProfile | null }) {
           {kycOverallStatus === 'verified' ? 'Verified' : kycOverallStatus === 'rejected' ? 'Rejected' : kycOverallStatus === 'action_required' ? 'Action Req.' : 'Pending'}
         </span>
       )
-    },
+    }]),
     { id: "api", label: "API & Keys", icon: Key },
     { id: "team", label: `Team (${team.length})`, icon: Users },
   ];
@@ -5019,7 +5042,7 @@ function DashSettings({ profile }: { profile: ApiProfile | null }) {
       )}
 
       {/* ── TAB 7: KYC & COMPLIANCE ── */}
-      {stab === "kyc" && (
+      {stab === "kyc" && managedNumbers && (
         <KycComplianceSettings onStatusChange={(newStatus) => setKycOverallStatus(newStatus)} />
       )}
     </div>
@@ -5991,7 +6014,7 @@ export default function App() {
       home: "AI voice agents that answer and make your business calls in Hindi, English and 5 more Indian languages.",
       industries: "Tailored voice AI agent solutions for e-commerce, healthcare, finance, logistics and more.",
       "use-cases": "Specific use case topics, interactive architecture wiremaps, and connected dashboard templates for healthcare, finance, e-commerce, and more.",
-      pricing: "One-time AI calling plans from ₹3,799 for 750 minutes, each with a local +91 number after KYC.",
+      pricing: "One-time AI calling plans from ₹3,799 for 750 minutes, on your own +91 number from your carrier account.",
       "how-it-works": "How an AI phone call works, from the first hello to the call summary in your dashboard.",
       "blog-rto": "A practical guide to cutting cash-on-delivery returns and reverse logistics costs using automated AI confirmation calls.",
       dashboard: "Manage your AI voice agents and view call analytics.",

@@ -98,6 +98,7 @@ async function main() {
   process.env.VOBIZ_AUTH_TOKEN = 'test_only_master_token';
   process.env.VOBIZ_WEBHOOK_SECRET = 'test_only_vobiz_webhook_secret';
   const { prisma } = require('../dist/lib/prisma');
+  require('../dist/services/PlatformConfigService').PlatformConfigService.overrideSwitchesForTests({ managedNumbers: true }); // covers the managed-number flow (admin switch, off by default since 2026-12-18)
   const { VobizSubAccountService } = require('../dist/services/VobizSubAccountService');
   const { vobizKycVerdict } = require('../dist/utils/kycStatus');
   console.log('\n--- CARRIER ACCURACY (Vobiz) ---');

@@ -182,7 +182,7 @@ export async function streamRecording(req: Request, res: Response): Promise<void
  * Deletes a recording at the carrier (data retention / DPDP). Best effort: returns false when it
  * could not be confirmed, so the caller can alert a person. The recording id is the file name.
  */
-export async function deleteCarrierRecording(recordingUrl: string): Promise<boolean> {
+export async function deleteCarrierRecording(recordingUrl: string, ownerUserId?: string): Promise<boolean> {
   if (!isAllowedRecordingUrl(recordingUrl)) return false;
   const u = new URL(recordingUrl);
   const recordingId = (u.pathname.split('/').pop() || '').replace(/\.[a-z0-9]+$/i, '');
@@ -196,7 +196,14 @@ export async function deleteCarrierRecording(recordingUrl: string): Promise<bool
         method: 'DELETE', headers: { Authorization: `Basic ${Buffer.from(`${id}:${token}`).toString('base64')}` }, signal: AbortSignal.timeout(10_000),
       });
     } else {
-      const id = process.env.VOBIZ_AUTH_ID; const token = process.env.VOBIZ_AUTH_TOKEN;
+      // A recording made on the customer's own carrier account (bring your own carrier) lives there:
+      // delete it with that account's keys.
+      let id = process.env.VOBIZ_AUTH_ID; let token = process.env.VOBIZ_AUTH_TOKEN;
+      if (ownerUserId) {
+        const { CarrierConnectionService } = await import('./byoc/CarrierConnectionService');
+        const own = await CarrierConnectionService.getActiveCredentials(ownerUserId).catch(() => null);
+        if (own) { id = own.authId; token = own.authToken; }
+      }
       const base = (process.env.VOBIZ_API_URL || 'https://api.vobiz.ai').replace(/\/+$/, '').replace(/\/api\/v1$/i, '');
       if (!id || !token) return false;
       res = await fetch(`${base}/api/v1/Account/${id}/Recording/${recordingId}/`, {

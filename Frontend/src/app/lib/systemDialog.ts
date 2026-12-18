@@ -185,7 +185,7 @@ export interface ApiErrorLike {
 
 export interface ErrorView {
   /** Account-level refusals show a dialog automatically, wherever the request came from. */
-  category: 'session' | 'account' | 'plan' | 'minutes' | 'kyc' | 'limit' | 'rate' | 'network' | 'maintenance' | 'permission' | 'not_found' | 'conflict' | 'validation' | 'unknown';
+  category: 'session' | 'account' | 'plan' | 'minutes' | 'kyc' | 'numbers' | 'limit' | 'rate' | 'network' | 'maintenance' | 'permission' | 'not_found' | 'conflict' | 'validation' | 'unknown';
   title: string;
   message: string;
   hint?: string;
@@ -204,6 +204,8 @@ const CODE_GROUPS: Record<Exclude<ErrorView['category'], 'unknown'>, RegExp> = {
   plan: /^(PAID_PLAN_REQUIRED|ACTIVE_PLAN_REQUIRED|PLAN_OR_KEY_REQUIRED)$/,
   minutes: /^(INSUFFICIENT_CALLING_MINUTES)$/,
   kyc: /^(BUSINESS_VERIFICATION_REQUIRED|KYC_REQUIRED)$/,
+  // Numbers come from the customer's own carrier account (managed purchase/KYC switched off).
+  numbers: /^(MANAGED_NUMBERS_OFF|NOT_CONNECTED|CONNECTION_NOT_ACTIVE)$/,
   limit: /^(AGENT_QUOTA_EXCEEDED|ABOVE_PLAN_LIMIT|NUMBER_SLOT_TAKEN)$/,
   rate: /^(RATE_LIMITED|KB_RATE_LIMITED|AI_RATE_LIMITED|AUTH_RATE_LIMIT_EXCEEDED|SIGNUP_RATE_LIMIT_EXCEEDED|RACE_CONDITION_THROTTLED)$/,
   network: /^(NETWORK_UNAVAILABLE)$/,
@@ -269,6 +271,8 @@ export function describeError(raw: unknown, context?: string): ErrorView {
       return { category, tone: 'warning', title: 'You are out of calling minutes', message: serverText || 'There are no calling minutes left on this account. Add minutes or upgrade your plan to continue.', actions: [close, { label: 'Add minutes', kind: 'primary', go: { section: 'billing' } }] };
     case 'kyc':
       return { category, tone: 'warning', title: 'Identity verification needed', message: serverText || 'Indian telecom rules require a verified identity (KYC) before phone numbers and calls can be used.', actions: [close, { label: 'Complete KYC', kind: 'primary', go: { section: 'settings', settingsTab: 'kyc' } }] };
+    case 'numbers':
+      return { category, tone: 'info', title: 'Connect your phone number', message: serverText || 'Phone numbers now come from your own carrier account. Connect it on the Phone Numbers page.', actions: [close, { label: 'Open Phone Numbers', kind: 'primary', go: { section: 'numbers' } }] };
     case 'limit':
       return { category, tone: 'warning', title: 'Plan limit reached', message: serverText || 'You have reached the limit of your current plan. Upgrade to add more.', actions: [close, { label: 'Upgrade plan', kind: 'primary', go: { section: 'billing' } }] };
     case 'rate':
@@ -312,7 +316,7 @@ export function errorText(err: unknown, context?: string): string {
 }
 
 /** Refusals that stop the customer until they act somewhere else (buy a plan, add minutes, KYC, support). */
-const BLOCKING: ReadonlySet<ErrorView['category']> = new Set(['plan', 'minutes', 'kyc', 'limit', 'account']);
+const BLOCKING: ReadonlySet<ErrorView['category']> = new Set(['plan', 'minutes', 'kyc', 'numbers', 'limit', 'account']);
 
 /**
  * Called by api.ts for every refused change (POST/PUT/PATCH/DELETE): a blocking refusal opens its

@@ -19,6 +19,8 @@ export type ReleaseOutcome =
 export interface ReleasableNumber {
   phoneNumber: string;
   telephonyProvider?: string | null;
+  /** 'byoc' = the customer's own number on their own carrier account: NEVER released by Claritiy. */
+  source?: string | null;
 }
 
 function vobizBase(): string {
@@ -58,6 +60,9 @@ async function releaseOnVobiz(e164: string): Promise<ReleaseOutcome> {
 }
 
 export async function releaseCarrierNumber(number: ReleasableNumber): Promise<ReleaseOutcome> {
+  // Safety net (bring your own carrier): a customer's own number is theirs to keep. Claritiy only
+  // stops using it (CarrierConnectionService.unlinkNumber detaches it); it is never given back.
+  if (number.source === 'byoc') return { result: 'already_gone' };
   const provider = String(number.telephonyProvider || 'vobiz').toLowerCase();
   try {
     if (provider === 'plivo') {

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { loginAsTestUser, stubBackend, ok, json } from './helpers/dashboard';
+import { managedNumbersOn } from './helpers/dashboard';
 
 /**
  * First paying customer, 2026-12-15: the PAN check answered "Verification provider is temporarily
@@ -17,6 +18,7 @@ async function openKyc(page: Page, verifyDocument?: Parameters<typeof stubBacken
   await page.setViewportSize(viewport);
   await loginAsTestUser(page);
   const seen = await stubBackend(page, {
+    ...managedNumbersOn, // covers the managed-number flow (admin switch, off by default)
     'kyc.partner.invalid': (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Partner KYC</h1>' }),
     '/api/v2/kyc/documents': (route) => ok(route, {
       documents: [], overallStatus: 'not_submitted', hasCarrierAccount: true, kycCallsBlocked: true, businessType: 'individual', isFullyVerified: false,

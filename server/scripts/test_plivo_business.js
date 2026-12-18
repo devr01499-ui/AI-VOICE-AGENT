@@ -77,6 +77,7 @@ async function main() {
   await PlatformConfigService.ensureLoaded();
   const switchCtx = (reason) => ({ staff: { id: 'owner-plivo-test', email: 'owner@claritiy-test.co.in', name: 'Owner', role: 'owner', status: 'active' }, reason });
   assert.strictEqual((await PlatformConfigService.updateSwitches({ businessCarrierNumbers: true }, switchCtx('business carrier tests'))).ok, true);
+  PlatformConfigService.overrideSwitchesForTests({ managedNumbers: true }); // managed flow off by default since 2026-12-18; set after updateSwitches, which reloads the switches
   const app = express();
   app.use(express.json({ limit: '10mb' }));
   app.use('/api/v2/numbers', require('../dist/routes/numbers').default);

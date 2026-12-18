@@ -1,4 +1,5 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
+import { requireManagedNumbers } from '../middleware/managedNumbers';
 import { requireAuth, requireEditor } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
@@ -94,6 +95,7 @@ router.get('/', requireAuth, async (req, res, next) => {
         telephonyProvider: true,
         nextBillingDate: true,
         purchasedAt: true,
+        source: true, // managed | byoc (the customer's own carrier account)
       },
       orderBy: { purchasedAt: 'desc' },
     });
@@ -153,7 +155,7 @@ router.get('/status', requireAuth, async (req, res, next) => {
  * Proxies Vobiz Inventory API. Auth required (no plan gate — users must be able to
  * browse numbers before purchasing a plan or with zero calling balance).
  */
-router.get('/search', requireAuth, async (req, res, next) => {
+router.get('/search', requireAuth, requireManagedNumbers, async (req, res, next) => {
   try {
     const userId = (req as any).effectiveWorkspaceId || (req as any).userId; // numbers belong to the workspace (audit #11, #89)
 
@@ -223,7 +225,7 @@ router.get('/search', requireAuth, async (req, res, next) => {
  * Creates a Razorpay order for purchasing a number.
  * Body: { baseCost, setupFee?, currency? }
  */
-router.post('/create-order', requireAuth, requireEditor, requirePaidPlan, sensitiveOperationsLimiter, async (req, res, next) => {
+router.post('/create-order', requireAuth, requireManagedNumbers, requireEditor, requirePaidPlan, sensitiveOperationsLimiter, async (req, res, next) => {
   const userId = (req as any).effectiveWorkspaceId || (req as any).userId; // numbers belong to the workspace (audit #11, #89)
   try {
     // Gate on KYC: check every required KycDocument is status: 'verified' before allowing order creation
@@ -282,7 +284,7 @@ router.post('/create-order', requireAuth, requireEditor, requirePaidPlan, sensit
  *     and log a [VOBIZ_PURCHASE_FAILURE] alert for ops.
  *   - Raw error strings from Vobiz are never returned to the client.
  */
-router.post('/purchase', requireAuth, requireEditor, requirePaidPlan, sensitiveOperationsLimiter, async (req, res, next) => {
+router.post('/purchase', requireAuth, requireManagedNumbers, requireEditor, requirePaidPlan, sensitiveOperationsLimiter, async (req, res, next) => {
   const userId = (req as any).effectiveWorkspaceId || (req as any).userId; // numbers belong to the workspace (audit #11, #89)
   // expectedPrice from the browser is ignored: the price is the one Razorpay confirms was paid.
   const { vobizNumberId, orderId, paymentId, signature, agentId } = req.body || {};
@@ -506,7 +508,7 @@ router.post('/purchase', requireAuth, requireEditor, requirePaidPlan, sensitiveO
  * No second Razorpay charge required — billed against master account balance.
  * Body: { vobizNumberId, agentId? }
  */
-router.post('/claim', requireAuth, requireEditor, requirePaidPlan, sensitiveOperationsLimiter, async (req, res, next) => {
+router.post('/claim', requireAuth, requireManagedNumbers, requireEditor, requirePaidPlan, sensitiveOperationsLimiter, async (req, res, next) => {
   const userId = (req as any).effectiveWorkspaceId || (req as any).userId; // numbers belong to the workspace (audit #11, #89)
   const { vobizNumberId, agentId } = req.body;
 
@@ -1038,7 +1040,7 @@ router.get('/plivo/compliance', requireAuth, async (req, res, next) => {
  * Submits business KYC (GST certificate + Certificate of Incorporation or Udyam, as base64 PDF/PNG/JPEG
  * up to 3 MB each) for review by the carrier. Paid plan required.
  */
-router.post('/plivo/compliance', requireAuth, requireBusinessCarrierOpen, requireEditor, requirePaidPlan, sensitiveOperationsLimiter, async (req, res, next) => {
+router.post('/plivo/compliance', requireAuth, requireBusinessCarrierOpen, requireManagedNumbers, requireEditor, requirePaidPlan, sensitiveOperationsLimiter, async (req, res, next) => {
   try {
     const userId = (req as any).effectiveWorkspaceId || (req as any).userId;
     const app = await new PlivoComplianceService().submit(userId, req.body || {});
@@ -1060,7 +1062,7 @@ router.post('/plivo/compliance', requireAuth, requireBusinessCarrierOpen, requir
  * first initiates Plivo onboarding. Retry-safe & idempotent.
  * Never exposes tokens to the browser.
  */
-router.post('/plivo/onboard', requireAuth, requireBusinessCarrierOpen, requireEditor, requirePaidPlan, sensitiveOperationsLimiter, async (req, res, next) => {
+router.post('/plivo/onboard', requireAuth, requireBusinessCarrierOpen, requireManagedNumbers, requireEditor, requirePaidPlan, sensitiveOperationsLimiter, async (req, res, next) => {
   try {
     const userId = (req as any).effectiveWorkspaceId || (req as any).userId;
     const user = await prisma.user.findUnique({ where: { id: userId } });
@@ -1091,7 +1093,7 @@ router.post('/plivo/onboard', requireAuth, requireBusinessCarrierOpen, requireEd
  * Browses available Indian local numbers (+91).
  * Gated strictly to Indian local numbers (no US or unsupported toll-free).
  */
-router.get('/plivo/search', requireAuth, requireBusinessCarrierOpen, async (req, res, next) => {
+router.get('/plivo/search', requireAuth, requireBusinessCarrierOpen, requireManagedNumbers, async (req, res, next) => {
   try {
     const { pattern, region, page = '1', per_page = '15' } = req.query;
     const pageNum = parseInt(page as string, 10) || 1;
@@ -1128,7 +1130,7 @@ router.get('/plivo/search', requireAuth, requireBusinessCarrierOpen, async (req,
  * Claims an Indian local Plivo number as the 1 free bundled number included with plan.
  * Body: { number, region?, agentId? }
  */
-router.post('/plivo/claim', requireAuth, requireBusinessCarrierOpen, requireEditor, requirePaidPlan, sensitiveOperationsLimiter, async (req, res, next) => {
+router.post('/plivo/claim', requireAuth, requireBusinessCarrierOpen, requireManagedNumbers, requireEditor, requirePaidPlan, sensitiveOperationsLimiter, async (req, res, next) => {
   const userId = (req as any).effectiveWorkspaceId || (req as any).userId;
   const { number, region, agentId } = req.body;
 

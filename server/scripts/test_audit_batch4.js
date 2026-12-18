@@ -21,6 +21,7 @@ const crypto = require('crypto');
 const http = require('http');
 const express = require('express');
 const { prisma } = require('../dist/lib/prisma');
+require('../dist/services/PlatformConfigService').PlatformConfigService.overrideSwitchesForTests({ managedNumbers: true }); // covers the managed-number flow (admin switch, off by default since 2026-12-18)
 
 let total = 0;
 let passed = 0;

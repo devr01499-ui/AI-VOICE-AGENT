@@ -142,7 +142,15 @@ export class CallService {
       // ── Enforce Provider-Specific Account Provisioning Check ──
       if (!isAdmin) {
         const provider = numberRecord?.telephonyProvider || 'vobiz';
-        if (provider === 'vobiz') {
+        if (provider === 'vobiz' && numberRecord?.source === 'byoc') {
+          // The customer's own carrier account: it must still be connected with working keys.
+          const conn = await prisma.carrierConnection.findFirst({ where: { userId, provider: 'vobiz', status: 'active' }, select: { id: true } });
+          if (!conn || conn.id !== numberRecord.connectionId) {
+            throw new ValidationError('Carrier account not connected', [
+              { field: 'callingAccount', message: 'Your carrier account needs to be reconnected before calls can go out. Open Phone Numbers and paste fresh keys.' }
+            ]);
+          }
+        } else if (provider === 'vobiz') {
           const subAccount = await prisma.vobizSubAccount.findUnique({ where: { userId } });
           if (!subAccount || subAccount.kycCallsBlocked) {
             throw new ValidationError('Calling account not provisioned or calls blocked — complete setup first.', [

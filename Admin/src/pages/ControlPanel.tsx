@@ -16,6 +16,7 @@ interface Switches {
   signupsPausedMessage: string;
   outboundCallingPaused: boolean;
   businessCarrierNumbers: boolean;
+  managedNumbers: boolean;
   outboundPausedMessage: string;
 }
 interface Caps { maxMinutesPerGrant: number | null; maxMinutesPerDay: number | null; maxDiscountPercent: number; canGrant: boolean; canDeduct: boolean; editable: boolean; overridden: boolean; updatedBy?: string | null; updatedAt?: string | null }
@@ -108,6 +109,7 @@ export const ControlPanel: React.FC = () => {
     if (a.signupsPaused !== b.signupsPaused) out.push(b.signupsPaused ? 'PAUSE new sign-ups' : 'Open sign-ups again');
     if (a.signupsPausedMessage !== b.signupsPausedMessage) out.push('Change the "sign-ups paused" message');
     if (a.businessCarrierNumbers !== b.businessCarrierNumbers) out.push(b.businessCarrierNumbers ? 'Offer Plivo (business carrier) numbers to customers again' : 'Offer only Vobiz numbers to customers (hide Plivo)');
+    if (a.managedNumbers !== b.managedNumbers) out.push(b.managedNumbers ? 'Turn ON Claritiy-managed numbers & KYC (we buy numbers on our carrier account)' : 'Turn OFF Claritiy-managed numbers & KYC (customers connect their own carrier account)');
     return out;
   }, [view, switchDraft]);
 
@@ -249,6 +251,14 @@ export const ControlPanel: React.FC = () => {
               <input type="checkbox" checked={switchDraft.businessCarrierNumbers} onChange={(e) => setSwitchDraft({ ...switchDraft, businessCarrierNumbers: e.target.checked })} className="h-4 w-4" />
             </label>
             <p className="text-[11px] text-zinc-600">Off: customers see only Vobiz numbers (shown to them as the standard network) and new Plivo onboarding, business verification and claims are refused. Numbers customers already have on Plivo keep working. Customers never see the carrier names.</p>
+          </div>
+
+          <div className="p-4 rounded-xl bg-white border border-zinc-200 space-y-3 min-w-0" data-testid="managed-numbers-switch">
+            <label className="flex items-center justify-between gap-3 text-xs text-black font-semibold">
+              <span>Claritiy-managed numbers &amp; KYC (old flow)</span>
+              <input type="checkbox" checked={switchDraft.managedNumbers} onChange={(e) => setSwitchDraft({ ...switchDraft, managedNumbers: e.target.checked })} className="h-4 w-4" />
+            </label>
+            <p className="text-[11px] text-zinc-600">Off (default): customers connect their own Vobiz account (they do KYC, buy the number and pay telephony there); buying a number, claiming the plan number and KYC on our account are refused and hidden. On: the old flow comes back. Numbers that already exist keep working either way.</p>
           </div>
 
         </div>

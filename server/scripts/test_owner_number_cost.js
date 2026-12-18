@@ -35,6 +35,7 @@ const ITEMS = [
 
 async function main() {
   const { prisma } = require('../dist/lib/prisma');
+  require('../dist/services/PlatformConfigService').PlatformConfigService.overrideSwitchesForTests({ managedNumbers: true }); // covers the managed-number flow (admin switch, off by default since 2026-12-18)
   const { carrierCostForOwner, publicNumberRate, VobizInventoryService } = require('../dist/services/VobizInventoryService');
   const { supabaseClient } = require('../dist/utils/supabase');
   console.log('\n--- OWNER NUMBER COST (carrier price view) ---');

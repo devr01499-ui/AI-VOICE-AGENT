@@ -174,7 +174,7 @@ export async function listCleanupPayments(f: { q?: string; page?: number }) {
 
 // ── Seams (tests replace the carrier and login calls; production code otherwise unchanged) ──────
 
-type ReleaseFn = (n: { phoneNumber: string; telephonyProvider?: string | null }) => Promise<ReleaseOutcome>;
+type ReleaseFn = (n: { phoneNumber: string; telephonyProvider?: string | null; source?: string | null }) => Promise<ReleaseOutcome>;
 type LoginDeleteFn = (userId: string) => Promise<{ ok: true } | { ok: false; detail: string }>;
 type FileDeleteFn = (userId: string) => Promise<{ removed: number; error?: string }>;
 let releaseSeam: ReleaseFn | null = null;
@@ -186,7 +186,7 @@ export function setCleanupSeamsForTests(s: { release?: ReleaseFn | null; deleteL
   if ('deleteFiles' in s) fileSeam = s.deleteFiles || null;
 }
 
-async function releaseNumber(n: { phoneNumber: string; telephonyProvider?: string | null }): Promise<ReleaseOutcome> {
+async function releaseNumber(n: { phoneNumber: string; telephonyProvider?: string | null; source?: string | null }): Promise<ReleaseOutcome> {
   if (releaseSeam) return releaseSeam(n);
   const out = await releaseCarrierNumber(n);
   // Local development and tests have no carrier keys: nothing is rented there to release.
@@ -272,7 +272,7 @@ async function deleteOneAccount(userId: string, reason: string, ctx: CleanupCtx,
     select: {
       id: true, email: true, fullName: true, accountType: true, createdAt: true,
       vobizSubAccount: { select: { authId: true } }, plivoSubAccount: { select: { authId: true } },
-      phoneNumbers: { select: { id: true, phoneNumber: true, telephonyProvider: true } },
+      phoneNumbers: { select: { id: true, phoneNumber: true, telephonyProvider: true, source: true } },
     },
   });
   const base = { userId, email: user?.email || null, numbersReleased: [] as string[], carrierSubAccounts: [] as { carrier: string; id: string }[] };
@@ -281,6 +281,13 @@ async function deleteOneAccount(userId: string, reason: string, ctx: CleanupCtx,
   if (blocked) return { ...base, outcome: 'skipped', detail: blocked };
   if (user.vobizSubAccount?.authId) base.carrierSubAccounts.push({ carrier: 'Vobiz', id: user.vobizSubAccount.authId });
   if (user.plivoSubAccount?.authId) base.carrierSubAccounts.push({ carrier: 'Plivo', id: user.plivoSubAccount.authId });
+
+  // 0. A connected own carrier account (bring your own carrier): numbers detached and Claritiy's
+  // application removed from it; its numbers stay the customer's (never released).
+  {
+    const { CarrierConnectionService } = await import('../services/byoc/CarrierConnectionService');
+    await CarrierConnectionService.disconnect(userId).catch(() => {});
+  }
 
   // 1. Numbers back to the carrier (stops the monthly rent). One that cannot go yet keeps the account.
   for (const n of user.phoneNumbers) {

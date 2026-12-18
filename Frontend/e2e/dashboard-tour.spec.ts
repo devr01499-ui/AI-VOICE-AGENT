@@ -25,7 +25,8 @@ test('first visit: the tour opens, walks every sidebar step in order and is not 
   await expect(card(page)).toContainText('one-minute tour');
   await page.screenshot({ path: 'test-results/tour-1440-step1.png' });
 
-  const expected = ['agents', 'knowledge', 'billing', 'settings', 'numbers', 'calling', 'batch', 'calls', 'analytics'];
+  // Steps 4 and 5 both point at Phone Numbers since 2026-12-18 (own carrier account, then the number).
+  const expected = ['agents', 'knowledge', 'billing', 'numbers', 'numbers', 'calling', 'batch', 'calls', 'analytics'];
   for (const [i, id] of expected.entries()) {
     await page.getByRole('button', { name: i === 0 ? 'Show me' : 'Next' }).click();
     await expect(page.getByTestId('tour-progress')).toHaveText(`STEP ${i + 2} OF 11`);
