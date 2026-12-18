@@ -41,7 +41,7 @@ const lowContrast = (page: Page) => page.evaluate(() => {
     if (t.length < 2) continue;
     const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
     const s = getComputedStyle(el);
-    if (s.visibility === 'hidden' || Number(s.opacity) < 0.2 || s.backgroundClip === 'text') continue;
+    if (s.visibility === 'hidden' || Number(s.opacity) < 0.2 || s.backgroundClip.split(',').every((v) => v.trim() === 'text')) continue; // gradient text (one or more layers)
     const bg = bgOf(el); if (!bg) continue;
     const c = rgba(s.color); const fg = [0, 1, 2].map((i) => c[i] * c[3] + bg[i] * (1 - c[3]));
     const a = lum(fg), b = lum(bg); const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);

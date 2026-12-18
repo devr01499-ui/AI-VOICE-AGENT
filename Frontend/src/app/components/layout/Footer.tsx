@@ -1,23 +1,23 @@
 import type React from "react";
-import { ArrowRight, Mail, MessageCircle, Globe2, Sparkles } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, Globe2, Mail, MessageCircle } from "lucide-react";
 import { pathForPage, type Page as RoutePage } from "../../lib/routes";
 
-type Page = 
-  | "home" 
-  | "solutions" 
-  | "how-it-works" 
-  | "voices" 
-  | "pricing" 
-  | "blog" 
-  | "blog-rto" 
-  | "blog-healthcare" 
-  | "blog-fintech" 
-  | "docs" 
-  | "privacy" 
-  | "terms" 
-  | "security" 
-  | "dashboard" 
-  | "industries" 
+type Page =
+  | "home"
+  | "solutions"
+  | "how-it-works"
+  | "voices"
+  | "pricing"
+  | "blog"
+  | "blog-rto"
+  | "blog-healthcare"
+  | "blog-fintech"
+  | "docs"
+  | "privacy"
+  | "terms"
+  | "security"
+  | "dashboard"
+  | "industries"
   | "use-cases"
   | "faq"
   | "guide"
@@ -27,41 +27,82 @@ type Page =
   | "compare"
   | "content";
 
-// Search landing pages (data/contentPages.json), linked from every page of the site.
-const NEED_PAGES: [string, string][] = [
-  ["ai-receptionist", "AI Receptionist"],
-  ["ai-telecaller", "AI Telecaller"],
-  ["hindi-ai-voice-agent", "Hindi AI Voice Agent"],
-  ["conversational-ivr", "Conversational IVR Alternative"],
-  ["blog/ai-voice-agent-cost-india", "AI Voice Agent Cost in India"],
-];
-
 interface FooterProps {
   setPage: (p: Page, extraId?: string) => void;
   /** The home page ends with its own call to action, so it hides this one (no two in a row). */
   hideCta?: boolean;
-  /** Dark version, for the dark home page. */
-  dark?: boolean;
 }
 
-// Dark palette: only the variables change; the markup is the same as the light footer.
-const DARK_VARS = {
-  "--f-ink": "#FFFFFF", "--f-body": "rgba(255,255,255,0.62)", "--f-mute": "rgba(255,255,255,0.42)",
-  "--f-line": "rgba(255,255,255,0.08)", "--f-hover": "rgba(255,255,255,0.08)", "--f-bg": "#050807",
-  "--f-card": "rgba(255,255,255,0.04)", "--f-solid": "#34D399",
-  "--f-cta": "#FFFFFF", "--f-cta-hover": "#ECFDF5", "--f-on-cta": "#04110B",
-} as React.CSSProperties;
+// One link: [label, page, extra id]. Every footer item is a real link (crawlable, opens in a new
+// tab) that navigates inside the app on a normal click.
+type Item = [string, Page, string?];
 
-export default function Footer({ setPage, hideCta = false, dark = false }: FooterProps) {
-  const navigate = (p: Page, href?: string) => {
-    if (href && href.startsWith("/")) {
-      window.history.pushState(null, "", href);
-    }
-    setPage(p);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+const SOLUTIONS: Item[] = [
+  ["E-Commerce COD & RTO", "use-cases", "ecommerce"],
+  ["Healthcare Clinic Intake", "use-cases", "healthcare"],
+  ["BFSI & EMI Collections", "use-cases", "finance"],
+  ["Real Estate Speed-to-Lead", "use-cases", "realestate"],
+  ["Home Services Dispatch", "use-cases", "logistics"],
+  ["BPO & Overflow Deflection", "use-cases", "bpo"],
+];
+const TEMPLATES: Item[] = [
+  ["Front Desk Receptionist", "use-cases", "healthcare"],
+  ["Dental Clinic Scheduler", "blog-healthcare"],
+  ["B2B Lead Qualifier (SDR)", "use-cases", "saas"],
+  ["Win-Back & Reactivation", "use-cases", "ecommerce"],
+  ["EMI Pre-Due & Overdue", "blog-fintech"],
+  ["After-Hours P1 Triage", "use-cases", "saas"],
+];
+const PRODUCT: Item[] = [
+  ["How a Call Works", "how-it-works"],
+  ["HD Voices & 7 Languages", "voices"],
+  ["Pricing (plans from ₹3,799)", "pricing"],
+  ["Developer API & Webhooks", "docs"],
+  ["Product Guide (Dashboard How-To)", "guide"],
+  ["FAQ", "faq"],
+  ["Compare platforms", "compare"],
+];
+// Search landing pages (data/contentPages.json) are linked from every page of the site.
+const LEARN: Item[] = [
+  ["AI Voice Agent Software", "ai-voice-agent-software"],
+  ["AI Receptionist", "content", "ai-receptionist"],
+  ["AI Telecaller", "content", "ai-telecaller"],
+  ["Hindi AI Voice Agent", "content", "hindi-ai-voice-agent"],
+  ["Conversational IVR Alternative", "content", "conversational-ivr"],
+  ["AI Voice Agent Cost in India", "content", "blog/ai-voice-agent-cost-india"],
+  ["Voice AI Index (Knowledge)", "voice-ai-index"],
+  ["Blog & Guides", "blog"],
+];
+const LANGUAGES = ["English", "हिन्दी", "বাংলা", "ಕನ್ನಡ", "മലയാളം", "ગુજરાતી", "தமிழ்"];
+// Each is how the product works today (docs/COMPLIANCE_NOTES.md).
+const TRUST = ["TLS encrypted", "Signed webhooks", "Recording off by default", "Opt-out list enforced"];
+
+const DISPLAY = "font-['Clash_Display',Inter,sans-serif]!";
+
+// A short voice clip drawn as a line: quiet, a phrase, a pause, a longer phrase. Built once.
+const WAVE = (() => {
+  const W = 1440, mid = 30, pts: string[] = [];
+  const env = (x: number) => {
+    const bump = (c: number, w: number, a: number) => a * Math.exp(-(((x - c) / w) ** 2));
+    return 0.6 + bump(300, 120, 14) + bump(560, 60, 8) + bump(880, 160, 20) + bump(1180, 80, 10);
   };
+  for (let x = 0; x <= W; x += 4) {
+    const y = mid + Math.sin(x * 0.11) * Math.sin(x * 0.023 + 1) * env(x);
+    pts.push(`${x === 0 ? "M" : "L"}${x},${y.toFixed(1)}`);
+  }
+  return pts.join(" ");
+})();
 
-  /** Real links (crawlable, open in a new tab) that navigate inside the app on a normal click. */
+function Column({ title, items, render }: { title: string; items: Item[]; render: (i: Item) => React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">{title}</p>
+      <ul className="mt-4 space-y-2.5 text-sm">{items.map((i) => <li key={i[0] + (i[2] ?? "")}>{render(i)}</li>)}</ul>
+    </div>
+  );
+}
+
+export default function Footer({ setPage, hideCta = false }: FooterProps) {
   const hrefFor = (p: Page, extraId?: string) => pathForPage(p as RoutePage, extraId);
   const go = (e: React.MouseEvent<HTMLAnchorElement>, p: Page, extraId?: string) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -69,301 +110,131 @@ export default function Footer({ setPage, hideCta = false, dark = false }: Foote
     setPage(p, extraId);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+  const link = ([label, p, id]: Item) => (
+    <a href={hrefFor(p, id)} onClick={(e) => go(e, p, id)} className="group inline-flex items-center gap-1 text-white/65 hover:text-white transition-colors">
+      {label}
+      <ArrowUpRight aria-hidden className="w-3 h-3 opacity-0 -translate-x-1 group-hover:opacity-60 group-hover:translate-x-0 transition-all" />
+    </a>
+  );
 
   return (
-    <footer style={dark ? DARK_VARS : undefined} className={`border-t border-[var(--f-line,#CBC8BE)] bg-[var(--f-bg,#DFDCD4)] pt-16 pb-12 px-6 relative z-10 text-[var(--f-body,#262523)] font-sans ${dark ? "cv-footer-dark" : ""}`}>
-      {/* The dark footer drops the typewriter labels and square corners of the light design. */}
-      {dark && <style>{`.cv-footer-dark .font-mono{font-family:Inter,system-ui,sans-serif}.cv-footer-dark .rounded-\\[2px\\]{border-radius:10px}.cv-footer-dark img{border-radius:8px}`}</style>}
-      {/* ── Top Enterprise Consultation Callout ─────────────────────────── */}
-      {!hideCta && <div className="max-w-7xl mx-auto mb-16 pb-12 border-b border-[var(--f-line,#CBC8BE)]">
-        <div className="bg-[var(--f-card,#EBE9E2)] text-[var(--f-ink,#121212)] rounded-[2px] p-8 md:p-12 border border-[var(--f-line,#CBC8BE)] flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 relative">
-          <div className="space-y-3 max-w-2xl relative z-10">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[2px] bg-[var(--f-bg,#DFDCD4)] border border-[var(--f-line,#CBC8BE)] text-[var(--f-ink,#121212)] font-mono text-[11px] font-bold tracking-wider uppercase">
-              <Sparkles className="w-3 h-3 text-[var(--f-ink,#121212)]" />
-              START FREE · NO CARD NEEDED TO BUILD
-            </div>
-            <h3 className="text-2xl md:text-3xl font-extrabold text-[var(--f-ink,#121212)] tracking-tight">
-              Ready to put your phone calls on autopilot?
-            </h3>
-            <p className="text-[var(--f-body,#262523)] text-sm md:text-base leading-relaxed">
-              Pick a template for your clinic, store, lending desk or front office, adjust it in plain words, and chat with it before you pay anything. Real phone calls start with a plan from ₹3,799.
-            </p>
-          </div>
+    <footer className="relative z-10 overflow-hidden bg-[#050807] text-white/65 font-sans">
+      <style>{`
+        @keyframes cvFooterPulse { from { stroke-dashoffset: 0 } to { stroke-dashoffset: -1640 } }
+        .cv-footer-pulse { stroke-dasharray: 220 1420; animation: cvFooterPulse 7s linear infinite; }
+        @media (prefers-reduced-motion: reduce) { .cv-footer-pulse { animation: none; stroke-dasharray: none; opacity: .35 } }
+      `}</style>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto relative z-10">
-            <button
-              onClick={() => navigate("dashboard")}
-              className="px-6 py-3.5 bg-[var(--f-cta,#121212)] hover:bg-[var(--f-cta-hover,#000)] text-[var(--f-on-cta,#fff)] font-mono text-xs uppercase tracking-wider rounded-[2px] transition-colors flex items-center justify-center gap-2"
-            >
-              Create a Free Account <ArrowRight className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => navigate("contact")}
-              className="px-6 py-3.5 bg-[var(--f-bg,#DFDCD4)] hover:bg-[var(--f-hover,#D5D2C9)] text-[var(--f-ink,#121212)] font-mono text-xs uppercase tracking-wider rounded-[2px] border border-[var(--f-line,#CBC8BE)] transition-colors flex items-center justify-center gap-2"
-            >
-              Talk to Voice Architect
-            </button>
-          </div>
-        </div>
-      </div>}
+      {/* Top edge: a voice waveform with a pulse of light running along it. */}
+      <div aria-hidden className="relative h-[60px]">
+        <svg className="absolute inset-0 w-full h-full" viewBox="0 0 1440 60" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="cvFooterLine" x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stopColor="#34D399" stopOpacity="0" />
+              <stop offset="0.2" stopColor="#34D399" />
+              <stop offset="0.6" stopColor="#2DD4BF" />
+              <stop offset="0.85" stopColor="#FB923C" />
+              <stop offset="1" stopColor="#FB923C" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path d={WAVE} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          <path d={WAVE} fill="none" stroke="url(#cvFooterLine)" strokeWidth="1.6" vectorEffect="non-scaling-stroke" className="cv-footer-pulse" />
+        </svg>
+        <div className="absolute inset-x-0 top-1/2 h-40 -translate-y-1/2 bg-[radial-gradient(40%_50%_at_50%_50%,rgba(16,185,129,0.12),transparent_70%)]" />
+      </div>
 
-      {/* ── Main Footer Grid ────────────────────────────────────────────── */}
-      <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-10 lg:gap-8">
-        {/* Brand & Mission Column */}
-        <div className="lg:col-span-2 space-y-5">
-          <button
-            onClick={() => navigate("home")}
-            className="flex items-center gap-3 text-left group"
-          >
-            <img src="/logo-sm.webp" width={162} height={108} loading="lazy" alt="Claritiy Voice Logo" className="h-9 w-auto object-contain" />
-            <span className="font-extrabold text-xl tracking-tight text-[var(--f-ink,#121212)]">
-              Claritiy <span className="font-mono text-xs uppercase tracking-widest text-[var(--f-mute,#5E5D57)]">Voice</span>
-            </span>
-          </button>
-          
-          <p className="text-sm text-[var(--f-body,#262523)] leading-relaxed max-w-sm">
-            AI voice agents that answer and place phone calls for Indian businesses: appointment booking, COD order confirmation, payment reminders and customer support, on your own +91 number.
-          </p>
-
-          {/* Languages */}
-          <div className="p-3.5 rounded-[2px] bg-[var(--f-card,#EBE9E2)] border border-[var(--f-line,#CBC8BE)] space-y-2 max-w-sm">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[var(--f-solid,#121212)]" />
-                <span className="text-xs font-bold text-[var(--f-ink,#121212)] font-mono">7 INDIAN LANGUAGES</span>
+      <div className="relative max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 pt-10 pb-8">
+        {/* Call to action (other pages; the home page ends with its own). */}
+        {!hideCta && (
+          <div className="relative mb-16 rounded-[28px] p-px bg-gradient-to-r from-[#34D399]/50 via-white/10 to-[#FB923C]/50">
+            <div className="relative overflow-hidden rounded-[27px] bg-[#08110D] px-6 py-8 sm:px-10 sm:py-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+              <div aria-hidden className="absolute -top-24 -right-20 w-80 h-80 rounded-full bg-[#F97316]/15 blur-[90px]" />
+              <div aria-hidden className="absolute -bottom-28 -left-16 w-80 h-80 rounded-full bg-[#10B981]/15 blur-[90px]" />
+              <div className="relative max-w-2xl">
+                <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-white/70">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#FB923C]" /> Start free · no card needed to build
+                </p>
+                <h3 className={`mt-4 text-2xl sm:text-3xl lg:text-[2.1rem] leading-tight text-white ${DISPLAY}`}>Ready to put your phone calls on autopilot?</h3>
+                <p className="mt-3 text-sm sm:text-base leading-relaxed text-white/65">
+                  Pick a template for your clinic, store, lending desk or front office, adjust it in plain words, and chat with it before you pay anything. Real phone calls start with a plan from ₹3,799.
+                </p>
               </div>
-              <span className="text-[10px] font-mono text-[var(--f-ink,#121212)] bg-[var(--f-bg,#DFDCD4)] border border-[var(--f-line,#CBC8BE)] px-2 py-0.5 rounded-[2px] font-bold">+ Auto-detect</span>
-            </div>
-            <p className="text-[11px] text-[var(--f-mute,#5E5D57)] leading-tight">
-              English, Hindi, Bengali, Kannada, Malayalam, Gujarati and Tamil, with natural Hinglish.
-            </p>
-          </div>
-
-          {/* Trust facts (each one is how the product works today) */}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <span className="text-[10px] font-mono font-bold text-[var(--f-ink,#121212)] bg-[var(--f-card,#EBE9E2)] border border-[var(--f-line,#CBC8BE)] rounded-[2px] px-2.5 py-1">TLS ENCRYPTED</span>
-            <span className="text-[10px] font-mono font-bold text-[var(--f-ink,#121212)] bg-[var(--f-card,#EBE9E2)] border border-[var(--f-line,#CBC8BE)] rounded-[2px] px-2.5 py-1">SIGNED WEBHOOKS</span>
-            <span className="text-[10px] font-mono font-bold text-[var(--f-ink,#121212)] bg-[var(--f-card,#EBE9E2)] border border-[var(--f-line,#CBC8BE)] rounded-[2px] px-2.5 py-1">RECORDING OFF BY DEFAULT</span>
-            <span className="text-[10px] font-mono font-bold text-[var(--f-ink,#121212)] bg-[var(--f-card,#EBE9E2)] border border-[var(--f-line,#CBC8BE)] rounded-[2px] px-2.5 py-1">OPT-OUT LIST ENFORCED</span>
-          </div>
-        </div>
-
-        {/* Column 1: Client Verticals */}
-        <div className="space-y-4">
-          <p className="text-xs font-bold text-[var(--f-ink,#121212)] font-mono tracking-wider uppercase">
-            Client Solutions
-          </p>
-          <ul className="space-y-2.5 text-sm">
-            <li>
-              <a href={hrefFor("use-cases", "ecommerce")} onClick={(e) => go(e, "use-cases", "ecommerce")} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                E-Commerce COD & RTO
-              </a>
-            </li>
-            <li>
-              <a href={hrefFor("use-cases", "healthcare")} onClick={(e) => go(e, "use-cases", "healthcare")} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                Healthcare Clinic Intake
-              </a>
-            </li>
-            <li>
-              <a href={hrefFor("use-cases", "finance")} onClick={(e) => go(e, "use-cases", "finance")} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                BFSI & EMI Collections
-              </a>
-            </li>
-            <li>
-              <a href={hrefFor("use-cases", "realestate")} onClick={(e) => go(e, "use-cases", "realestate")} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                Real Estate Speed-to-Lead
-              </a>
-            </li>
-            <li>
-              <a href={hrefFor("use-cases", "logistics")} onClick={(e) => go(e, "use-cases", "logistics")} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                Home Services Dispatch
-              </a>
-            </li>
-            <li>
-              <a href={hrefFor("use-cases", "bpo")} onClick={(e) => go(e, "use-cases", "bpo")} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                BPO & Overflow Deflection
-              </a>
-            </li>
-          </ul>
-        </div>
-
-        {/* Column 2: Production Templates */}
-        <div className="space-y-4">
-          <p className="text-xs font-bold text-[var(--f-ink,#121212)] font-mono tracking-wider uppercase">
-            Agent Templates
-          </p>
-          <ul className="space-y-2.5 text-sm">
-            <li>
-              <a href={hrefFor("use-cases", "healthcare")} onClick={(e) => go(e, "use-cases", "healthcare")} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                Front Desk Receptionist
-              </a>
-            </li>
-            <li>
-              <a href={hrefFor("blog-healthcare")} onClick={(e) => go(e, "blog-healthcare")} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                Dental Clinic Scheduler
-              </a>
-            </li>
-            <li>
-              <a href={hrefFor("use-cases", "saas")} onClick={(e) => go(e, "use-cases", "saas")} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                B2B Lead Qualifier (SDR)
-              </a>
-            </li>
-            <li>
-              <a href={hrefFor("use-cases", "ecommerce")} onClick={(e) => go(e, "use-cases", "ecommerce")} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                Win-Back & Reactivation
-              </a>
-            </li>
-            <li>
-              <a href={hrefFor("blog-fintech")} onClick={(e) => go(e, "blog-fintech")} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                EMI Pre-Due & Overdue
-              </a>
-            </li>
-            <li>
-              <a href={hrefFor("use-cases", "saas")} onClick={(e) => go(e, "use-cases", "saas")} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                After-Hours P1 Triage
-              </a>
-            </li>
-          </ul>
-        </div>
-
-        {/* Column 3: Platform Architecture */}
-        <div className="space-y-4">
-          <p className="text-xs font-bold text-[var(--f-ink,#121212)] font-mono tracking-wider uppercase">
-            Platform & Tech
-          </p>
-          <ul className="space-y-2.5 text-sm">
-            <li>
-              <a href={hrefFor("guide")} onClick={(e) => go(e, "guide")} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                Product Guide (Dashboard How-To)
-              </a>
-            </li>
-            <li>
-              <a href={hrefFor("how-it-works")} onClick={(e) => go(e, "how-it-works")} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                How a Call Works
-              </a>
-            </li>
-            <li>
-              <a href={hrefFor("voices")} onClick={(e) => go(e, "voices")} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                HD Voices & 7 Languages
-              </a>
-            </li>
-            <li>
-              <a href={hrefFor("pricing")} onClick={(e) => go(e, "pricing")} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                Pricing (plans from ₹3,799)
-              </a>
-            </li>
-            <li>
-              <a href={hrefFor("docs")} onClick={(e) => go(e, "docs")} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                Developer API & Webhooks
-              </a>
-            </li>
-            <li>
-              <a href={hrefFor("voice-ai-index")} onClick={(e) => go(e, "voice-ai-index")} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                Voice AI Index (Knowledge)
-              </a>
-            </li>
-            <li>
-              <a href={hrefFor("faq")} onClick={(e) => go(e, "faq")} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                FAQ
-              </a>
-            </li>
-            <li>
-              <a href={hrefFor("ai-voice-agent-software")} onClick={(e) => go(e, "ai-voice-agent-software")} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                AI Voice Agent Software
-              </a>
-            </li>
-            <li>
-              <a href={hrefFor("compare")} onClick={(e) => go(e, "compare")} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                Compare platforms
-              </a>
-            </li>
-            {NEED_PAGES.map(([slug, label]) => (
-              <li key={slug}>
-                <a href={hrefFor("content", slug)} onClick={(e) => go(e, "content", slug)} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                  {label}
+              <div className="relative flex flex-col sm:flex-row gap-3 lg:flex-shrink-0">
+                <button type="button" onClick={() => { setPage("dashboard"); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="group inline-flex items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-semibold text-[#04110B] shadow-[0_14px_44px_-12px_rgba(249,115,22,0.75)] hover:bg-[#ECFDF5] transition-colors">
+                  Create a free account <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+                </button>
+                <a href={hrefFor("contact")} onClick={(e) => go(e, "contact")} className="inline-flex items-center justify-center rounded-full border border-white/15 bg-white/[0.04] px-6 py-3.5 text-sm font-medium text-white hover:bg-white/[0.09] transition-colors">
+                  Talk to our team
                 </a>
-              </li>
-            ))}
-            <li>
-              <a href={hrefFor("blog")} onClick={(e) => go(e, "blog")} className="text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors text-left font-medium">
-                Blog & Guides
-              </a>
-            </li>
-          </ul>
-        </div>
-
-        {/* Column 4: Contact & Direct Channels */}
-        <div className="space-y-4">
-          <p className="text-xs font-bold text-[var(--f-ink,#121212)] font-mono tracking-wider uppercase">
-            Direct Channels
-          </p>
-          <ul className="space-y-3 text-sm">
-            <li>
-              <a
-                href="https://wa.me/919707337259?text=Hello%20Claritiy%20Voice%20Team%2C%20I%20would%20like%20to%20learn%20more%20about%20enterprise%20voice%20agents"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors font-medium"
-              >
-                <MessageCircle className="w-4 h-4 text-[var(--f-ink,#121212)]" />
-                <span>WhatsApp Enterprise</span>
-              </a>
-            </li>
-            <li>
-              <button
-                onClick={() => navigate("contact")}
-                className="inline-flex items-center gap-2 text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors font-medium text-left"
-              >
-                <Mail className="w-4 h-4 text-[var(--f-ink,#121212)]" />
-                <span>Contact Sales Desk</span>
-              </button>
-            </li>
-            <li>
-              <a
-                href="https://www.linkedin.com/company/claritiy/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 text-[var(--f-body,#262523)] hover:text-[var(--f-ink,#121212)] hover:underline transition-colors font-medium"
-              >
-                <Globe2 className="w-4 h-4 text-[var(--f-ink,#121212)]" />
-                <span>LinkedIn Updates</span>
-              </a>
-            </li>
-            <li className="pt-2">
-              <span className="text-xs text-[var(--f-mute,#5E5D57)] block font-mono">SUPPORT HOURS:</span>
-              <span className="text-xs font-medium text-[var(--f-ink,#121212)]">Mon – Sat: 9:00 AM – 8:00 PM IST</span>
-            </li>
-          </ul>
-        </div>
-      </div>
-
-      {/* ── Footer Bottom Bar ───────────────────────────────────────────── */}
-      <div className="max-w-7xl mx-auto mt-16 pt-8 border-t border-[var(--f-line,#CBC8BE)] flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-[var(--f-mute,#5E5D57)]">
-        <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-left">
-          <p>&copy; 2026 Claritiy Voice. All rights reserved.</p>
-          <span className="hidden sm:inline text-[var(--f-line,#CBC8BE)]">•</span>
-          <div className="flex items-center gap-4">
-            <a href={hrefFor("privacy")} onClick={(e) => go(e, "privacy")} className="hover:text-[var(--f-ink,#121212)] hover:underline transition-colors">
-              Privacy Policy
-            </a>
-            <a href={hrefFor("terms")} onClick={(e) => go(e, "terms")} className="hover:text-[var(--f-ink,#121212)] hover:underline transition-colors">
-              Terms of Use
-            </a>
-            <a href={hrefFor("security")} onClick={(e) => go(e, "security")} className="hover:text-[var(--f-ink,#121212)] hover:underline transition-colors">
-              Security Architecture
-            </a>
+              </div>
+            </div>
           </div>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8">
+          {/* Brand, languages and how to reach us. */}
+          <div className="lg:col-span-4 space-y-6">
+            <a href="/" onClick={(e) => go(e, "home")} className="inline-flex items-center gap-3">
+              <img src="/logo-sm.webp" width={162} height={108} loading="lazy" alt="Claritiy Voice Logo" className="h-9 w-auto object-contain rounded-lg" />
+              <span className={`text-xl text-white ${DISPLAY}`}>Claritiy <span className="text-white/55">Voice</span></span>
+            </a>
+            <p className="text-sm leading-relaxed max-w-sm">
+              AI voice agents that answer and place phone calls for Indian businesses: appointment booking, COD order confirmation, payment reminders and customer support, on your own +91 number.
+            </p>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">7 Indian languages, plus Hinglish</p>
+              <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Languages">
+                {LANGUAGES.map((l) => <li key={l} className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs text-white/75">{l}</li>)}
+              </ul>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <a href="https://wa.me/919707337259?text=Hello%20Claritiy%20Voice%20Team%2C%20I%20would%20like%20to%20learn%20more%20about%20enterprise%20voice%20agents" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs text-white/80 hover:bg-white/[0.08] hover:text-white transition-colors">
+                <MessageCircle className="w-3.5 h-3.5 text-[#34D399]" /> WhatsApp Enterprise
+              </a>
+              <a href={hrefFor("contact")} onClick={(e) => go(e, "contact")} className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs text-white/80 hover:bg-white/[0.08] hover:text-white transition-colors">
+                <Mail className="w-3.5 h-3.5 text-[#FB923C]" /> Contact Sales Desk
+              </a>
+              <a href="https://www.linkedin.com/company/claritiy/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs text-white/80 hover:bg-white/[0.08] hover:text-white transition-colors">
+                <Globe2 className="w-3.5 h-3.5 text-[#2DD4BF]" /> LinkedIn Updates
+              </a>
+            </div>
+            <p className="text-xs text-white/50">Support: Mon – Sat, 9:00 AM – 8:00 PM IST</p>
+          </div>
+
+          <nav aria-label="Footer" className="lg:col-span-8 grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-10">
+            <Column title="Client Solutions" items={SOLUTIONS} render={link} />
+            <Column title="Agent Templates" items={TEMPLATES} render={link} />
+            <Column title="Product" items={PRODUCT} render={link} />
+            <Column title="Learn" items={LEARN} render={link} />
+          </nav>
         </div>
 
-        <div className="flex items-center gap-3">
-          <span className="font-mono text-[var(--f-ink,#121212)] font-bold bg-[var(--f-bg,#DFDCD4)] px-2.5 py-1 rounded-[2px] border border-[var(--f-line,#CBC8BE)]">
-            Plans from ₹3,799 · 750 minutes
-          </span>
+        {/* What is true of every call, then the legal line. */}
+        <ul className="mt-14 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/[0.08] pt-6 text-xs text-white/60" aria-label="How calls are protected">
+          {TRUST.map((t) => <li key={t} className="inline-flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-[#34D399]" strokeWidth={2.5} />{t}</li>)}
+        </ul>
+        <div className="mt-6 flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs text-white/50">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <p>&copy; 2026 Claritiy Voice. All rights reserved.</p>
+            <a href={hrefFor("privacy")} onClick={(e) => go(e, "privacy")} className="hover:text-white transition-colors">Privacy Policy</a>
+            <a href={hrefFor("terms")} onClick={(e) => go(e, "terms")} className="hover:text-white transition-colors">Terms of Use</a>
+            <a href={hrefFor("security")} onClick={(e) => go(e, "security")} className="hover:text-white transition-colors">Security Architecture</a>
+          </div>
+          <span className="self-start md:self-auto rounded-full border border-[#FB923C]/30 bg-[#F97316]/10 px-3 py-1 text-[#FDBA74]">Plans from ₹3,799 · 750 minutes</span>
         </div>
+        <p className="mt-5 text-[11px] leading-relaxed text-white/40 max-w-3xl">
+          You decide how your agent introduces itself. We recommend that every agent tells callers they are speaking with an AI assistant; for many uses the law requires it.
+        </p>
       </div>
 
-      <div className="max-w-7xl mx-auto mt-4 pt-2 text-center text-[11px] text-[var(--f-mute,#5E5D57)] font-mono">
-        You decide how your agent introduces itself. We recommend that every agent tells callers they are speaking with an AI assistant; for many uses the law requires it.
+      {/* The name, large and quiet, as the last thing on the page. */}
+      <div aria-hidden className="relative select-none pointer-events-none -mt-2 overflow-hidden">
+        <p
+          className={`text-center whitespace-nowrap leading-[0.78] tracking-[-0.02em] bg-clip-text text-transparent ${DISPLAY}`}
+          style={{ fontSize: "min(15vw, 230px)", backgroundImage: "linear-gradient(180deg, rgba(255,255,255,0.12), rgba(255,255,255,0.02) 85%), linear-gradient(90deg, rgba(52,211,153,0.16), rgba(45,212,191,0.06), rgba(251,146,60,0.16))" }}
+        >
+          Claritiy Voice
+        </p>
       </div>
     </footer>
   );
