@@ -10,7 +10,7 @@ import { Router } from 'express';
 import { CallController } from '../controllers/CallController';
 import { verifyVobizWebhook, verifyConnectionVobizWebhook } from '../middleware/vobizWebhook';
 import { enforceByocWebhookScope } from '../middleware/byocWebhookScope';
-import { verifyPlivoWebhook } from '../middleware/plivoWebhook';
+import { verifyPlivoWebhook, verifyConnectionPlivoWebhook } from '../middleware/plivoWebhook';
 import { handleRecordingCallback, streamRecording } from '../services/RecordingService';
 import { webhookRateLimiter, generalApiLimiter } from '../middleware/rateLimiter';
 
@@ -51,6 +51,10 @@ router.post('/vobiz/hangup', verifyVobizWebhook, CallController.handleVobizHangu
 router.post('/vobiz/c/:connectionId/answer', verifyConnectionVobizWebhook, enforceByocWebhookScope, CallController.handleVobizAnswer);
 router.post('/vobiz/c/:connectionId/status', verifyConnectionVobizWebhook, enforceByocWebhookScope, CallController.handleVobizStatus);
 router.post('/vobiz/c/:connectionId/hangup', verifyConnectionVobizWebhook, enforceByocWebhookScope, CallController.handleVobizHangup);
+// The same for a customer's own Plivo account (the application we create asks for POST callbacks).
+router.post('/plivo/c/:connectionId/answer', verifyConnectionPlivoWebhook, enforceByocWebhookScope, CallController.handlePlivoAnswer);
+router.post('/plivo/c/:connectionId/status', verifyConnectionPlivoWebhook, enforceByocWebhookScope, CallController.handlePlivoStatus);
+router.post('/plivo/c/:connectionId/hangup', verifyConnectionPlivoWebhook, enforceByocWebhookScope, CallController.handlePlivoHangup);
 
 /**
  * ─────────────────────────────────────────────

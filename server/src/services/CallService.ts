@@ -142,10 +142,11 @@ export class CallService {
       // ── Enforce Provider-Specific Account Provisioning Check ──
       if (!isAdmin) {
         const provider = numberRecord?.telephonyProvider || 'vobiz';
-        if (provider === 'vobiz' && numberRecord?.source === 'byoc') {
-          // The customer's own carrier account: it must still be connected with working keys.
-          const conn = await prisma.carrierConnection.findFirst({ where: { userId, provider: 'vobiz', status: 'active' }, select: { id: true } });
-          if (!conn || conn.id !== numberRecord.connectionId) {
+        if (numberRecord?.source === 'byoc') {
+          // The customer's own carrier account (either carrier): the connection the number was linked
+          // through must still be live with working keys.
+          const conn = await prisma.carrierConnection.findFirst({ where: { id: numberRecord.connectionId || '', userId, provider, status: 'active' }, select: { id: true } });
+          if (!conn) {
             throw new ValidationError('Carrier account not connected', [
               { field: 'callingAccount', message: 'Your carrier account needs to be reconnected before calls can go out. Open Phone Numbers and paste fresh keys.' }
             ]);

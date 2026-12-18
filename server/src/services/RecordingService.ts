@@ -190,7 +190,12 @@ export async function deleteCarrierRecording(recordingUrl: string, ownerUserId?:
   try {
     let res: globalThis.Response;
     if (u.hostname.endsWith('plivo.com')) {
-      const id = process.env.PLIVO_AUTH_ID; const token = process.env.PLIVO_AUTH_TOKEN;
+      let id = process.env.PLIVO_AUTH_ID; let token = process.env.PLIVO_AUTH_TOKEN;
+      if (ownerUserId) {
+        const { CarrierConnectionService } = await import('./byoc/CarrierConnectionService');
+        const own = await CarrierConnectionService.getActiveCredentials(ownerUserId, 'plivo').catch(() => null);
+        if (own) { id = own.authId; token = own.authToken; }
+      }
       if (!id || !token) return false;
       res = await fetch(`https://api.plivo.com/v1/Account/${id}/Recording/${recordingId}/`, {
         method: 'DELETE', headers: { Authorization: `Basic ${Buffer.from(`${id}:${token}`).toString('base64')}` }, signal: AbortSignal.timeout(10_000),
@@ -201,7 +206,7 @@ export async function deleteCarrierRecording(recordingUrl: string, ownerUserId?:
       let id = process.env.VOBIZ_AUTH_ID; let token = process.env.VOBIZ_AUTH_TOKEN;
       if (ownerUserId) {
         const { CarrierConnectionService } = await import('./byoc/CarrierConnectionService');
-        const own = await CarrierConnectionService.getActiveCredentials(ownerUserId).catch(() => null);
+        const own = await CarrierConnectionService.getActiveCredentials(ownerUserId, 'vobiz').catch(() => null);
         if (own) { id = own.authId; token = own.authToken; }
       }
       const base = (process.env.VOBIZ_API_URL || 'https://api.vobiz.ai').replace(/\/+$/, '').replace(/\/api\/v1$/i, '');

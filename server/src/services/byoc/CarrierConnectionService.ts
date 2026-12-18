@@ -1,16 +1,16 @@
 /**
- * Bring your own carrier (BYOC), Vobiz first. Design: docs/BYOC_VOBIZ_ARCHITECTURE.md.
+ * Bring your own carrier (BYOC): Vobiz and Plivo. Design: docs/BYOC_VOBIZ_ARCHITECTURE.md.
  *
- * The customer opens and verifies their OWN Vobiz account, buys their number there and pays the
+ * The customer opens and verifies their OWN carrier account, buys their number there and pays the
  * carrier directly. Here they connect that account to Claritiy with its Auth ID + Auth Token:
  *  - connect: the keys are checked live (balance API) before anything is stored; the token is
  *    stored encrypted and never returned; Claritiy creates ONE application on their account whose
  *    answer/hangup URLs point at this connection's own webhook path, so every callback is verified
- *    with THIS account's token (Vobiz signs callbacks with the token of the account the call belongs to);
+ *    with THIS account's token (both carriers sign callbacks with the token of the account the call belongs to);
  *  - numbers: only numbers the carrier lists on that account can be linked (ownership proof);
  *    linking attaches the number to our application and creates the PhoneNumber row (source byoc);
  *  - disconnect: numbers detached, our application deleted, token wiped, rows kept out of service.
- * One connection per user per provider; one carrier account belongs to one workspace.
+ * One live connection per workspace (either carrier); one carrier account belongs to one workspace.
  */
 import { prisma } from '../../lib/prisma';
 import { env } from '../../config/env';
@@ -18,9 +18,10 @@ import { logger } from '../../utils/logger';
 import { EncryptionService } from '../../utils/EncryptionService';
 import { AppError } from '../../types/errors';
 import { isPlatformAccount } from '../../utils/kycStatus';
-import { VobizAccountClient, CarrierApiError, applicationNameFor, type VobizAccountNumber } from './VobizAccountClient';
+import { CarrierApiError, applicationNameFor, type AccountNumber, type CarrierAccountClient } from './types';
+import { BYOC_PROVIDERS, carrierClient, carrierSpec, isByocProvider, type ByocProvider } from './carriers';
 
-export const BYOC_PROVIDER = 'vobiz';
+export { BYOC_PROVIDERS };
 
 /** Numbers one account may link (owner rule "one number per account", 2026-12-15). Platform accounts: no cap. */
 export const BYOC_MAX_NUMBERS_PER_ACCOUNT = 1;
@@ -42,7 +43,6 @@ export interface ConnectionView {
   numbersLinked: number;
 }
 
-const AUTH_ID_RE = /^[A-Za-z]{2}_[A-Za-z0-9]{4,40}$/;
 const TOKEN_RE = /^[A-Za-z0-9._~+/=-]{8,256}$/;
 const E164_RE = /^\+[1-9]\d{7,14}$/;
 
@@ -53,12 +53,13 @@ export function maskAuthId(authId: string): string {
 }
 
 /** The webhook URLs Claritiy gives a connected account (per connection, so the right token verifies them). */
-export function connectionWebhookUrls(connectionId: string): { answer: string; hangup: string; status: string } {
+export function connectionWebhookUrls(connectionId: string, provider: string): { answer: string; hangup: string; status: string } {
   const publicUrl = String(env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
   if (!/^https?:\/\//.test(publicUrl)) {
     throw new AppError(503, 'SERVER_NOT_READY', 'Connecting a carrier account is not available right now. Please try again later.');
   }
-  const base = `${publicUrl}/api/v2/webhooks/vobiz/c/${connectionId}`;
+  if (!isByocProvider(provider)) throw new AppError(400, 'INVALID_CARRIER', 'Choose a supported carrier.');
+  const base = `${publicUrl}/api/v2/webhooks/${provider}/c/${connectionId}`;
   return { answer: `${base}/answer`, hangup: `${base}/hangup`, status: `${base}/status` };
 }
 
@@ -107,8 +108,8 @@ async function viewOf(row: any): Promise<ConnectionView> {
 }
 
 /** Creates or repoints Claritiy's application on the customer's account; returns its app_id. */
-async function ensureApplication(client: VobizAccountClient, connectionId: string, existingAppId: string | null): Promise<string> {
-  const urls = connectionWebhookUrls(connectionId);
+export async function ensureApplication(client: CarrierAccountClient, connectionId: string, provider: string, existingAppId: string | null): Promise<string> {
+  const urls = connectionWebhookUrls(connectionId, provider);
   if (existingAppId) {
     try {
       await client.updateApplication(existingAppId, { answerUrl: urls.answer, hangupUrl: urls.hangup });
@@ -126,58 +127,76 @@ async function ensureApplication(client: VobizAccountClient, connectionId: strin
   return client.createApplication({ appName: name, answerUrl: urls.answer, hangupUrl: urls.hangup });
 }
 
+/** The workspace's live connection (any carrier): at most one is not revoked (connect enforces it). */
+function currentRow(userId: string) {
+  return prisma.carrierConnection.findFirst({ where: { userId, status: { not: 'revoked' } }, orderBy: { updatedAt: 'desc' } });
+}
+
 export class CarrierConnectionService {
   static async get(userId: string): Promise<ConnectionView | null> {
-    const row = await prisma.carrierConnection.findFirst({ where: { userId, provider: BYOC_PROVIDER } });
-    if (!row || row.status === 'revoked') return null;
-    return viewOf(row);
+    const row = await currentRow(userId);
+    return row ? viewOf(row) : null;
   }
 
   /**
    * Keys of the user's ACTIVE connection, for placing and controlling calls. Null when the user has
    * none (the caller then falls back to the managed path).
    */
-  static async getActiveCredentials(userId: string): Promise<{ connectionId: string; authId: string; authToken: string } | null> {
-    const row = await prisma.carrierConnection.findFirst({ where: { userId, provider: BYOC_PROVIDER, status: 'active' } });
+  static async getActiveCredentials(userId: string, provider: ByocProvider): Promise<{ connectionId: string; authId: string; authToken: string } | null> {
+    const row = await prisma.carrierConnection.findFirst({ where: { userId, provider, status: 'active' } });
     if (!row || !row.authTokenEnc) return null;
     const authToken = decryptToken(row.authTokenEnc);
     if (!authToken) return null;
     return { connectionId: row.id, authId: row.authId, authToken };
   }
 
+  /** Keys of one ACTIVE connection (calls on a number linked through it). Null when not active. */
+  static async credentialsForConnection(connectionId: string | null | undefined): Promise<{ provider: string; userId: string; authId: string; authToken: string } | null> {
+    if (!connectionId || !/^[0-9a-f-]{36}$/i.test(connectionId)) return null;
+    const row = await prisma.carrierConnection.findFirst({ where: { id: connectionId, status: 'active' } });
+    if (!row || !row.authTokenEnc) return null;
+    const authToken = decryptToken(row.authTokenEnc);
+    return authToken ? { provider: row.provider, userId: row.userId, authId: row.authId, authToken } : null;
+  }
+
   /** The decrypted token of one connection (webhook verification). Null when unknown or not active. */
-  static async getWebhookToken(connectionId: string): Promise<{ userId: string; token: string } | null> {
+  static async getWebhookToken(connectionId: string, provider: ByocProvider): Promise<{ userId: string; token: string } | null> {
     if (!/^[0-9a-f-]{36}$/i.test(connectionId)) return null;
-    const row = await prisma.carrierConnection.findFirst({ where: { id: connectionId, provider: BYOC_PROVIDER } });
+    const row = await prisma.carrierConnection.findFirst({ where: { id: connectionId, provider } });
     if (!row || row.status !== 'active' || !row.authTokenEnc) return null;
     const token = decryptToken(row.authTokenEnc);
     return token ? { userId: row.userId, token } : null;
   }
 
-  static async connect(userId: string, input: { authId?: unknown; authToken?: unknown }): Promise<ConnectionView> {
+  static async connect(userId: string, input: { provider?: unknown; authId?: unknown; authToken?: unknown }): Promise<ConnectionView> {
+    const provider = input?.provider === undefined || input?.provider === null || input?.provider === '' ? 'vobiz' : input.provider;
+    if (!isByocProvider(provider)) throw new AppError(400, 'INVALID_CARRIER', 'Choose a supported carrier.');
+    const spec = carrierSpec(provider);
     const authId = String(input?.authId ?? '').trim();
     const authToken = String(input?.authToken ?? '').trim();
-    if (!AUTH_ID_RE.test(authId)) {
-      throw new AppError(400, 'INVALID_AUTH_ID', 'That Auth ID does not look right. It starts with two letters and an underscore, for example MA_XXXXXXXX or SA_XXXXXXXX.');
+    if (!spec.authIdRe.test(authId)) {
+      throw new AppError(400, 'INVALID_AUTH_ID', `That Auth ID does not look right. ${spec.authIdHint}`);
     }
     if (!TOKEN_RE.test(authToken)) {
       throw new AppError(400, 'INVALID_AUTH_TOKEN', 'That Auth Token does not look right. Copy it again from your carrier console (no spaces).');
     }
 
-    const mine = await prisma.carrierConnection.findFirst({ where: { userId, provider: BYOC_PROVIDER } });
-    if (mine && mine.status === 'active' && mine.authId !== authId) {
+    // One live connection per workspace: another carrier (or another account) must be disconnected first.
+    const other = await prisma.carrierConnection.findFirst({ where: { userId, status: { not: 'revoked' }, provider: { not: provider } }, select: { id: true } });
+    const mine = await prisma.carrierConnection.findFirst({ where: { userId, provider } });
+    if (other || (mine && mine.status === 'active' && mine.authId !== authId)) {
       throw new AppError(409, 'ALREADY_CONNECTED', 'Your workspace is already connected to another carrier account. Disconnect it first, then connect the new one.');
     }
-    const holder = await prisma.carrierConnection.findFirst({ where: { provider: BYOC_PROVIDER, authId } });
+    const holder = await prisma.carrierConnection.findFirst({ where: { provider, authId } });
     if (holder && holder.userId !== userId && holder.status !== 'revoked') {
       throw new AppError(409, 'ACCOUNT_IN_USE', 'This carrier account is already connected to another workspace. Each carrier account can be connected to one workspace only.');
     }
 
     // 1. The carrier must accept the keys before anything is stored.
-    const client = new VobizAccountClient(authId, authToken);
+    const client = carrierClient(provider, authId, authToken);
     let balance;
     try {
-      balance = await client.getBalance('INR');
+      balance = await client.getBalance();
     } catch (err) {
       throw carrierToAppError(err, 'checking your keys');
     }
@@ -200,12 +219,12 @@ export class CarrierConnectionService {
     const sameAccount = mine && mine.authId === authId;
     const row = mine
       ? await prisma.carrierConnection.update({ where: { id: mine.id }, data: { ...data, applicationId: sameAccount ? mine.applicationId : null } })
-      : await prisma.carrierConnection.create({ data: { ...data, userId, provider: BYOC_PROVIDER } });
+      : await prisma.carrierConnection.create({ data: { ...data, userId, provider } });
 
     // 3. Claritiy's application on their account (answer/hangup -> this connection's webhooks).
     let applicationId: string;
     try {
-      applicationId = await ensureApplication(client, row.id, row.applicationId);
+      applicationId = await ensureApplication(client, row.id, provider, row.applicationId);
     } catch (err) {
       const appErr = carrierToAppError(err, 'setting up call handling');
       await prisma.carrierConnection.update({ where: { id: row.id }, data: { lastHealthError: appErr.message } }).catch(() => {});
@@ -216,7 +235,7 @@ export class CarrierConnectionService {
       where: { id: row.id },
       data: { status: 'active', applicationId, connectedAt: row.connectedAt || new Date(), lowBalanceAt: null },
     });
-    logger.info('[BYOC] carrier account connected', { userId, connectionId: active.id, authId: maskAuthId(authId) });
+    logger.info('[BYOC] carrier account connected', { userId, provider, connectionId: active.id, authId: maskAuthId(authId) });
 
     // Numbers linked earlier on the same account are attached again (they were detached on disconnect).
     if (sameAccount) await CarrierConnectionService.reattachNumbers(active.id).catch(() => {});
@@ -225,18 +244,24 @@ export class CarrierConnectionService {
 
   /** Replaces the token of the connected account (checked live first). */
   static async rotate(userId: string, input: { authToken?: unknown }): Promise<ConnectionView> {
-    const row = await prisma.carrierConnection.findFirst({ where: { userId, provider: BYOC_PROVIDER } });
-    if (!row || row.status === 'revoked') throw new AppError(404, 'NOT_CONNECTED', 'No carrier account is connected.');
-    return CarrierConnectionService.connect(userId, { authId: row.authId, authToken: input?.authToken });
+    const row = await currentRow(userId);
+    if (!row) throw new AppError(404, 'NOT_CONNECTED', 'No carrier account is connected.');
+    return CarrierConnectionService.connect(userId, { provider: row.provider, authId: row.authId, authToken: input?.authToken });
   }
 
   static async disconnect(userId: string): Promise<{ disconnected: boolean; numbersUnlinked: number }> {
-    const row = await prisma.carrierConnection.findFirst({ where: { userId, provider: BYOC_PROVIDER } });
-    if (!row || row.status === 'revoked') return { disconnected: false, numbersUnlinked: 0 };
+    const rows = await prisma.carrierConnection.findMany({ where: { userId, status: { not: 'revoked' } } });
+    let numbersUnlinked = 0;
+    for (const row of rows) numbersUnlinked += await CarrierConnectionService.disconnectRow(row);
+    return { disconnected: rows.length > 0, numbersUnlinked };
+  }
+
+  private static async disconnectRow(row: any): Promise<number> {
+    const userId: string = row.userId;
     const numbers = await prisma.phoneNumber.findMany({ where: { userId, connectionId: row.id }, select: { id: true, phoneNumber: true } });
     const token = decryptToken(row.authTokenEnc);
     if (token) {
-      const client = new VobizAccountClient(row.authId, token);
+      const client = carrierClient(row.provider, row.authId, token);
       for (const n of numbers) await client.detachNumber(n.phoneNumber).catch(() => {});
       if (row.applicationId) await client.deleteApplication(row.applicationId).catch(() => {});
     }
@@ -250,17 +275,17 @@ export class CarrierConnectionService {
         data: { status: 'revoked', authTokenEnc: '', applicationId: null, revokedAt: new Date(), lowBalanceAt: null },
       }),
     ]);
-    logger.info('[BYOC] carrier account disconnected', { userId, connectionId: row.id, numbers: numbers.length });
-    return { disconnected: true, numbersUnlinked: numbers.length };
+    logger.info('[BYOC] carrier account disconnected', { userId, provider: row.provider, connectionId: row.id, numbers: numbers.length });
+    return numbers.length;
   }
 
-  private static async clientFor(userId: string): Promise<{ row: any; client: VobizAccountClient }> {
-    const row = await prisma.carrierConnection.findFirst({ where: { userId, provider: BYOC_PROVIDER } });
-    if (!row || row.status === 'revoked') throw new AppError(404, 'NOT_CONNECTED', 'Connect your carrier account first.');
+  private static async clientFor(userId: string): Promise<{ row: any; client: CarrierAccountClient }> {
+    const row = await currentRow(userId);
+    if (!row) throw new AppError(404, 'NOT_CONNECTED', 'Connect your carrier account first.');
     if (row.status !== 'active') throw new AppError(409, 'CONNECTION_NOT_ACTIVE', 'Your carrier account needs to be reconnected: its keys stopped working. Paste fresh keys to continue.');
     const token = decryptToken(row.authTokenEnc);
     if (!token) throw new AppError(409, 'CONNECTION_NOT_ACTIVE', 'Your carrier account needs to be reconnected.');
-    return { row, client: new VobizAccountClient(row.authId, token) };
+    return { row, client: carrierClient(row.provider, row.authId, token) };
   }
 
   /** The numbers on the connected account, with their state in Claritiy. */
@@ -268,7 +293,7 @@ export class CarrierConnectionService {
     phoneNumber: string; carrierStatus: string; usable: boolean; linked: boolean; phoneNumberId: string | null; agentId: string | null; inboundReady: boolean;
   }>> {
     const { row, client } = await CarrierConnectionService.clientFor(userId);
-    let items: VobizAccountNumber[];
+    let items: AccountNumber[];
     try {
       items = await client.listNumbers();
     } catch (err) {
@@ -309,7 +334,7 @@ export class CarrierConnectionService {
     const { row, client } = await CarrierConnectionService.clientFor(userId);
 
     // Ownership proof: the carrier must list this number on THIS account, active and voice-enabled.
-    let carrierNumber: VobizAccountNumber | undefined;
+    let carrierNumber: AccountNumber | undefined;
     try {
       carrierNumber = (await client.listNumbers(e164)).find((n) => n.e164 === e164);
     } catch (err) {
@@ -341,7 +366,7 @@ export class CarrierConnectionService {
       userId,
       source: 'byoc',
       connectionId: row.id,
-      telephonyProvider: 'vobiz',
+      telephonyProvider: row.provider,
       countryCode: e164.startsWith('+91') ? 'IN' : (carrierNumber.country || 'XX'),
       region: carrierNumber.region,
       type: 'local',
@@ -352,7 +377,7 @@ export class CarrierConnectionService {
       monthlyCost: 0,
       setupFee: 0,
       currency: 'INR',
-      vobizNumberId: carrierNumber.id,
+      vobizNumberId: row.provider === 'vobiz' ? carrierNumber.id : null,
       inboundEnabled: true,
       inboundLinkedAt: null as Date | null,
       ...(agentId ? { assignedAgentId: agentId } : {}),
@@ -396,7 +421,7 @@ export class CarrierConnectionService {
       const token = row?.authTokenEnc ? decryptToken(row.authTokenEnc) : '';
       if (row && token) {
         try {
-          await new VobizAccountClient(row.authId, token).detachNumber(phone.phoneNumber);
+          await carrierClient(row.provider, row.authId, token).detachNumber(phone.phoneNumber);
         } catch (err) {
           logger.warn('[BYOC] detach failed while unlinking (number removed from Claritiy anyway)', { userId, phoneNumberId, error: err instanceof Error ? err.message : String(err) });
         }
@@ -414,7 +439,7 @@ export class CarrierConnectionService {
     if (!row?.applicationId) return 0;
     const token = decryptToken(row.authTokenEnc);
     if (!token) return 0;
-    const client = new VobizAccountClient(row.authId, token);
+    const client = carrierClient(row.provider, row.authId, token);
     const rows = await prisma.phoneNumber.findMany({ where: { userId: row.userId, connectionId: row.id, status: { in: ['active', 'disconnected'] } } });
     let n = 0;
     for (const p of rows) {

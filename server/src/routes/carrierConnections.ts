@@ -60,7 +60,7 @@ router.get('/', requireAuth, async (req: Request, res: Response, next: NextFunct
 router.post('/', requireAuth, requireEditor, connectLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const userId = workspaceOf(req);
-    const connection = await CarrierConnectionService.connect(userId, { authId: req.body?.authId, authToken: req.body?.authToken });
+    const connection = await CarrierConnectionService.connect(userId, { provider: req.body?.provider, authId: req.body?.authId, authToken: req.body?.authToken });
     await logAuditEvent({ workspaceOwnerId: userId, actorUserId: actorOf(req), action: 'carrier.connected', targetId: connection.id, metadata: { provider: connection.provider, authId: connection.authIdMasked } });
     res.status(201).json({ success: true, data: { connection } });
   } catch (err) { next(err); }

@@ -136,7 +136,7 @@ export class VobizProvider implements ITelephonyProvider {
     // The customer's OWN connected carrier account (bring your own carrier) comes first: their
     // numbers live there, so calls, hang-ups and transfers must use its keys.
     const { CarrierConnectionService } = await import('../../services/byoc/CarrierConnectionService');
-    const own = await CarrierConnectionService.getActiveCredentials(userId);
+    const own = await CarrierConnectionService.getActiveCredentials(userId, 'vobiz');
     if (own) return { authId: own.authId, authToken: own.authToken };
 
     try {

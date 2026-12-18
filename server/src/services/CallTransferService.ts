@@ -104,10 +104,10 @@ export class CallTransferService {
     });
 
     // Which carrier: from OUR number (same rule as hangup).
-    let record: { telephonyProvider: string; plivoSubAuthId: string | null } | null = null;
+    let record: { telephonyProvider: string; plivoSubAuthId: string | null; source: string; connectionId: string | null } | null = null;
     for (const n of ours) {
       const d = n.replace(/\D/g, '');
-      record = await prisma.phoneNumber.findFirst({ where: { phoneNumber: { in: [n, d, `+${d}`] } }, select: { telephonyProvider: true, plivoSubAuthId: true } });
+      record = await prisma.phoneNumber.findFirst({ where: { phoneNumber: { in: [n, d, `+${d}`] } }, select: { telephonyProvider: true, plivoSubAuthId: true, source: true, connectionId: true } });
       if (record) break;
     }
     const provider = (record?.telephonyProvider || '').toLowerCase();
@@ -116,7 +116,13 @@ export class CallTransferService {
     try {
       if (provider === 'plivo') {
         const { PlivoService } = await import('../core/telephony/PlivoService');
-        outcome = await new PlivoService().transferCall(call.telemetryId, xmlUrl, { subAuthId: record?.plivoSubAuthId || null });
+        let ownCredentials: { authId: string; authToken: string } | null = null;
+        if (record?.source === 'byoc') {
+          const { CarrierConnectionService } = await import('./byoc/CarrierConnectionService');
+          const own = await CarrierConnectionService.credentialsForConnection(record.connectionId);
+          if (own && own.provider === 'plivo') ownCredentials = { authId: own.authId, authToken: own.authToken };
+        }
+        outcome = await new PlivoService().transferCall(call.telemetryId, xmlUrl, { subAuthId: record?.plivoSubAuthId || null, ownCredentials });
       } else if (provider === 'vobiz') {
         const { ProviderManager } = await import('../providers/ProviderManager');
         const tel: any = ProviderManager.instance.getTelephonyProvider();
