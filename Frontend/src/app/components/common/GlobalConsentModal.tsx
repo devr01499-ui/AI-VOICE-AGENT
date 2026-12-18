@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ShieldCheck, CheckCircle2, ExternalLink, RefreshCw, AlertCircle } from 'lucide-react';
 import { apiClient } from '../../api';
+import { takeGoogleContinueConsent, GOOGLE_CONTINUE_CONSENT_VERSION } from '../../lib/signInIntent';
 
 interface GlobalConsentModalProps {
   userEmail?: string;
@@ -18,11 +19,32 @@ export function GlobalConsentModal({ userEmail, userFullName }: GlobalConsentMod
   useEffect(() => {
     // Check consent status from database
     let isMounted = true;
+    // Read (and clear) the one-click note at once, whatever the answer below, so it can never be
+    // used for a later sign-in by someone who did not press "Continue with Google".
+    const pressedGoogleContinue = takeGoogleContinueConsent();
     const checkConsent = async () => {
       try {
         const res = await apiClient.get('/api/v2/user/consent-status');
         if (isMounted && res.data?.success && res.data.data?.hasConsented === false) {
-          setIsOpen(true);
+          // One-click Google sign-up: the visitor pressed "Continue with Google" under the notice that
+          // doing so accepts the Terms and Privacy Policy. Record that and skip this box. If recording
+          // fails, the box opens as before.
+          if (pressedGoogleContinue && userEmail) {
+            try {
+              const rec = await apiClient.post('/api/v2/user/consent', {
+                email: userEmail,
+                fullName: userFullName || null,
+                termsAndConditions: true,
+                termsOfUse: true,
+                privacyPolicy: true,
+                consentVersion: GOOGLE_CONTINUE_CONSENT_VERSION,
+              });
+              if (rec.data?.success) return;
+            } catch {
+              // fall through to the consent box
+            }
+          }
+          if (isMounted) setIsOpen(true);
         }
       } catch (err) {
         // If unauthenticated or network error, skip
@@ -33,7 +55,7 @@ export function GlobalConsentModal({ userEmail, userFullName }: GlobalConsentMod
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [userEmail, userFullName]);
 
   const handleAgree = async () => {
     if (!termsAccepted || !termsOfUseAccepted) {

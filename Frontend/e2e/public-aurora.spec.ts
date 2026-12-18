@@ -13,8 +13,10 @@ import path from 'path';
  *    dashboard's loading splash stays light
  */
 const PROOF = path.resolve(process.cwd(), '../docs/proof/public-aurora');
+// /guide is not here: signed-out visitors get the sign-in card there (account holders only, owner
+// 2026-12-18), like /login; e2e/seo-guide.spec.ts covers it.
 const PAGES = ['/pricing', '/how-it-works', '/solutions', '/voices', '/compare', '/faq', '/contact', '/security', '/docs',
-  '/guide', '/blog', '/blog/how-to-reduce-cod-rto', '/privacy', '/terms', '/voice-ai-index', '/ai-voice-agent-software',
+  '/blog', '/blog/how-to-reduce-cod-rto', '/privacy', '/terms', '/voice-ai-index', '/ai-voice-agent-software',
   '/use-cases/ecommerce'];
 
 test.beforeEach(async ({ page }) => { await stubBackend(page); });

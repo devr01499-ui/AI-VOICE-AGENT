@@ -8,6 +8,8 @@ type Page = any;
 
 interface HowItWorksProps {
   setPage: (p: Page) => void;
+  /** The guide is for account holders only (owner 2026-12-18). */
+  signedIn?: boolean;
 }
 
 // ── Interactive Architecture Pipeline Engine Component ────────────────────────
@@ -234,7 +236,7 @@ function ArchitecturePipelineCanvas() {
   );
 }
 
-export default function HowItWorks({ setPage }: HowItWorksProps) {
+export default function HowItWorks({ setPage, signedIn = false }: HowItWorksProps) {
   const threeSteps = [
     {
       step: "01",
@@ -453,12 +455,14 @@ export default function HowItWorks({ setPage }: HowItWorksProps) {
             >
               Create Free Account <ArrowRight className="w-4 h-4" />
             </button>
-            <button
-              onClick={() => setPage("guide")}
-              className="py-3 px-8 text-xs font-mono uppercase tracking-wider bg-[color:var(--pa-card2,#DFDCD4)] hover:bg-[color:var(--pa-card3,#D5D1C7)] text-[color:var(--pa-ink,#121212)] font-medium rounded-[var(--pa-r-btn,2px)] inline-flex items-center gap-2 border border-[color:var(--pa-line,#CBC8BE)] cursor-pointer transition-colors"
-            >
-              Read the Product Guide
-            </button>
+            {signedIn && (
+              <button
+                onClick={() => setPage("guide")}
+                className="py-3 px-8 text-xs font-mono uppercase tracking-wider bg-[color:var(--pa-card2,#DFDCD4)] hover:bg-[color:var(--pa-card3,#D5D1C7)] text-[color:var(--pa-ink,#121212)] font-medium rounded-[var(--pa-r-btn,2px)] inline-flex items-center gap-2 border border-[color:var(--pa-line,#CBC8BE)] cursor-pointer transition-colors"
+              >
+                Read the Product Guide
+              </button>
+            )}
           </div>
         </div>
       </section>

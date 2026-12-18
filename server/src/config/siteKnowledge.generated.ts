@@ -3,7 +3,7 @@
 // Do not edit by hand: change the website text, then run `node scripts/gen_site_knowledge.js` in server/.
 import type { SiteKnowledgeChunk } from '../services/siteChat/types';
 
-export const SITE_KNOWLEDGE_VERSION = '542e6c38effd8104';
+export const SITE_KNOWLEDGE_VERSION = 'b6947e27ad9c787f';
 
 export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
  {
@@ -641,12 +641,6 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
   "title": "Frequently Asked Questions",
   "url": "/faq",
   "text": "AI Voice Agent FAQ: Pricing, KYC, Languages — Claritiy Voice Straight answers on pricing and minutes, languages, connecting your +91 number, call recording, TRAI calling hours, integrations and getting started."
- },
- {
-  "id": "summary-guide",
-  "title": "Claritiy Voice Guide: Features and How to Use the Dashboard",
-  "url": "/guide",
-  "text": "How to Use Claritiy Voice — Features & Dashboard Guide Step-by-step guide with screenshots: build an AI voice agent, add knowledge, connect your +91 number, run batch calls and read call reports."
  },
  {
   "id": "summary-contact",

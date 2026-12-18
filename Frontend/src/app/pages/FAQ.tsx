@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { ChevronDown, Search } from "lucide-react";
 
 type Page = any;
-interface FAQProps { setPage: (p: Page) => void; }
+interface FAQProps { setPage: (p: Page) => void; /** The guide is for account holders only. */ signedIn?: boolean; }
 
 interface FAQItem {
   q: string;
@@ -129,7 +129,7 @@ const FAQS: FAQItem[] = [
   },
 ];
 
-export default function FAQ({ setPage }: FAQProps) {
+export default function FAQ({ setPage, signedIn = false }: FAQProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [openIndex, setOpenIndex] = useState<number | null>(0);
@@ -254,15 +254,19 @@ export default function FAQ({ setPage }: FAQProps) {
             Still have a question?
           </h3>
           <p className="text-sm text-[color:var(--pa-body,#262523)] max-w-md mx-auto font-sans">
-            The product guide shows every dashboard screen step by step. For anything else, message us and a person will reply, Monday to Saturday, 9 am to 8 pm IST.
+            {signedIn
+              ? "The product guide shows every dashboard screen step by step. For anything else, message us and a person will reply, Monday to Saturday, 9 am to 8 pm IST."
+              : "Message us and a person will reply, Monday to Saturday, 9 am to 8 pm IST. Once you have an account, the product guide shows every dashboard screen step by step."}
           </p>
           <div className="pt-2 flex flex-wrap justify-center gap-3">
-            <button
-              onClick={() => setPage("guide")}
-              className="px-5 py-2.5 bg-[color:var(--pa-card2,#DFDCD4)] hover:bg-[color:var(--pa-card3,#D5D1C7)] text-[color:var(--pa-ink,#121212)] font-mono text-xs uppercase tracking-wider rounded-[var(--pa-r-btn,2px)] border border-[color:var(--pa-line,#CBC8BE)] transition-colors cursor-pointer font-medium"
-            >
-              Read the Product Guide
-            </button>
+            {signedIn && (
+              <button
+                onClick={() => setPage("guide")}
+                className="px-5 py-2.5 bg-[color:var(--pa-card2,#DFDCD4)] hover:bg-[color:var(--pa-card3,#D5D1C7)] text-[color:var(--pa-ink,#121212)] font-mono text-xs uppercase tracking-wider rounded-[var(--pa-r-btn,2px)] border border-[color:var(--pa-line,#CBC8BE)] transition-colors cursor-pointer font-medium"
+              >
+                Read the Product Guide
+              </button>
+            )}
             <button
               onClick={() => setPage("contact")}
               className="px-5 py-2.5 bg-[color:var(--pa-solid,#121212)] hover:bg-[color:var(--pa-solid-hover,#000)] text-[color:var(--pa-on-solid,#fff)] font-mono text-xs uppercase tracking-wider rounded-[var(--pa-r-btn,2px)] transition-colors cursor-pointer font-medium"

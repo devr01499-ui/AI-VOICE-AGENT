@@ -29,7 +29,6 @@
 
 ## Pages
 - Home: https://www.claritiy.com/
-- Product guide (every feature and dashboard screen, step by step, with screenshots): https://www.claritiy.com/guide
 - Pricing: https://www.claritiy.com/pricing
 - FAQ: https://www.claritiy.com/faq
 - How it works: https://www.claritiy.com/how-it-works

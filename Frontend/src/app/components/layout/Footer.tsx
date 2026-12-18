@@ -31,6 +31,8 @@ interface FooterProps {
   setPage: (p: Page, extraId?: string) => void;
   /** The home page ends with its own call to action, so it hides this one (no two in a row). */
   hideCta?: boolean;
+  /** The Product Guide link shows only to signed-in users (account holders only, owner 2026-12-18). */
+  signedIn?: boolean;
 }
 
 // One link: [label, page, extra id]. Every footer item is a real link (crawlable, opens in a new
@@ -102,7 +104,7 @@ function Column({ title, items, render }: { title: string; items: Item[]; render
   );
 }
 
-export default function Footer({ setPage, hideCta = false }: FooterProps) {
+export default function Footer({ setPage, hideCta = false, signedIn = false }: FooterProps) {
   const hrefFor = (p: Page, extraId?: string) => pathForPage(p as RoutePage, extraId);
   const go = (e: React.MouseEvent<HTMLAnchorElement>, p: Page, extraId?: string) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -204,7 +206,7 @@ export default function Footer({ setPage, hideCta = false }: FooterProps) {
           <nav aria-label="Footer" className="lg:col-span-8 grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-10">
             <Column title="Client Solutions" items={SOLUTIONS} render={link} />
             <Column title="Agent Templates" items={TEMPLATES} render={link} />
-            <Column title="Product" items={PRODUCT} render={link} />
+            <Column title="Product" items={signedIn ? PRODUCT : PRODUCT.filter(([, p]) => p !== "guide")} render={link} />
             <Column title="Learn" items={LEARN} render={link} />
           </nav>
         </div>
