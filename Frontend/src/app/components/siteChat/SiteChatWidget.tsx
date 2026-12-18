@@ -268,8 +268,8 @@ export default function SiteChatWidget({ onNavigate }: { onNavigate: (path: stri
           started = true;
           setSecondsLeft(e.maxSeconds);
           try {
-            await mic.start();
-            setVoice('live');
+            // false: the session was closed while the microphone opened (it is released, not left on).
+            if (await mic.start()) setVoice('live');
           } catch {
             stopVoice('Microphone access was blocked. Allow the microphone in your browser, or chat by text.');
           }

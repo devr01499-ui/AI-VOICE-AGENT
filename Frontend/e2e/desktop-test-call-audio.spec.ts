@@ -42,7 +42,8 @@ async function fakeSandboxSocket(page: Page): Promise<void> {
       constructor(url: string) {
         this.url = url;
         w.__sandbox = this;
-        setTimeout(() => { this.readyState = 1; this.onopen?.({}); }, 20);
+        // Like a real socket: a connection that was already closed never opens afterwards.
+        setTimeout(() => { if (this.readyState !== 0) return; this.readyState = 1; this.onopen?.({}); }, 20);
       }
       send(data: string) { w.__sent.push(JSON.parse(data)); }
       close() { this.readyState = 3; this.onclose?.({}); }
@@ -200,6 +201,9 @@ test('desktop test call: an account without a plan is told why Run Test was refu
   await expect(page.getByText(NO_PLAN_TEXT)).toHaveCount(0);
   // The server can only refuse a connection that exists: wait for the new socket (no race with the old one).
   await expect(page.getByRole('button', { name: 'End Test Call' })).toBeVisible();
+  // ...and that it is open: the server sends 4403 on an open connection. Closing it before the open
+  // event used to let a late open undo the refusal (flaky about 1 run in 3, 2026-12-18).
+  await expect.poll(() => page.evaluate(() => (window as any).__sandbox?.readyState)).toBe(1);
   await page.evaluate(() => (window as any).__serverCloses(4403, 'Subscription or Gemini API key required'));
   await expect(page.getByText(NO_PLAN_TEXT)).toBeVisible();
 
@@ -208,4 +212,43 @@ test('desktop test call: an account without a plan is told why Run Test was refu
   await expect(page.getByRole('button', { name: 'End Test Call' })).toBeVisible();
   await page.evaluate(() => (window as any).__serverSays({ event: 'error', message: 'Invalid or expired authentication token' }));
   await expect(page.getByText('Your session has expired. Please sign in again.')).toBeVisible();
+});
+
+/**
+ * 2026-12-18, found while making the suite green: when the server refused a test call while the browser
+ * was still opening the microphone, the page showed "Microphone permission denied" instead of the plan
+ * message (about 1 run in 2), and a microphone that finished opening after the refusal stayed on.
+ * Here the browser takes 600 ms to open the microphone, so the refusal always lands in that window.
+ */
+test('desktop test call: a refusal while the microphone opens shows the plan message and leaves the microphone off', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginAsTestUser(page);
+  await fakeSandboxSocket(page);
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.__micStreams = [];
+    const md = navigator.mediaDevices;
+    const real = md.getUserMedia.bind(md);
+    md.getUserMedia = async (c?: MediaStreamConstraints) => {
+      const s = await real(c);
+      w.__micStreams.push(s);
+      await new Promise((r) => setTimeout(r, 600));
+      return s;
+    };
+  });
+  await stubBackend(page, {
+    [`/api/v2/agents/${AGENT.id}`]: (route) => ok(route, AGENT),
+    '/api/v2/agents': (route) => ok(route, [AGENT]),
+  });
+  await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'Edit Studio' }).click({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Run Test', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).__sandbox?.readyState)).toBe(1);
+  await expect.poll(() => page.evaluate(() => (window as any).__micStreams.length)).toBe(1); // the browser is opening the microphone
+  await page.evaluate(() => (window as any).__serverCloses(4403, 'Subscription or Gemini API key required'));
+  await page.waitForTimeout(1200); // past the moment the microphone finishes opening
+  await expect(page.getByText(NO_PLAN_TEXT)).toBeVisible();
+  await expect(page.getByText('Microphone permission denied or audio device failure.')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).__micStreams.flatMap((s: MediaStream) => s.getTracks().map((t) => t.readyState)))).toEqual(['ended']);
+  await expect(page.getByRole('button', { name: 'Run Test', exact: true })).toBeVisible();
 });
