@@ -170,7 +170,7 @@ function Screen({ step }: { step: number }) {
 
 function Phone({ step }: { step: number }) {
   return (
-    <div data-testid="story-phone" className="relative w-[330px] h-[620px] rounded-[48px] p-[10px] bg-gradient-to-b from-white/20 via-white/[0.06] to-white/[0.02] shadow-[0_60px_120px_-40px_rgba(16,185,129,0.45)]">
+    <div data-testid="story-phone" className="relative w-[330px] h-[620px] rounded-[48px] p-[10px] bg-[#0C110F] bg-gradient-to-b from-white/20 via-white/[0.06] to-white/[0.02] shadow-[0_60px_120px_-40px_rgba(16,185,129,0.45)]">
       <div className="relative h-full w-full rounded-[40px] bg-[#060B09] overflow-hidden">
         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(80%_50%_at_50%_0%,rgba(16,185,129,0.18),transparent)]" />
         <div className="absolute top-2.5 left-1/2 -translate-x-1/2 w-24 h-6 rounded-full bg-black" />

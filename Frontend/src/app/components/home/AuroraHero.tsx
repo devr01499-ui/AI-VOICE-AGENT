@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { ArrowRight, BookOpen, CalendarCheck, Languages, Pause, Play } from "lucide-react";
-import VoiceSphere from "./VoiceSphere";
+import { ArrowRight, Pause, Play } from "lucide-react";
+import CallScene from "./CallScene";
 import { useVoicePlayer } from "./voicePlayer";
 import { VOICE_LANGUAGES } from "./voicePreviewData";
 import { ACCENT_TEXT, BTN_GHOST, BTN_PRIMARY, DISPLAY } from "./ui";
@@ -90,21 +90,6 @@ function VoiceDock() {
   );
 }
 
-function FloatTag({ icon: Icon, children, className, delay }: { icon: typeof Languages; children: string; className: string; delay: number }) {
-  const reduced = useReducedMotion();
-  return (
-    <motion.div
-      initial={reduced ? false : { opacity: 0, y: 12 }}
-      animate={reduced ? undefined : { opacity: 1, y: [0, -8, 0] }}
-      transition={{ opacity: { delay, duration: 0.6 }, y: { delay, duration: 6, repeat: Infinity, ease: "easeInOut" } }}
-      className={`absolute hidden sm:flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] backdrop-blur-md px-3.5 py-2 text-xs text-white/80 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.6)] ${className}`}
-    >
-      <Icon className="w-3.5 h-3.5 text-[#FDBA74]" />
-      {children}
-    </motion.div>
-  );
-}
-
 export default function AuroraHero({ setPage }: { setPage: (p: Page) => void }) {
   const { level } = useVoicePlayer();
   const reduced = useReducedMotion();
@@ -159,13 +144,10 @@ export default function AuroraHero({ setPage }: { setPage: (p: Page) => void }) 
           transition={{ duration: 1.2, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
           className="lg:col-span-5 relative"
         >
-          <div className="relative mx-auto w-full max-w-[520px] aspect-square -my-8 sm:my-0">
-            <VoiceSphere level={level} points={2200} />
-            <FloatTag icon={Languages} className="top-[10%] left-[2%]" delay={0.9}>Switches language mid-call</FloatTag>
-            <FloatTag icon={BookOpen} className="top-[46%] -right-4" delay={1.1}>Answers from your documents</FloatTag>
-            <FloatTag icon={CalendarCheck} className="bottom-[16%] -left-6" delay={1.3}>Books on Google Calendar</FloatTag>
+          <div className="relative mx-auto w-full max-w-[540px]">
+            <CallScene level={level} />
           </div>
-          <div className="relative -mt-6 sm:-mt-10">
+          <div className="relative mt-5">
             <VoiceDock />
           </div>
         </motion.div>

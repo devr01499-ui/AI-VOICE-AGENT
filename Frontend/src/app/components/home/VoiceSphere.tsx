@@ -28,10 +28,19 @@ export default function VoiceSphere({ level, className = "", points = 1400 }: {
       P.push([Math.cos(t) * r, y, Math.sin(t) * r]);
     }
 
+    // Emerald at the top, orange toward the bottom: each point gets one of BANDS colours.
+    const BANDS = 8, ALPHAS = 6;
+    const COLORS = Array.from({ length: BANDS }, (_, c) => {
+      const m = (1 - (c + 0.5) / BANDS) * 0.85;
+      return `${Math.round(52 + (251 - 52) * m)},${Math.round(211 + (146 - 211) * m)},${Math.round(153 + (60 - 153) * m)}`;
+    });
+    const band = P.map(([, y]) => Math.min(BANDS - 1, Math.floor(((y + 1) / 2) * BANDS)));
+    const buckets: number[][] = Array.from({ length: BANDS * ALPHAS }, () => []);
+
     let w = 0, h = 0, dpr = 1;
     let redraw: (() => void) | null = null; // set once draw exists; a still frame must follow a resize
     const resize = () => {
-      dpr = Math.min(2, window.devicePixelRatio || 1);
+      dpr = Math.min(1.5, window.devicePixelRatio || 1);
       const r = cv.getBoundingClientRect();
       w = r.width; h = r.height;
       cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
@@ -55,7 +64,8 @@ export default function VoiceSphere({ level, className = "", points = 1400 }: {
       const R = Math.min(w, h) * 0.4 * (1 + energy * 0.12);
 
       // Glow behind the sphere, brighter while a voice plays.
-      const glow = g.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 1.6);
+      // It fades out inside the canvas, so no square edge shows.
+      const glow = g.createRadialGradient(cx, cy, R * 0.1, cx, cy, Math.min(R * 1.6, Math.min(w, h) / 2));
       glow.addColorStop(0, `rgba(52,211,153,${0.20 + energy * 0.35})`);
       glow.addColorStop(0.5, `rgba(16,185,129,${0.06 + energy * 0.12})`);
       glow.addColorStop(1, "rgba(16,185,129,0)");
@@ -65,6 +75,9 @@ export default function VoiceSphere({ level, className = "", points = 1400 }: {
       const ay = t * 0.18, ax = 0.42 + Math.sin(t * 0.13) * 0.08;
       const cosY = Math.cos(ay), sinY = Math.sin(ay), cosX = Math.cos(ax), sinX = Math.sin(ax);
       const amp = 0.035 + energy * 0.32;
+      // Points are grouped by colour band and brightness, so each group is one fill (about 48 fills a
+      // frame instead of one colour change per point).
+      for (const b of buckets) b.length = 0;
       for (let i = 0; i < P.length; i++) {
         const [x0, y0, z0] = P[i];
         // Ripples across the surface; they grow with the voice.
@@ -76,14 +89,15 @@ export default function VoiceSphere({ level, className = "", points = 1400 }: {
         const persp = 1 / (1.9 - z2 * 0.55);
         const px = cx + x1 * d * R * persp * 1.25;
         const py = cy + y2 * d * R * persp * 1.25;
-        const s = 0.7 + depth * 1.9 + energy * depth * 1.4;
-        // Emerald at the top, orange toward the bottom; the back is dimmer.
-        const k = (y0 + 1) / 2;
-        const rC = Math.round(52 + (251 - 52) * (1 - k) * 0.85);
-        const gC = Math.round(211 + (146 - 211) * (1 - k) * 0.85);
-        const bC = Math.round(153 + (60 - 153) * (1 - k) * 0.85);
-        g.fillStyle = `rgba(${rC},${gC},${bC},${0.15 + depth * 0.8})`;
-        g.fillRect(px - s / 2, py - s / 2, s, s);
+        const sz = 0.7 + depth * 1.9 + energy * depth * 1.4;
+        const a = Math.min(ALPHAS - 1, Math.floor(depth * ALPHAS));
+        buckets[band[i] * ALPHAS + a].push(px - sz / 2, py - sz / 2, sz);
+      }
+      for (let c = 0; c < BANDS; c++) for (let a = 0; a < ALPHAS; a++) {
+        const b = buckets[c * ALPHAS + a];
+        if (!b.length) continue;
+        g.fillStyle = `rgba(${COLORS[c]},${(0.15 + ((a + 0.5) / ALPHAS) * 0.8).toFixed(3)})`;
+        for (let j = 0; j < b.length; j += 3) g.fillRect(b[j], b[j + 1], b[j + 2], b[j + 2]);
       }
     };
     const loop = () => {

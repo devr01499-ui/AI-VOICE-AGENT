@@ -9,6 +9,9 @@ import path from 'path';
  *    button are on the first screen at laptop, wide and phone sizes
  *  - every heading is readable against its own background
  *  - the voice sphere draws, and the hero play button plays a real preview file
+ *  - the hero call scene (2026-12-18, owner: "build this animation so that users understand AI voice
+ *    calling agents"): an example call plays through ring, listen, look up, reply and done, and the
+ *    tool in use (calendar) shows what it found and that it booked
  *  - the scroll story: the phone follows the step being read and ends on the call summary
  *  - the Lottie animations really paint shapes
  *  - the voice gallery switches language and plays / pauses the real preview files
@@ -109,6 +112,27 @@ test('hero: the sphere draws, and play starts a real preview', async ({ page }) 
   await expect(hero.getByRole('button', { name: 'Play Tanu, Bengali voice' })).toBeVisible();
 });
 
+test('hero call scene: an example call plays through its five steps and ends booked', async ({ page }) => {
+  test.setTimeout(60_000);
+  await open(page, 1440, 900);
+  const scene = page.getByTestId('call-scene');
+  const step = (name: string) => scene.getByRole('list', { name: 'Steps of the example call' }).getByText(name, { exact: true });
+  await expect(scene.getByText('Incoming call')).toBeVisible();
+  await expect(scene.getByText('Example call · names and numbers are made up')).toBeVisible();
+  // the caller speaks, the agent checks the calendar, then answers in Hinglish
+  await expect(scene.getByText('Hello, kal shaam ka appointment mil sakta hai?')).toBeVisible({ timeout: 10_000 });
+  await expect(scene.getByText('Checking your calendar')).toBeVisible({ timeout: 10_000 });
+  await expect(scene.locator('[data-node=calendar]').getByText('6:30 pm is free')).toBeVisible();
+  expect(await step('Looks it up').evaluate((el) => getComputedStyle(el).color)).toBe('rgb(253, 186, 116)'); // current step is orange
+  await expect(scene.getByText('Haan ji, kal 6:30 baje slot khaali hai. Book kar doon?')).toBeVisible({ timeout: 10_000 });
+  await expect(scene.getByText('Appointment booked')).toBeVisible({ timeout: 15_000 });
+  await expect(scene.locator('[data-node=whatsapp]').getByText('Confirmation sent')).toBeVisible({ timeout: 6_000 });
+  // then the second example: an outgoing call in English that looks something up in the documents
+  await expect(scene.getByText('Calling…')).toBeVisible({ timeout: 10_000 });
+  await expect(scene.locator('[data-node=docs]').getByText('Found in your price list')).toBeVisible({ timeout: 15_000 });
+  await page.screenshot({ path: path.join(PROOF, 'hero-call-scene-1440.png') });
+});
+
 test('scroll story: the phone follows the step and ends on the call summary', async ({ page }) => {
   await open(page, 1440, 900);
   const story = page.getByTestId('call-story');
@@ -135,6 +159,7 @@ test('scroll story: the phone follows the step and ends on the call summary', as
 });
 
 test('the Lottie animations paint real shapes', async ({ page }) => {
+  test.setTimeout(90_000); // scrolls the whole page, slow on a machine without a graphics card
   await open(page, 1440, 900);
   // the player loads after the page is idle; scroll through so every section mounts its animation
   const H = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -172,6 +197,11 @@ test('reduced motion: everything is shown, still', async ({ browser }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: H1 })).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => spherePixels(page), { timeout: 5_000 }).toBeGreaterThan(200); // one still frame
+  const scene = page.getByTestId('call-scene'); // the hero call stands still on its booked moment
+  await expect(scene.getByText('Appointment booked')).toBeVisible();
+  await expect(scene.getByText('Haan, kar dijiye.')).toBeVisible();
+  await page.waitForTimeout(2500);
+  await expect(scene.getByText('Appointment booked')).toBeVisible();
   const phone = page.getByTestId('story-phone');
   await phone.scrollIntoViewIfNeeded();
   await expect(phone.getByText('Namaste, Lotus Dental Clinic', { exact: false })).toBeVisible();

@@ -23,7 +23,7 @@ function VoiceCard({ v, lang, k }: { v: VoiceSample; lang: string; k: number }) 
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, delay: k * 0.06, ease: [0.16, 1, 0.3, 1] }}
-      className={`group relative rounded-3xl border p-5 transition-colors ${on ? "border-[#34D399]/40 bg-[#34D399]/[0.06]" : "border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.05]"}`}
+      className={`group relative rounded-3xl border p-5 transition-colors ${on ? "border-[#34D399]/40 bg-[rgba(8,26,19,0.95)]" : "border-white/[0.08] bg-[rgba(12,17,15,0.94)] hover:bg-[rgba(17,22,20,0.95)]"}`}
     >
       <div className="flex items-center gap-4">
         <div className={`relative w-14 h-14 rounded-full bg-gradient-to-br ${AVATAR[k % AVATAR.length]} flex items-center justify-center flex-shrink-0`}>

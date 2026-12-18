@@ -430,7 +430,7 @@ export function Faq({ setPage }: { setPage: (p: Page) => void }) {
         {FAQS.map(([q, a], k) => {
           const isOpen = open === k;
           return (
-            <div key={q} className={`rounded-2xl border transition-colors ${isOpen ? "border-white/15 bg-white/[0.05]" : "border-white/[0.07] bg-white/[0.02]"}`}>
+            <div key={q} className={`rounded-2xl border transition-colors ${isOpen ? "border-white/15 bg-[rgba(18,22,20,0.95)]" : "border-white/[0.07] bg-[rgba(11,15,13,0.94)]"}`}>
               <h3 className="text-white">
                 <button type="button" aria-expanded={isOpen} aria-controls={`faq-${k}`} onClick={() => setOpen(isOpen ? null : k)} className="w-full flex items-center justify-between gap-6 px-5 sm:px-6 py-5 text-left text-base sm:text-lg font-medium text-white cursor-pointer">
                   {q}

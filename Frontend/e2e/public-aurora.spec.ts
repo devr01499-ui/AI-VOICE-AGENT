@@ -92,4 +92,37 @@ test('dashboard Billing keeps its light look (it reuses the Pricing page)', asyn
   expect(await buy.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(255, 255, 255)');
   expect(await page.evaluate(() => document.documentElement.classList.contains('cv-dark-home'))).toBe(false);
   expect(await page.locator('.cv-aurora').count()).toBe(0);
+  expect(await page.getByTestId('voice-field').count()).toBe(0); // no moving background in the app
+});
+
+test('moving background: drawn behind every public page, fixed to the screen, below the content', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const p of ['/', '/pricing', '/faq']) {
+    await page.goto(p);
+    const field = page.getByTestId('voice-field');
+    await expect(field).toHaveCount(1, { timeout: 30_000 });
+    const info = await field.evaluate((c: HTMLCanvasElement) => {
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      let lit = 0;
+      for (let i = 3; i < d.length; i += 64) if (d[i] > 8) lit++;
+      const cs = getComputedStyle(c);
+      return { lit, position: cs.position, z: cs.zIndex, pe: cs.pointerEvents, w: c.getBoundingClientRect().width };
+    });
+    expect(info.position, p).toBe('fixed');
+    expect(Number(info.z), p).toBeLessThan(0);
+    expect(info.pe, p).toBe('none');
+    expect(info.w, p).toBe(1440);
+    expect(info.lit, p).toBeGreaterThan(1000); // it really paints colour, not an empty canvas
+  }
+  // Owner 2026-12-18: the waves must run behind cards, not through their text. Cards are nearly solid.
+  const alphaOf = (css: string) => { const m = css.match(/rgba?\(([^)]+)\)/); const v = m ? m[1].split(/[ ,/]+/).filter(Boolean) : []; return v.length > 3 ? Number(v[3]) : 1; };
+  await page.goto('/');
+  const demo = page.getByTestId('campaign-demo');
+  await demo.scrollIntoViewIfNeeded();
+  expect(alphaOf(await demo.evaluate((el) => getComputedStyle(el).backgroundColor))).toBeGreaterThanOrEqual(0.9);
+  await page.goto('/how-it-works');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30_000 });
+  const cardAlphas = await page.evaluate(() => Array.from(document.querySelectorAll('.cv-aurora [class*="--pa-card"]')).map((el) => getComputedStyle(el).backgroundColor));
+  expect(cardAlphas.length).toBeGreaterThan(3);
+  for (const c of cardAlphas) expect(alphaOf(c), c).toBeGreaterThanOrEqual(0.9);
 });

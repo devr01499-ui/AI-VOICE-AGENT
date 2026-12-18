@@ -13,11 +13,11 @@ export const AURORA_VARS = {
   "--pa-mute": "rgba(255,255,255,0.52)",
   "--pa-faint": "rgba(255,255,255,0.38)",
   "--pa-accent": "#34D399",
-  "--pa-card": "rgba(255,255,255,0.035)",
-  "--pa-card2": "rgba(255,255,255,0.06)",
-  "--pa-card3": "rgba(255,255,255,0.09)",
+  "--pa-card": "rgba(14,18,16,0.94)", // cards are nearly solid: the moving background passes behind them
+  "--pa-card2": "rgba(20,24,22,0.95)",
+  "--pa-card3": "rgba(28,31,29,0.96)",
   "--pa-page": "transparent",
-  "--pa-panel": "rgba(255,255,255,0.07)",
+  "--pa-panel": "rgba(23,26,24,0.95)",
   "--pa-menu": "#0A1410", // opaque: menus sit over page content
   "--pa-solid": "#FFFFFF",
   "--pa-on-solid": "#04110B",

@@ -24,8 +24,8 @@ export default function Home({ setPage }: HomeProps) {
   return (
     <VoicePlayerProvider>
       {/* -mt-20 cancels the shared page wrapper's pt-20 (App.tsx): the hero runs under the see-through navbar. */}
-      <div className="relative overflow-x-clip -mt-20 bg-[#050807] text-white">
-        <div aria-hidden className="pointer-events-none absolute inset-0 z-[1] opacity-[0.07] mix-blend-overlay" style={{ backgroundImage: GRAIN }} />
+      <div className="relative overflow-x-clip -mt-20 text-white">
+        <div aria-hidden className="pointer-events-none fixed inset-0 z-[1] opacity-[0.035]" style={{ backgroundImage: GRAIN }} />
         <ScrollProgress />
         <AuroraHero setPage={setPage} />
         <CallStory />

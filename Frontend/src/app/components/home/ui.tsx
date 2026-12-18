@@ -8,7 +8,8 @@ import { motion, useReducedMotion } from "motion/react";
 // The trailing ! is needed: App.tsx sets "* { font-family: Inter }" in an unlayered style, which beats
 // any normal Tailwind utility.
 export const DISPLAY = "font-['Clash_Display',Inter,sans-serif]!";
-export const GLASS = "rounded-3xl border border-white/[0.08] bg-white/[0.03] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-xl";
+// Nearly solid, so the moving page background passes behind the card and never through its text.
+export const GLASS = "rounded-3xl border border-white/[0.08] bg-[rgba(12,17,15,0.94)] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]";
 export const ACCENT_TEXT = "bg-gradient-to-r from-[#6EE7B7] via-[#2DD4BF] to-[#FB923C] bg-clip-text text-transparent";
 export const ORANGE_TEXT = "bg-gradient-to-r from-[#FDBA74] via-[#FB923C] to-[#F97316] bg-clip-text text-transparent";
 export const BTN_PRIMARY = "group inline-flex items-center justify-center gap-2 rounded-full bg-white text-[#04110B] px-6 py-3.5 text-sm font-semibold shadow-[0_0_0_1px_rgba(255,255,255,0.2),0_14px_44px_-12px_rgba(249,115,22,0.75)] hover:bg-[#ECFDF5] transition-colors cursor-pointer";
