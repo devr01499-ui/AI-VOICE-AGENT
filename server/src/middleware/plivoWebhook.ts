@@ -401,3 +401,80 @@ export async function verifyPlivoWebhook(req: Request, res: Response, next: Next
 
   next();
 }
+
+/**
+ * Callbacks of a CUSTOMER's own Plivo account (bring your own carrier), on the per-connection path
+ * /webhooks/plivo/c/:connectionId/... Plivo signs X-Plivo-Signature-V3 with the token of the account
+ * that owns the call, and the -Ma- header with its main account's token; for a customer's own
+ * account both are the customer's, so only THIS connection's token is accepted (never our main
+ * token, never another customer's, never our URL call token). Documented V3 (URL + sorted POST
+ * params + "." + nonce, HMAC-SHA256, base64), plus V2 for older callbacks; timing-safe; nonce replay
+ * window per connection; fail-closed with a hang-up. On success res.locals.byocConnection = { id, userId }.
+ */
+/**
+ * Plivo V3 as in the docs' example and the official SDKs: for POST, URL + "." + the POST params
+ * sorted by name (name and value concatenated, no separators) + "." + nonce; for GET, URL + "." + nonce.
+ * HMAC-SHA256 with the auth token, base64.
+ */
+export function computePlivoV3DocumentedSignature(url: string, nonce: string, authToken: string, method: string, params: Record<string, any> = {}): string {
+  let message = url;
+  if (method.toUpperCase() === 'POST') {
+    const paramStr = Object.keys(params || {}).sort().map((k) => {
+      const v = params[k];
+      return Array.isArray(v) ? [...v].map(String).sort().map((x) => `${k}${x}`).join('') : `${k}${v === undefined || v === null ? '' : String(v)}`;
+    }).join('');
+    message += `.${paramStr}`;
+  }
+  return crypto.createHmac('sha256', authToken).update(`${message}.${nonce}`).digest('base64');
+}
+
+export async function verifyConnectionPlivoWebhook(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const reject = (status: number, reason: string) => {
+    logger.warn('Plivo BYOC webhook rejected', { reason, ip: req.ip, path: req.path });
+    res.status(status).type('application/xml').send('<Response><Hangup/></Response>');
+  };
+  try {
+    const connectionId = String(req.params.connectionId || '');
+    const { CarrierConnectionService } = await import('../services/byoc/CarrierConnectionService');
+    const conn = await CarrierConnectionService.getWebhookToken(connectionId, 'plivo');
+    if (!conn) return reject(403, 'unknown or inactive connection');
+
+    const sigV3 = (req.header('X-Plivo-Signature-V3') || '').trim();
+    const sigMaV3 = (req.header('X-Plivo-Signature-Ma-V3') || '').trim();
+    const nonceV3 = (req.header('X-Plivo-Signature-V3-Nonce') || '').trim();
+    const sigV2 = (req.header('X-Plivo-Signature-V2') || '').trim();
+    const sigMaV2 = (req.header('X-Plivo-Signature-Ma-V2') || '').trim();
+    const nonceV2 = (req.header('X-Plivo-Signature-V2-Nonce') || '').trim();
+    const split = (...v: string[]) => v.flatMap((s) => s.split(',')).map((s) => s.trim()).filter(Boolean);
+
+    const urls = getCandidateTargetUrls(req);
+    const method = req.method.toUpperCase();
+    const params = method === 'POST' && req.body && typeof req.body === 'object' ? req.body : {};
+    let nonce = '';
+    if (nonceV3 && (sigV3 || sigMaV3)) {
+      const received = split(sigV3, sigMaV3);
+      // Two forms: the docs' example and Plivo's SDKs put a "." between the URL and the sorted POST
+      // params; the older helper above does not. Both need this connection's token.
+      const candidates = urls.flatMap((u) => [
+        computePlivoV3DocumentedSignature(u, nonceV3, conn.token, method, params),
+        computePlivoV3Signature(u, nonceV3, conn.token, method, params),
+      ]);
+      if (candidates.some((c) => received.some((r) => timingSafeCompare(c, r)))) nonce = nonceV3;
+    }
+    if (!nonce && nonceV2 && (sigV2 || sigMaV2)) {
+      const received = split(sigV2, sigMaV2);
+      if (urls.some((u) => received.some((r) => timingSafeCompare(computePlivoV2Signature(u, nonceV2, conn.token), r)))) nonce = nonceV2;
+    }
+    if (!nonce) return reject(401, 'bad or missing signature');
+
+    cleanupExpiredNonces();
+    const replayKey = `byoc:${connectionId}:${nonce}`;
+    if (nonceReplayCache.has(replayKey)) return reject(403, 'replay');
+    nonceReplayCache.set(replayKey, Date.now() + NONCE_TTL_MS);
+    res.locals.byocConnection = { id: connectionId, userId: conn.userId };
+    next();
+  } catch (err) {
+    logger.error('Plivo BYOC webhook verification error', { error: err instanceof Error ? err.message : String(err) });
+    reject(401, 'verification error');
+  }
+}

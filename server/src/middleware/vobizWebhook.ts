@@ -228,7 +228,7 @@ export const verifyConnectionVobizWebhook = async (req: Request, res: Response, 
   try {
     const connectionId = String(req.params.connectionId || '');
     const { CarrierConnectionService } = await import('../services/byoc/CarrierConnectionService');
-    const conn = await CarrierConnectionService.getWebhookToken(connectionId);
+    const conn = await CarrierConnectionService.getWebhookToken(connectionId, 'vobiz');
     if (!conn) return reject(403, 'unknown or inactive connection');
     cleanupExpiredNonces();
     const nonce = verifyDocumentedSignature(req, [conn.token]);

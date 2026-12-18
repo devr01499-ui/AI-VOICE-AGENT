@@ -5,13 +5,14 @@ import { loginAsTestUser, stubBackend, ok, json, managedNumbersOn, type Captured
  * Bring your own carrier (owner 2026-12-18, docs/BYOC_VOBIZ_ARCHITECTURE.md). With the managed-number
  * flow switched off (default), Phone Numbers shows "Connect your phone number": the steps to open
  * and verify an account with the carrier, a keys form, then the numbers on that account to choose
- * from. Buying a number and the KYC tab are hidden. Server side: server/scripts/test_byoc_vobiz.js (14).
+ * from. Buying a number and the KYC tab are hidden. The customer picks the carrier (Vobiz or Plivo).
+ * Server side: server/scripts/test_byoc_vobiz.js (14) and test_byoc_plivo.js (10).
  */
 const AGENT = { id: 'agent-1', name: 'Front desk', status: 'active', agentType: 'prompt' };
 const NUM = '+918045670001';
 const CONN = { id: 'conn-1', provider: 'vobiz', authIdMasked: 'MA_****123', tokenLast4: 'abcd', status: 'active', connectedAt: '2026-12-18T10:00:00.000Z', lastHealthAt: null, lastHealthError: null, balance: 1500, balanceCurrency: 'INR', lowBalance: false, numbersLinked: 0 };
 
-async function openNumbers(page: Page, opts: { connection?: unknown; failKeys?: boolean; viewport?: { width: number; height: number } } = {}) {
+async function openNumbers(page: Page, opts: { connection?: unknown; connectAs?: unknown; failKeys?: boolean; viewport?: { width: number; height: number } } = {}) {
   await page.setViewportSize(opts.viewport || { width: 1440, height: 900 });
   await loginAsTestUser(page);
   const state = { connection: opts.connection ?? null, linked: false };
@@ -26,8 +27,8 @@ async function openNumbers(page: Page, opts: { connection?: unknown; failKeys?: 
     '/api/v2/carrier-connections': (route, req) => {
       if (req.method === 'POST') {
         if (opts.failKeys) return json(route, 400, { success: false, error: { code: 'INVALID_CARRIER_KEYS', message: 'Your carrier did not accept these keys. Copy the Auth ID and Auth Token again from your carrier console and paste them here.' } });
-        state.connection = CONN;
-        return json(route, 201, { success: true, data: { connection: CONN } });
+        state.connection = opts.connectAs ?? CONN;
+        return json(route, 201, { success: true, data: { connection: state.connection } });
       }
       return ok(route, { connection: state.connection, managedNumbers: false });
     },
@@ -54,7 +55,7 @@ test('connect your own carrier account, then choose a number (no buying, no KYC 
   await page.getByTestId('carrier-connect-submit').click();
   await page.getByTestId('carrier-connected-dialog').getByRole('button', { name: 'OK' }).click({ timeout: 15_000 });
   const connect = seen.find((r) => r.method === 'POST' && r.url.endsWith('/api/v2/carrier-connections'));
-  expect(connect?.body).toEqual({ authId: 'MA_TEST123', authToken: 'secret_token_abcd' });
+  expect(connect?.body).toEqual({ provider: 'vobiz', authId: 'MA_TEST123', authToken: 'secret_token_abcd' });
 
   const connected = page.getByTestId('carrier-connected-panel');
   await expect(connected).toContainText('MA_****123');
@@ -71,6 +72,29 @@ test('connect your own carrier account, then choose a number (no buying, no KYC 
   await expect(page.getByRole('cell', { name: NUM })).toBeVisible();
   await expect(page.getByText('KYC Pending')).toHaveCount(0);
   await page.screenshot({ path: '../docs/proof/byoc/connected-1440.png', fullPage: true });
+});
+
+test('choosing Plivo shows its own steps and connects a Plivo account (balance in US dollars)', async ({ page }) => {
+  const plivoConn = { ...CONN, id: 'conn-p', provider: 'plivo', authIdMasked: 'MAX****Y12', balance: 25.5, balanceCurrency: 'USD' };
+  const seen = await openNumbers(page, { connectAs: plivoConn });
+  await expect(page.getByTestId('carrier-choice-vobiz')).toHaveAttribute('aria-checked', 'true', { timeout: 30_000 });
+  await page.getByTestId('carrier-choice-plivo').click();
+  await expect(page.getByTestId('carrier-choice-plivo')).toHaveAttribute('aria-checked', 'true');
+  const steps = page.getByTestId('carrier-setup-steps');
+  await expect(steps).toContainText('Create your Plivo account');
+  await expect(steps.getByRole('link', { name: /Open Plivo/ })).toHaveAttribute('href', 'https://www.plivo.com');
+  await expect(page.getByTestId('carrier-auth-id')).toHaveAttribute('placeholder', /^MAX/);
+  await page.screenshot({ path: '../docs/proof/byoc/connect-plivo-1440.png', fullPage: true });
+  await page.getByTestId('carrier-auth-id').fill('MAABCDEFGHIJ12345678');
+  await page.getByTestId('carrier-auth-token').fill('plivo_secret_token_9876');
+  await page.getByTestId('carrier-connect-submit').click();
+  await page.getByTestId('carrier-connected-dialog').getByRole('button', { name: 'OK' }).click({ timeout: 15_000 });
+  const connect = seen.find((r) => r.method === 'POST' && r.url.endsWith('/api/v2/carrier-connections'));
+  expect(connect?.body).toEqual({ provider: 'plivo', authId: 'MAABCDEFGHIJ12345678', authToken: 'plivo_secret_token_9876' });
+  const connected = page.getByTestId('carrier-connected-panel');
+  await expect(connected).toContainText('Plivo account');
+  await expect(connected).toContainText('balance USD 25.50');
+  await expect(connected).not.toContainText('Vobiz');
 });
 
 test('keys the carrier refuses show a plain message next to the form', async ({ page }) => {

@@ -217,7 +217,7 @@ async function main() {
       assert.strictEqual(apps[0].app_id, row.applicationId);
       assert.strictEqual(apps[0].answer_url, `${PUBLIC_URL}/api/v2/webhooks/vobiz/c/${row.id}/answer`);
       assert.strictEqual(apps[0].hangup_url, `${PUBLIC_URL}/api/v2/webhooks/vobiz/c/${row.id}/hangup`);
-      assert.deepStrictEqual(connectionWebhookUrls(row.id).answer, apps[0].answer_url);
+      assert.deepStrictEqual(connectionWebhookUrls(row.id, 'vobiz').answer, apps[0].answer_url);
       const g = await api(A, 'GET', '/');
       assert.strictEqual(g.body.data.connection.id, row.id);
       assert.strictEqual(g.body.data.managedNumbers, false, 'managed flow off by default');
@@ -337,7 +337,7 @@ async function main() {
       assert.strictEqual(bad.invalid, 1);
       const rowB = await prisma.carrierConnection.findFirst({ where: { id: connB.id } });
       assert.strictEqual(rowB.status, 'invalid_credentials');
-      assert.strictEqual(await CarrierConnectionService.getActiveCredentials(B), null, 'no calls with refused keys');
+      assert.strictEqual(await CarrierConnectionService.getActiveCredentials(B, 'vobiz'), null, 'no calls with refused keys');
     });
 
     await test('C14 inbound: a number whose connection is not active is refused politely', async () => {
