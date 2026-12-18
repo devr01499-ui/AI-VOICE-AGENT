@@ -6261,7 +6261,9 @@ export default function App() {
   }
 
   return (
-    <div className="bg-[#E5E3DC] text-[#121212] min-h-screen relative overflow-hidden font-sans selection:bg-[#121212] selection:text-[#E5E3DC]">
+    // Home uses overflow-clip: it clips the same way but is not a scroll box, so the home page's
+    // sticky scroll story can stick (overflow-hidden would stop it). Other pages keep overflow-hidden.
+    <div className={`bg-[#E5E3DC] text-[#121212] min-h-screen relative ${page === "home" ? "overflow-clip" : "overflow-hidden"} font-sans selection:bg-[#121212] selection:text-[#E5E3DC]`}>
       
       <style>{`
         @keyframes wave {
@@ -6322,7 +6324,7 @@ export default function App() {
         </motion.div>
       </AnimatePresence>
 
-      <Footer setPage={handleNavigate} hideCta={page === "home"} />
+      <Footer setPage={handleNavigate} hideCta={page === "home"} dark={page === "home"} />
       {/* Website assistant: public pages only (the logged-out /dashboard sign-in screen is excluded). */}
       {(page as string) !== "dashboard" && (
         <SiteChatMount

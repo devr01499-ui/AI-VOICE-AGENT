@@ -30,6 +30,11 @@ export default function Navbar({ page, setPage, session }: NavbarProps) {
     setScrolled(v > 30);
   });
 
+  // The home page is dark: there the bar starts see-through over the hero and turns to dark glass on scroll.
+  const dark = page === "home";
+  const linkText = dark ? "text-[13px]" : "text-xs font-mono";
+  const dim = dark ? "text-white/65 hover:text-white" : "text-[#5E5D57] hover:text-[#121212]";
+
   const navigate = (id: Page) => {
     setPage(id);
     setActiveDropdown(null);
@@ -48,7 +53,7 @@ export default function Navbar({ page, setPage, session }: NavbarProps) {
     <>
       {/* ── Main Navbar (EdgeSkool Wireframe Editorial Style) ────────────── */}
       <motion.nav
-        className="fixed top-0 left-0 right-0 z-50 bg-[#E5E3DC]/95 backdrop-blur-md border-b border-[#CBC8BE]"
+        className={`fixed top-0 left-0 right-0 z-50 transition-colors duration-300 ${dark ? (scrolled ? "bg-[#050807]/75 backdrop-blur-xl border-b border-white/[0.06]" : "bg-transparent border-b border-transparent") : "bg-[#E5E3DC]/95 backdrop-blur-md border-b border-[#CBC8BE]"}`}
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
@@ -60,8 +65,8 @@ export default function Navbar({ page, setPage, session }: NavbarProps) {
             className="flex items-center gap-2.5 group flex-shrink-0"
           >
             <img src="/logo-sm.webp" width={162} height={108} alt="Claritiy Voice" className="h-7 w-auto object-contain" />
-            <span className="font-semibold text-[15px] tracking-tight text-[#121212] font-mono">
-              Claritiy <span className="text-[#5E5D57]">Voice</span>
+            <span className={`text-[15px] ${dark ? "tracking-normal " : "tracking-tight "}${dark ? "font-medium text-white font-['Clash_Display',Inter,sans-serif]!" : "font-semibold text-[#121212] font-mono"}`}>
+              Claritiy <span className={dark ? "font-['Clash_Display',Inter,sans-serif]! text-white/55" : "text-[#5E5D57]"}>Voice</span>
             </span>
           </button>
 
@@ -69,25 +74,25 @@ export default function Navbar({ page, setPage, session }: NavbarProps) {
           <div className="hidden lg:flex items-center gap-2">
             {/* How It Works */}
             <button onClick={() => navigate("how-it-works")}
-              className={`px-3 py-1.5 text-xs font-mono transition-colors ${page === "how-it-works" ? "text-[#121212] font-bold border-b border-[#121212]" : "text-[#5E5D57] hover:text-[#121212]"}`}>
+              className={`px-3 py-1.5 ${linkText} transition-colors ${page === "how-it-works" ? "text-[#121212] font-bold border-b border-[#121212]" : dim}`}>
               How It Works
             </button>
 
             {/* Solutions */}
             <button onClick={() => navigate("solutions")}
-              className={`px-3 py-1.5 text-xs font-mono transition-colors ${page === "solutions" ? "text-[#121212] font-bold border-b border-[#121212]" : "text-[#5E5D57] hover:text-[#121212]"}`}>
+              className={`px-3 py-1.5 ${linkText} transition-colors ${page === "solutions" ? "text-[#121212] font-bold border-b border-[#121212]" : dim}`}>
               Solutions
             </button>
 
             {/* Voices */}
             <button onClick={() => navigate("voices")}
-              className={`px-3 py-1.5 text-xs font-mono transition-colors ${page === "voices" ? "text-[#121212] font-bold border-b border-[#121212]" : "text-[#5E5D57] hover:text-[#121212]"}`}>
+              className={`px-3 py-1.5 ${linkText} transition-colors ${page === "voices" ? "text-[#121212] font-bold border-b border-[#121212]" : dim}`}>
               Voices
             </button>
 
             {/* Pricing */}
             <button onClick={() => navigate("pricing")}
-              className={`px-3 py-1.5 text-xs font-mono transition-colors ${page === "pricing" ? "text-[#121212] font-bold border-b border-[#121212]" : "text-[#5E5D57] hover:text-[#121212]"}`}>
+              className={`px-3 py-1.5 ${linkText} transition-colors ${page === "pricing" ? "text-[#121212] font-bold border-b border-[#121212]" : dim}`}>
               Pricing
             </button>
 
@@ -95,7 +100,7 @@ export default function Navbar({ page, setPage, session }: NavbarProps) {
             <div className="relative"
               onMouseEnter={() => setActiveDropdown("resources")}
               onMouseLeave={() => setActiveDropdown(null)}>
-              <button className={`flex items-center gap-1 px-3 py-1.5 text-xs font-mono transition-colors ${activeDropdown === "resources" || page === "blog" || page === "docs" || page === "guide" || page === "faq" ? "text-[#121212] font-bold border-b border-[#121212]" : "text-[#5E5D57] hover:text-[#121212]"}`}>
+              <button className={`flex items-center gap-1 px-3 py-1.5 ${linkText} transition-colors ${activeDropdown === "resources" || page === "blog" || page === "docs" || page === "guide" || page === "faq" ? (dark ? "text-white" : "text-[#121212] font-bold border-b border-[#121212]") : dim}`}>
                 Resources <ChevronDown className="w-3 h-3" />
               </button>
               <AnimatePresence>
@@ -132,18 +137,18 @@ export default function Navbar({ page, setPage, session }: NavbarProps) {
           <div className="hidden md:flex items-center gap-2.5">
             {session ? (
               <button onClick={() => navigate("dashboard")}
-                className="bg-[#121212] text-white hover:bg-neutral-800 rounded-[2px] px-4 py-1.5 text-xs font-mono uppercase tracking-wider flex items-center gap-2 transition-colors">
+                className={dark ? "bg-white text-[#04110B] hover:bg-[#ECFDF5] rounded-full px-4 py-2 text-[13px] font-medium flex items-center gap-2 transition-colors" : "bg-[#121212] text-white hover:bg-neutral-800 rounded-[2px] px-4 py-1.5 text-xs font-mono uppercase tracking-wider flex items-center gap-2 transition-colors"}>
                 Go to Dashboard
                 <ArrowRight className="w-3 h-3" />
               </button>
             ) : (
               <>
                 <button onClick={() => navigate("how-it-works")}
-                  className="border border-[#9C998F] text-[#121212] bg-transparent hover:border-[#121212] hover:bg-black/5 rounded-[2px] px-3.5 py-1.5 text-xs font-mono tracking-wider transition-colors">
+                  className={dark ? "rounded-full px-4 py-2 text-[13px] text-white/80 hover:text-white hover:bg-white/[0.06] transition-colors" : "border border-[#9C998F] text-[#121212] bg-transparent hover:border-[#121212] hover:bg-black/5 rounded-[2px] px-3.5 py-1.5 text-xs font-mono tracking-wider transition-colors"}>
                   How It Works
                 </button>
                 <button onClick={joinNow}
-                  className="bg-[#121212] text-white hover:bg-neutral-800 rounded-[2px] px-4 py-1.5 text-xs font-mono tracking-wider flex items-center gap-2 transition-colors">
+                  className={dark ? "bg-white text-[#04110B] hover:bg-[#ECFDF5] rounded-full px-4 py-2 text-[13px] font-medium flex items-center gap-2 transition-colors" : "bg-[#121212] text-white hover:bg-neutral-800 rounded-[2px] px-4 py-1.5 text-xs font-mono tracking-wider flex items-center gap-2 transition-colors"}>
                   Join Now
                 </button>
               </>
@@ -151,11 +156,11 @@ export default function Navbar({ page, setPage, session }: NavbarProps) {
           </div>
 
           {/* Mobile hamburger */}
-          <button className="md:hidden p-2 rounded-xl hover:bg-black/5 transition-colors" onClick={() => setMenuOpen(!menuOpen)}>
+          <button aria-label={menuOpen ? "Close menu" : "Open menu"} className={`md:hidden p-2 rounded-xl transition-colors ${dark ? "hover:bg-white/10" : "hover:bg-black/5"}`} onClick={() => setMenuOpen(!menuOpen)}>
             <AnimatePresence mode="wait">
               {menuOpen
-                ? <motion.div key="x" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ duration: 0.15 }}><X className="w-5 h-5 text-[#0D1117]" /></motion.div>
-                : <motion.div key="m" initial={{ rotate: 90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: -90, opacity: 0 }} transition={{ duration: 0.15 }}><Menu className="w-5 h-5 text-[#0D1117]" /></motion.div>
+                ? <motion.div key="x" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ duration: 0.15 }}><X className={`w-5 h-5 ${dark ? "text-white" : "text-[#0D1117]"}`} /></motion.div>
+                : <motion.div key="m" initial={{ rotate: 90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: -90, opacity: 0 }} transition={{ duration: 0.15 }}><Menu className={`w-5 h-5 ${dark ? "text-white" : "text-[#0D1117]"}`} /></motion.div>
               }
             </AnimatePresence>
           </button>
