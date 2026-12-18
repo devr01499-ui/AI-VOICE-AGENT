@@ -30,7 +30,7 @@ const FAQS: FAQItem[] = [
   {
     category: "Getting Started",
     q: "How long does it take to set up an AI calling agent?",
-    a: "Most teams have a working agent the same day. Pick one of 17 templates (clinic receptionist, COD confirmation, EMI reminder and more), adjust the instructions, upload your documents and test it in the browser. Real calls start once your plan, KYC and +91 number are in place; KYC usually takes the longest.",
+    a: "Most teams have a working agent the same day. Pick one of 17 templates (clinic receptionist, COD confirmation, EMI reminder and more), adjust the instructions, upload your documents and test it in the browser. Real calls start once you have a plan and have connected your carrier account with its +91 number; the carrier's KYC usually takes the longest.",
   },
   {
     category: "Getting Started",
@@ -80,7 +80,7 @@ const FAQS: FAQItem[] = [
   {
     category: "Pricing & Plans",
     q: "How much does Claritiy Voice cost?",
-    a: "Plans are one-time minute packs valid 30 days: Startup ₹3,799 for 750 minutes, Growth ₹10,799 for 2,865 minutes and Enterprise ₹30,799 for 10,000 minutes. Each includes one local +91 number after KYC. Speech, AI and telephony are all in the minute price, and there is no subscription or overage.",
+    a: "Plans are one-time minute packs valid 30 days: Startup ₹3,799 for 750 minutes, Growth ₹10,799 for 2,865 minutes and Enterprise ₹30,799 for 10,000 minutes. Speech and AI are in the minute price, and there is no subscription or overage. You use your own +91 number from your carrier account, which bills its call charges and number rental directly.",
   },
   {
     category: "Pricing & Plans",
@@ -90,12 +90,12 @@ const FAQS: FAQItem[] = [
   {
     category: "Pricing & Plans",
     q: "What happens when my plan ends?",
-    a: "A plan ends when its minutes are used up or after 30 days, whichever comes first. Calls stop until you buy another plan. Your +91 number is kept for 5 days after the plan ends, so renew within that time to keep it.",
+    a: "A plan ends when its minutes are used up or after 30 days, whichever comes first. Calls stop until you buy another plan. Your +91 number stays on your own carrier account; we never release it.",
   },
   {
     category: "Compliance & Data",
-    q: "Why do I need KYC to get a phone number?",
-    a: "Indian telecom rules require a verified identity before a business number can place calls. Individuals verify their PAN and complete Aadhaar verification through DigiLocker; companies verify a company PAN and GST certificate. It is all done in Settings, KYC & Compliance.",
+    q: "Who does the KYC for my phone number?",
+    a: "Your carrier. Indian telecom rules require a verified identity before a business number can place calls, so the carrier where you open your account checks your documents before it gives you a +91 number. Claritiy Voice does not collect KYC documents.",
   },
   {
     category: "Compliance & Data",
@@ -125,7 +125,7 @@ const FAQS: FAQItem[] = [
   {
     category: "Integrations",
     q: "Can I use my own phone carrier or SIP trunk?",
-    a: "Not yet. Every paid plan includes one local Indian (+91) business number on our integrated carrier network, set up in the dashboard after KYC. Bring-your-own carrier and SIP trunk connections are not available at the moment.",
+    a: "Yes, you connect your own carrier account. You open an account with a supported carrier (the Phone Numbers page names it and links to it), finish its KYC, rent a +91 number there, then paste its API keys in Phone Numbers. Other carriers and SIP trunks are not supported yet.",
   },
 ];
 

@@ -48,6 +48,13 @@ export interface PlatformSwitches {
    * already has keep working either way. Owner 2026-12-12: "let users use Vobiz only for now".
    */
   businessCarrierNumbers: boolean;
+  /**
+   * Claritiy buys numbers and runs KYC on its own carrier account (the old managed flow). Off
+   * (default, owner 2026-12-18): customers connect their OWN carrier account instead (bring your
+   * own carrier); the server refuses new managed purchases, claims and KYC starts. Numbers that
+   * already exist keep working. The code is kept so the flow can be switched back on.
+   */
+  managedNumbers: boolean;
 }
 
 export interface PlanOverride {
@@ -66,7 +73,10 @@ export const DEFAULT_SWITCHES: Readonly<PlatformSwitches> = Object.freeze({
   outboundCallingPaused: false,
   outboundPausedMessage: 'Outgoing calls are paused for maintenance. Please try again shortly.',
   businessCarrierNumbers: false,
+  managedNumbers: false,
 });
+
+export const MANAGED_NUMBERS_OFF_MESSAGE = 'Numbers are now connected from your own carrier account. Open Phone Numbers and choose "Connect your carrier account".';
 
 export const BUSINESS_CARRIER_PAUSED_MESSAGE = 'Business carrier numbers are not available right now. Please choose a number on our standard network.';
 
@@ -145,7 +155,7 @@ export function validateSwitchesInput(input: any, current: PlatformSwitches): Va
   const src = input && typeof input === 'object' ? input : {};
   const errors: string[] = [];
   const next: PlatformSwitches = JSON.parse(JSON.stringify(current));
-  const bool = (name: 'signupsPaused' | 'outboundCallingPaused' | 'businessCarrierNumbers') => {
+  const bool = (name: 'signupsPaused' | 'outboundCallingPaused' | 'businessCarrierNumbers' | 'managedNumbers') => {
     if (src[name] === undefined) return;
     if (typeof src[name] !== 'boolean') errors.push(`${name} must be true or false.`);
     else next[name] = src[name];
@@ -158,6 +168,7 @@ export function validateSwitchesInput(input: any, current: PlatformSwitches): Va
   bool('signupsPaused');
   bool('outboundCallingPaused');
   bool('businessCarrierNumbers');
+  bool('managedNumbers');
   text('signupsPausedMessage', 300);
   text('outboundPausedMessage', 300);
   if (src.maintenanceBanner !== undefined) {
@@ -379,6 +390,7 @@ export class PlatformConfigService {
       callingPaused: s.outboundCallingPaused,
       callingPausedMessage: s.outboundCallingPaused ? s.outboundPausedMessage : null,
       businessCarrierNumbers: s.businessCarrierNumbers,
+      managedNumbers: s.managedNumbers,
     };
   }
 
@@ -477,6 +489,15 @@ export class PlatformConfigService {
       }
     );
     return check;
+  }
+
+  /**
+   * Tests only: run with some switches changed without writing them to the database (e.g. the old
+   * managed-number flow, off by default, for the suites that cover it). Counts as loaded.
+   */
+  static overrideSwitchesForTests(partial: Partial<PlatformSwitches>): void {
+    switches = { ...switches, ...JSON.parse(JSON.stringify(partial)) };
+    loadedOnce = true;
   }
 
   /** Tests only: forget the loaded state (next ensureLoaded() reads the database again). */

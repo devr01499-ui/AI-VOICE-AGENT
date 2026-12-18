@@ -504,7 +504,7 @@ export default function AiVoiceAgentSoftware({ setPage }: PageProps) {
               </div>
               <div className="flex items-center gap-2.5">
                 <CheckCircle2 className="w-4 h-4 text-[#121212]" />
-                <span>No servers or phone lines to manage: your +91 number is included</span>
+                <span>No servers to manage: connect the +91 number on your own carrier account</span>
               </div>
             </div>
           </div>

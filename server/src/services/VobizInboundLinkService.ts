@@ -139,6 +139,7 @@ export async function linkPendingVobizNumbers(limit = 20): Promise<{ checked: nu
   const rows = await prisma.phoneNumber.findMany({
     where: {
       telephonyProvider: 'vobiz',
+      source: 'managed', // numbers on a customer's own account are attached by CarrierConnectionService
       inboundLinkedAt: null,
       status: { in: ['active', 'activation_pending'] },
       user: { is: { accountType: { not: 'admin' }, email: { not: ADMIN_EMAIL } } },

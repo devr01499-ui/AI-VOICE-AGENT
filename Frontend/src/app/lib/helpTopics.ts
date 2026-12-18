@@ -534,7 +534,27 @@ const FLOW_TOPICS = {
   },
 } satisfies Record<string, HelpTopic>;
 
-export const HELP_TOPICS = { ...PROMPT_TOPICS, ...FLOW_TOPICS };
+const NUMBER_TOPICS = {
+  'numbers.connect': {
+    title: 'Connecting your phone number',
+    summary: 'Your phone number lives on your own carrier account. You connect that account once, then choose which of its numbers your AI agents answer and call from.',
+    steps: [
+      'Open an account with the carrier, finish its online KYC and add balance.',
+      'Rent a +91 number with voice turned on in the carrier console.',
+      'Copy the Auth ID and Auth Token from the carrier console and paste them here. Claritiy checks them with the carrier before saving.',
+      'Press Refresh to see the numbers on your account, pick the agent, then press Use this number.',
+      'Place a test call from the Call button in the numbers list.',
+    ],
+    tips: [
+      'The carrier bills you directly for the number and call charges; Claritiy bills only your AI minutes.',
+      'Safest: create a sub-account in the carrier console and connect that, so Claritiy only sees that sub-account.',
+      'If you change the token at the carrier, paste the new one here with Update token, or calls pause.',
+      'Stop using or Disconnect never gives your number back to the carrier: it stays yours.',
+    ],
+  },
+} satisfies Record<string, HelpTopic>;
+
+export const HELP_TOPICS = { ...PROMPT_TOPICS, ...FLOW_TOPICS, ...NUMBER_TOPICS };
 export type HelpTopicId = keyof typeof HELP_TOPICS;
 
 /** Help topic for the step type selected on the flow canvas. */

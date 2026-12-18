@@ -87,6 +87,7 @@ async function main() {
   process.env.VOBIZ_AUTH_TOKEN = 'test_only_master_token';
   process.env.FRONTEND_URL = 'https://www.claritiy.com';
   const { prisma } = require('../dist/lib/prisma');
+  require('../dist/services/PlatformConfigService').PlatformConfigService.overrideSwitchesForTests({ managedNumbers: true }); // covers the managed-number flow (admin switch, off by default since 2026-12-18)
   const { env } = require('../dist/config/env');
   env.FRONTEND_URL = 'https://www.claritiy.com';
   const { VobizSubAccountService } = require('../dist/services/VobizSubAccountService');

@@ -14,6 +14,7 @@ process.env.NODE_ENV = 'development';
 delete process.env.RESEND_API_KEY;
 
 const { prisma } = require('../dist/lib/prisma');
+require('../dist/services/PlatformConfigService').PlatformConfigService.overrideSwitchesForTests({ managedNumbers: true }); // covers the managed-number flow (admin switch, off by default since 2026-12-18)
 const { supabaseClient } = require('../dist/utils/supabase');
 const billingRouter = require('../dist/routes/billing').default || require('../dist/routes/billing');
 const numbersRouter = require('../dist/routes/numbers').default || require('../dist/routes/numbers');

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { loginAsTestUser, stubBackend, ok } from './helpers/dashboard';
+import { loginAsTestUser, stubBackend, ok, managedNumbersOn } from './helpers/dashboard';
 
 /**
  * Number prices (owner 2026-12-12). Everyone sees each number's monthly rate and setup fee, marked as
@@ -18,6 +18,7 @@ async function openPicker(page: Page, items: unknown[], viewport = { width: 1440
   await page.setViewportSize(viewport);
   await loginAsTestUser(page);
   await stubBackend(page, {
+    ...managedNumbersOn, // the number picker belongs to the managed-number flow (admin switch, off by default)
     '/api/v2/numbers/search': (route) => ok(route, { results: items, total: items.length, hasMore: false }),
     '/api/v2/numbers/status': (route) => ok(route, { numberLocked: false, number: null }),
     '/api/v2/kyc/status': (route) => ok(route, { isVerified: true, kycStatus: 'verified' }),

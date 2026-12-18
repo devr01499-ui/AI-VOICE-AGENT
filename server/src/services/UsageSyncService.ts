@@ -28,6 +28,13 @@ export class UsageSyncService {
       throw new AppError(404, 'NOT_FOUND', 'Phone number not found or not owned by user');
     }
 
+    // The customer's own number (bring your own carrier): detach it from Claritiy, never release it.
+    if (phoneNumber.source === 'byoc') {
+      const { CarrierConnectionService } = await import('./byoc/CarrierConnectionService');
+      await CarrierConnectionService.unlinkNumber(userId, phoneNumber.id);
+      return { released: true };
+    }
+
     let outcome: ReleaseOutcome = await releaseCarrierNumber(phoneNumber);
     // Local development and tests run without carrier keys: nothing is rented there to release.
     if (outcome.result === 'failed' && /not configured|no_credentials/.test(outcome.detail) && env.NODE_ENV !== 'production') {

@@ -3,7 +3,7 @@
 // Do not edit by hand: change the website text, then run `node scripts/gen_site_knowledge.js` in server/.
 import type { SiteKnowledgeChunk } from '../services/siteChat/types';
 
-export const SITE_KNOWLEDGE_VERSION = '219de76e67b40a0d';
+export const SITE_KNOWLEDGE_VERSION = '542e6c38effd8104';
 
 export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
  {
@@ -22,7 +22,7 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
   "id": "faq-3",
   "title": "How long does it take to set up an AI calling agent?",
   "url": "/faq",
-  "text": "How long does it take to set up an AI calling agent? Most teams have a working agent the same day. Pick one of 17 templates (clinic receptionist, COD confirmation, EMI reminder and more), adjust the instructions, upload your documents and test it in the browser. Real calls start once your plan, KYC and +91 number are in place; KYC usually takes the longest."
+  "text": "How long does it take to set up an AI calling agent? Most teams have a working agent the same day. Pick one of 17 templates (clinic receptionist, COD confirmation, EMI reminder and more), adjust the instructions, upload your documents and test it in the browser. Real calls start once you have a plan and have connected your carrier account with its +91 number; the carrier's KYC usually takes the longest."
  },
  {
   "id": "faq-4",
@@ -82,7 +82,7 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
   "id": "faq-13",
   "title": "How much does Claritiy Voice cost?",
   "url": "/faq",
-  "text": "How much does Claritiy Voice cost? Plans are one-time minute packs valid 30 days: Startup ₹3,799 for 750 minutes, Growth ₹10,799 for 2,865 minutes and Enterprise ₹30,799 for 10,000 minutes. Each includes one local +91 number after KYC. Speech, AI and telephony are all in the minute price, and there is no subscription or overage."
+  "text": "How much does Claritiy Voice cost? Plans are one-time minute packs valid 30 days: Startup ₹3,799 for 750 minutes, Growth ₹10,799 for 2,865 minutes and Enterprise ₹30,799 for 10,000 minutes. Speech and AI are in the minute price, and there is no subscription or overage. You use your own +91 number from your carrier account, which bills its call charges and number rental directly."
  },
  {
   "id": "faq-14",
@@ -94,13 +94,13 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
   "id": "faq-15",
   "title": "What happens when my plan ends?",
   "url": "/faq",
-  "text": "What happens when my plan ends? A plan ends when its minutes are used up or after 30 days, whichever comes first. Calls stop until you buy another plan. Your +91 number is kept for 5 days after the plan ends, so renew within that time to keep it."
+  "text": "What happens when my plan ends? A plan ends when its minutes are used up or after 30 days, whichever comes first. Calls stop until you buy another plan. Your +91 number stays on your own carrier account; we never release it."
  },
  {
   "id": "faq-16",
-  "title": "Why do I need KYC to get a phone number?",
+  "title": "Who does the KYC for my phone number?",
   "url": "/faq",
-  "text": "Why do I need KYC to get a phone number? Indian telecom rules require a verified identity before a business number can place calls. Individuals verify their PAN and complete Aadhaar verification through DigiLocker; companies verify a company PAN and GST certificate. It is all done in Settings, KYC & Compliance."
+  "text": "Who does the KYC for my phone number? Your carrier. Indian telecom rules require a verified identity before a business number can place calls, so the carrier where you open your account checks your documents before it gives you a +91 number. Claritiy Voice does not collect KYC documents."
  },
  {
   "id": "faq-17",
@@ -136,7 +136,7 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
   "id": "faq-22",
   "title": "Can I use my own phone carrier or SIP trunk?",
   "url": "/faq",
-  "text": "Can I use my own phone carrier or SIP trunk? Not yet. Every paid plan includes one local Indian (+91) business number on our integrated carrier network, set up in the dashboard after KYC. Bring-your-own carrier and SIP trunk connections are not available at the moment."
+  "text": "Can I use my own phone carrier or SIP trunk? Yes, you connect your own carrier account. You open an account with a supported carrier (the Phone Numbers page names it and links to it), finish its KYC, rent a +91 number there, then paste its API keys in Phone Numbers. Other carriers and SIP trunks are not supported yet."
  },
  {
   "id": "guide-intro",
@@ -148,7 +148,7 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
   "id": "guide-quickstart",
   "title": "Your first live AI call in seven steps",
   "url": "/guide",
-  "text": "Your first live AI call in seven steps Most people get from sign-up to a working test call in under an hour. Here is the short version; each step links to the detailed section below. Create your free account Sign up with your email or with Google. We ask for your name, work email and an Indian mobile number, and we send a link to confirm your email. agents Create an agent Open Agents and click Create an Agent. Start from one of 17 ready templates (clinic receptionist, COD confirmation, EMI reminder and more) or from a blank page. agents Write and test the prompt Describe how the agent should behave in plain words. Chat with it in Test LLM straight away; once you have a plan, Prompt Coach can tighten the prompt and Test Lab can run practice callers against it. agent-editor Give it your business knowledge Upload your FAQ, price list or policies in Knowledge Base and link them to the agent, so it answers from your documents instead of guessing. knowledge-base Choose a plan, complete KYC and get your number Buy a plan in Billing ({lowestPlan}). Complete KYC in Settings, then pick your local +91 number in Phone Numbers. One number is included with every plan. phone-numbers Connect the number to your agent In Calling Config, choose which agent answers inbound calls and which one places outbound calls, then press Test Call. calling-config Watch the results"
+  "text": "Your first live AI call in seven steps Most people get from sign-up to a working test call in under an hour. Here is the short version; each step links to the detailed section below. Create your free account Sign up with your email or with Google. We ask for your name, work email and an Indian mobile number, and we send a link to confirm your email. agents Create an agent Open Agents and click Create an Agent. Start from one of 17 ready templates (clinic receptionist, COD confirmation, EMI reminder and more) or from a blank page. agents Write and test the prompt Describe how the agent should behave in plain words. Chat with it in Test LLM straight away; once you have a plan, Prompt Coach can tighten the prompt and Test Lab can run practice callers against it. agent-editor Give it your business knowledge Upload your FAQ, price list or policies in Knowledge Base and link them to the agent, so it answers from your documents instead of guessing. knowledge-base Choose a plan and connect your number Buy a plan in Billing ({lowestPlan}). Then open Phone Numbers, connect your carrier account (its KYC and number rental happen on the carrier side) and choose the +91 number to use. phone-numbers Connect the number to your agent In Calling Config, choose which agent answers inbound calls and which one places outbound calls, then press Test Call. calling-config Watch the results"
  },
  {
   "id": "guide-quickstart#2",
@@ -194,9 +194,9 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
  },
  {
   "id": "guide-phone-numbers",
-  "title": "Phone Numbers and KYC: get your +91 business number",
+  "title": "Phone Numbers: connect your carrier account and +91 number",
   "url": "/guide",
-  "text": "Phone Numbers and KYC: get your +91 business number Sidebar → Deploy → Phone Numbers, and Settings → KYC & Compliance Every plan includes one local Indian (+91) number. Indian telecom rules require identity verification before a business number can make calls, so KYC comes first. Buy a plan in Billing. Open Settings → KYC & Compliance. Individuals and sole proprietors verify their PAN and complete Aadhaar verification through DigiLocker; companies verify a company PAN and upload their GST certificate. When the documents show as verified, open Phone Numbers and click Buy number to choose your number. Assign an agent to the number here or in Calling Config. Outbound calls stay blocked until KYC is verified. The KYC page tells you exactly which document is still pending. A plan lasts {validity} days, or until its minutes run out. Your number is kept for {grace} days after the plan ends, so renew within that time to keep it."
+  "text": "Phone Numbers: connect your carrier account and +91 number Sidebar → Deploy → Phone Numbers Your +91 number lives on your own carrier account. Indian telecom rules require identity verification before a business number can make calls, so the carrier checks your KYC before it gives you a number. Buy a plan in Billing. Open an account with the supported carrier named on the Phone Numbers page, finish its online KYC, add balance and rent a +91 number there. In the carrier's console, copy the Auth ID and Auth Token, then paste them in Phone Numbers and click Connect. Pick the number from the list, choose the agent that answers it and click Use this number. You can change agents later in Calling Config. Your carrier bills call charges and number rental from its own balance. Keep it topped up: the dashboard warns you when it runs low. A plan lasts {validity} days, or until its minutes run out. Your number stays on your carrier account either way; we never release it."
  },
  {
   "id": "guide-calling-config",
@@ -262,7 +262,7 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
   "id": "guide-billing",
   "title": "Billing: plans and minutes",
   "url": "/guide",
-  "text": "Billing: plans and minutes Sidebar → System → Billing Plans are one-time minute packs. There is no subscription to cancel and no per-minute overage. Compare the plans: {plans}. Click the plan you want and pay securely through Razorpay. Your minutes are added as soon as the payment is confirmed. GST is shown on your invoice. Every plan includes speech, AI and telephony in the minute price; nothing is billed separately. When your minutes or validity run low, the dashboard tells you, so a campaign never stops by surprise."
+  "text": "Billing: plans and minutes Sidebar → System → Billing Plans are one-time minute packs. There is no subscription to cancel and no per-minute overage. Compare the plans: {plans}. Click the plan you want and pay securely through Razorpay. Your minutes are added as soon as the payment is confirmed. GST is shown on your invoice. Every plan includes speech and AI in the minute price. Your own carrier account bills its call charges and number rental directly. When your minutes or validity run low, the dashboard tells you, so a campaign never stops by surprise."
  },
  {
   "id": "guide-settings",
@@ -296,9 +296,9 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
  },
  {
   "id": "guide-faq-5",
-  "title": "Why do I need KYC?",
+  "title": "Who does the KYC for my number?",
   "url": "/guide",
-  "text": "Why do I need KYC? Indian telecom rules require a verified identity before a business number can place calls. You verify PAN and Aadhaar (through DigiLocker), or a company PAN and GST certificate, in Settings → KYC & Compliance."
+  "text": "Who does the KYC for my number? Your carrier. Indian telecom rules require a verified identity before a business number can place calls, so the carrier where you open your account checks your documents before it gives you a +91 number. Claritiy Voice does not collect KYC documents."
  },
  {
   "id": "guide-faq-6",
@@ -358,19 +358,19 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
   "id": "page-blog/ai-voice-agent-cost-india",
   "title": "blog/ai-voice-agent-cost-india",
   "url": "/blog/ai-voice-agent-cost-india",
-  "text": "At Claritiy Voice an AI voice agent costs {perMinuteRange} per minute, depending on the plan, with speech, AI and telephony included. Plans are one-time minute packs ({plans}), each valid {validity} days with a local +91 number after KYC. Each answered call uses its started minutes, and calls that are never answered cost nothing. What you pay for in an AI phone call Every AI phone call has three parts: the phone line (telephony), the AI that listens, understands and speaks, and the platform that runs your agent, its knowledge base and its reports. Some services price these parts separately, so the per-minute rate on the page is not what you end up paying. Claritiy Voice puts all three into one minute price, with no subscription, no overage and no separate AI or speech fees. Plans and the effective price per minute Every plan includes one local +91 number after KYC, the knowledge base, Google Calendar booking, batch campaigns, webhooks and the REST API. Each plan runs one call at a time for now. How minutes are counted Each answered call uses its started minutes, with a minimum of one minute: a 1 minute 35 second call uses 2 minutes. Calls that are never answered use nothing, so busy numbers and retries in a campaign do not eat into your minutes. Estimate how many minutes you need Multiply the answered calls you expect in a month by the minutes each one uses. Three examples:"
+  "text": "At Claritiy Voice an AI voice agent costs {perMinuteRange} per minute, depending on the plan, with speech and AI included. Plans are one-time minute packs ({plans}), each valid {validity} days; you use your own +91 number from your carrier account, which bills its call charges directly. Each answered call uses its started minutes, and calls that are never answered cost nothing. What you pay for in an AI phone call Every AI phone call has three parts: the phone line (telephony), the AI that listens, understands and speaks, and the platform that runs your agent, its knowledge base and its reports. Some services price these parts separately, so the per-minute rate on the page is not what you end up paying. Claritiy Voice puts all three into one minute price, with no subscription, no overage and no separate AI or speech fees. Plans and the effective price per minute Every plan includes the knowledge base, Google Calendar booking, batch campaigns, webhooks and the REST API. Each plan runs one call at a time for now. How minutes are counted Each answered call uses its started minutes, with a minimum of one minute: a 1 minute 35 second call uses 2 minutes. Calls that are never answered use nothing, so busy numbers and retries in a campaign do not eat into your minutes. Estimate how many minutes you need"
  },
  {
   "id": "page-blog/ai-voice-agent-cost-india#2",
   "title": "blog/ai-voice-agent-cost-india",
   "url": "/blog/ai-voice-agent-cost-india",
-  "text": "COD confirmation: a short confirmation call usually uses one minute, so 600 answered confirmations a month use about 600 minutes. Clinic receptionist: if a booking call takes 2 to 3 minutes, 400 calls a month use 800 to 1,200 minutes. EMI reminders: if a reminder takes about 2 minutes and 7 in 10 borrowers answer, a list of 1,000 uses about 1,400 minutes. Plans are valid {validity} days, so choose the plan whose minutes cover a month of calls. You can see the minutes left at any time in the dashboard. Costs outside the minute price WhatsApp messages that your agent sends from your own WhatsApp Business number are billed by Meta to your business directly. Your own tools, such as a CRM you connect through webhooks, keep their own pricing. What it costs to try Nothing. Creating an account and building agents is free, and you can chat with your agent in the browser before you pay. Real phone calls start when you buy a plan and your KYC and +91 number are in place. Is there a monthly subscription? No. Plans are one-time minute packs valid {validity} days. When the minutes are used up or the {validity} days pass, whichever comes first, calls stop until you buy another plan. What happens to my number when a plan ends? Your +91 number is kept for {grace} days after the plan ends, so renew within that time to keep it. Do unanswered or failed calls use minutes?"
+  "text": "Multiply the answered calls you expect in a month by the minutes each one uses. Three examples: COD confirmation: a short confirmation call usually uses one minute, so 600 answered confirmations a month use about 600 minutes. Clinic receptionist: if a booking call takes 2 to 3 minutes, 400 calls a month use 800 to 1,200 minutes. EMI reminders: if a reminder takes about 2 minutes and 7 in 10 borrowers answer, a list of 1,000 uses about 1,400 minutes. Plans are valid {validity} days, so choose the plan whose minutes cover a month of calls. You can see the minutes left at any time in the dashboard. Costs outside the minute price WhatsApp messages that your agent sends from your own WhatsApp Business number are billed by Meta to your business directly. Your own tools, such as a CRM you connect through webhooks, keep their own pricing. What it costs to try Nothing. Creating an account and building agents is free, and you can chat with your agent in the browser before you pay. Real phone calls start when you buy a plan and connect your carrier account with its +91 number. Is there a monthly subscription? No. Plans are one-time minute packs valid {validity} days. When the minutes are used up or the {validity} days pass, whichever comes first, calls stop until you buy another plan. What happens to my number when a plan ends?"
  },
  {
   "id": "page-blog/ai-voice-agent-cost-india#3",
   "title": "blog/ai-voice-agent-cost-india",
   "url": "/blog/ai-voice-agent-cost-india",
-  "text": "No. Only answered calls use minutes. Calls that are never answered use nothing. Are speech and AI charged separately? No. Speech, AI and telephony are all included in the minute price."
+  "text": "Nothing. Your +91 number stays on your own carrier account; we never release it. Calls resume when you buy another plan. Do unanswered or failed calls use minutes? No. Only answered calls use minutes. Calls that are never answered use nothing. Are speech and AI charged separately? No. Speech and AI are included in the minute price. Your carrier account bills its call charges and number rental directly."
  },
  {
   "id": "page-hindi-ai-voice-agent",
@@ -388,7 +388,7 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
   "id": "page-hindi-ai-voice-agent#3",
   "title": "Hindi · Hinglish · 5 more Indian languages",
   "url": "/hindi-ai-voice-agent",
-  "text": "Chat with the agent in the browser to check its answers. Real calls start once you buy a plan, complete KYC and get your +91 number. Pricing One-time minute plans valid {validity} days: {plans}. Each includes one local +91 number after KYC, and speech, AI and telephony are all in the minute price. Compare the plans. Can the agent speak only Hindi? Yes. Set the agent's language to Hindi and it holds the conversation in Hindi. With automatic detection it follows the caller instead, including when they switch between Hindi and English. Does it understand Hinglish? Yes. With automatic language detection the agent understands callers who mix Hindi and English in the same sentence and replies in the same style. Will callers know they are talking to an AI? You decide how your agent introduces itself in its instructions. We recommend that every agent says it is an AI assistant at the start of the call; for many uses, such as lending and telemarketing, the law expects it. Can I try it before paying? Yes. Creating an account and building agents costs nothing, and you can chat with your agent in the browser straight away. Real phone calls start when you buy a plan, {lowestPlan}."
+  "text": "Chat with the agent in the browser to check its answers. Real calls start once you buy a plan and connect your carrier account with its +91 number. Pricing One-time minute plans valid {validity} days: {plans}. Speech and AI are in the minute price, and you use your own +91 number from your carrier account. Compare the plans. Can the agent speak only Hindi? Yes. Set the agent's language to Hindi and it holds the conversation in Hindi. With automatic detection it follows the caller instead, including when they switch between Hindi and English. Does it understand Hinglish? Yes. With automatic language detection the agent understands callers who mix Hindi and English in the same sentence and replies in the same style. Will callers know they are talking to an AI? You decide how your agent introduces itself in its instructions. We recommend that every agent says it is an AI assistant at the start of the call; for many uses, such as lending and telemarketing, the law expects it. Can I try it before paying? Yes. Creating an account and building agents costs nothing, and you can chat with your agent in the browser straight away. Real phone calls start when you buy a plan, {lowestPlan}."
  },
  {
   "id": "page-ai-receptionist",
@@ -400,13 +400,13 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
   "id": "page-ai-receptionist#2",
   "title": "Inbound calls · Bookings · Messages · Transfers",
   "url": "/ai-receptionist",
-  "text": "Who uses an AI receptionist Clinics and hospitals: appointment booking, preparation instructions and day-before reminders. Real estate teams: answering property enquiries and booking site visits. Support teams and call centres: overflow at peak times and messages after hours. Salons, coaching centres and other service businesses: bookings and common questions while staff are busy. AI receptionist, IVR menu or voicemail? AI receptionist IVR menu Voicemail Understands what the caller says Yes, in Hindi, English and 5 more languages No, keypad options only Books an appointment during the call Yes, on Google Calendar Answers questions From your own documents Pre-recorded messages only Hands over to a person Transfers to your team's number Puts the caller in a queue Call-back only What you get after the call Outcome, summary and transcript A log of key presses A recording to listen to Set it up in an afternoon Create a free account and pick the closest template, for example Medical Clinic Receptionist. Add your business name, timings and the questions callers usually ask. Upload your price list or FAQ, and connect Google Calendar if you take bookings. Add a transfer step with your team's number for callers who need a person. Test it in the browser. Real calls start once you buy a plan, complete KYC and get your +91 number. Pricing"
+  "text": "Who uses an AI receptionist Clinics and hospitals: appointment booking, preparation instructions and day-before reminders. Real estate teams: answering property enquiries and booking site visits. Support teams and call centres: overflow at peak times and messages after hours. Salons, coaching centres and other service businesses: bookings and common questions while staff are busy. AI receptionist, IVR menu or voicemail? AI receptionist IVR menu Voicemail Understands what the caller says Yes, in Hindi, English and 5 more languages No, keypad options only Books an appointment during the call Yes, on Google Calendar Answers questions From your own documents Pre-recorded messages only Hands over to a person Transfers to your team's number Puts the caller in a queue Call-back only What you get after the call Outcome, summary and transcript A log of key presses A recording to listen to Set it up in an afternoon Create a free account and pick the closest template, for example Medical Clinic Receptionist. Add your business name, timings and the questions callers usually ask. Upload your price list or FAQ, and connect Google Calendar if you take bookings. Add a transfer step with your team's number for callers who need a person. Test it in the browser. Real calls start once you buy a plan and connect your carrier account with its +91 number. Pricing"
  },
  {
   "id": "page-ai-receptionist#3",
   "title": "Inbound calls · Bookings · Messages · Transfers",
   "url": "/ai-receptionist",
-  "text": "One-time minute plans valid {validity} days: {plans}. Each answered call uses its started minutes; calls that are never answered use nothing. See all plan details. Does it work on my existing phone number? Every paid plan includes one local Indian (+91) business number on our integrated carrier network, set up in the dashboard after KYC. Bring-your-own carrier and SIP trunk connections are not available at the moment. Can it answer two calls at the same time? Not yet. Every plan handles one call at a time per account for now, so every conversation gets full quality. What if nobody on my team answers a transfer? The caller hears a short message and you get a call-back notification, so nobody is left waiting. Are calls recorded? Only if you switch recording on for an agent; it is off by default. When it is on, callers hear a short notice at the start of the call, and recordings are deleted automatically after 90 days at the latest."
+  "text": "One-time minute plans valid {validity} days: {plans}. Each answered call uses its started minutes; calls that are never answered use nothing. See all plan details. Does it work on my existing phone number? You use a +91 number on your own carrier account. Open an account with a supported carrier (the Phone Numbers page names it), finish its KYC, rent a number or move yours there if the carrier supports it, then connect the account in Phone Numbers. Can it answer two calls at the same time? Not yet. Every plan handles one call at a time per account for now, so every conversation gets full quality. What if nobody on my team answers a transfer? The caller hears a short message and you get a call-back notification, so nobody is left waiting. Are calls recorded? Only if you switch recording on for an agent; it is off by default. When it is on, callers hear a short notice at the start of the call, and recordings are deleted automatically after 90 days at the latest."
  },
  {
   "id": "page-ai-telecaller",
@@ -436,7 +436,7 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
   "id": "page-conversational-ivr#2",
   "title": "No menus · No keypad · Natural conversation",
   "url": "/conversational-ivr",
-  "text": "Outcome, summary, extracted details and transcript Keep a person one step away An AI voice agent should not handle everything. Add a transfer step so callers who ask for a person, want a refund or have a complaint reach your team. The agent tells the caller it is connecting them, and the call rings your team with your Claritiy number as caller ID. If nobody answers, the caller hears a short message and you get a call-back notification. Moving from an IVR to an AI voice agent List the reasons people call you today. Your current IVR options are a good starting list. Pick the closest of 17 templates and write one instruction per reason: what to answer, what to collect and when to transfer. Upload the documents your IVR messages read out, such as timings, prices and policies. Test the agent in the browser, then go live on your Claritiy +91 number once your plan and KYC are in place. Pricing One-time minute plans valid {validity} days: {plans}. Speech, AI and telephony are all in the minute price, with no subscription. See the plans. Does it connect to my current IVR or phone system? Calls run on the local +91 business number included with your plan, set up in the dashboard after KYC. Bring-your-own carrier and SIP trunk connections are not available at the moment. Can callers still reach a person?"
+  "text": "Outcome, summary, extracted details and transcript Keep a person one step away An AI voice agent should not handle everything. Add a transfer step so callers who ask for a person, want a refund or have a complaint reach your team. The agent tells the caller it is connecting them, and the call rings your team with your Claritiy number as caller ID. If nobody answers, the caller hears a short message and you get a call-back notification. Moving from an IVR to an AI voice agent List the reasons people call you today. Your current IVR options are a good starting list. Pick the closest of 17 templates and write one instruction per reason: what to answer, what to collect and when to transfer. Upload the documents your IVR messages read out, such as timings, prices and policies. Test the agent in the browser, then go live on your own +91 number once your plan and carrier account are connected. Pricing One-time minute plans valid {validity} days: {plans}. Speech and AI are in the minute price, with no subscription; your carrier bills its call charges. See the plans. Does it connect to my current IVR or phone system? Calls run on a +91 number on your own carrier account, connected in Phone Numbers. One carrier is supported today; other carriers, IVRs and SIP trunks are not supported yet. Can callers still reach a person?"
  },
  {
   "id": "page-conversational-ivr#3",
@@ -610,7 +610,7 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
   "id": "summary-pricing",
   "title": "Simple Plans With Everything Included",
   "url": "/pricing",
-  "text": "Claritiy Voice Pricing — AI Calling Plans from ₹3,799 One-time AI calling plans from ₹3,799 for 750 minutes, each with a local +91 number after KYC. No subscription, no overage, no separate AI or speech fees."
+  "text": "Claritiy Voice Pricing — AI Calling Plans from ₹3,799 One-time AI calling plans from ₹3,799 for 750 minutes, on your own +91 number. No subscription, no overage, no separate AI or speech fees."
  },
  {
   "id": "summary-how-it-works",
@@ -640,13 +640,13 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
   "id": "summary-faq",
   "title": "Frequently Asked Questions",
   "url": "/faq",
-  "text": "AI Voice Agent FAQ: Pricing, KYC, Languages — Claritiy Voice Straight answers on pricing and minutes, languages, KYC and +91 numbers, call recording, TRAI calling hours, integrations and getting started."
+  "text": "AI Voice Agent FAQ: Pricing, KYC, Languages — Claritiy Voice Straight answers on pricing and minutes, languages, connecting your +91 number, call recording, TRAI calling hours, integrations and getting started."
  },
  {
   "id": "summary-guide",
   "title": "Claritiy Voice Guide: Features and How to Use the Dashboard",
   "url": "/guide",
-  "text": "How to Use Claritiy Voice — Features & Dashboard Guide Step-by-step guide with screenshots: build an AI voice agent, add knowledge, get a +91 number after KYC, run batch calls and read call reports."
+  "text": "How to Use Claritiy Voice — Features & Dashboard Guide Step-by-step guide with screenshots: build an AI voice agent, add knowledge, connect your +91 number, run batch calls and read call reports."
  },
  {
   "id": "summary-contact",

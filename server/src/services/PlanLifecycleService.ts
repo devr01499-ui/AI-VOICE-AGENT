@@ -123,14 +123,15 @@ export async function runPlanLifecycle(now: Date = new Date(), opts: { userIds?:
       }
 
       // Retry numbers the carrier could not release earlier (cool-off, errors).
-      const stuck = await prisma.phoneNumber.findMany({ where: { userId: user.id, status: 'release_pending' }, select: { id: true } });
+      // Only numbers Claritiy rents (source managed): a customer's own number (byoc) is never released.
+      const stuck = await prisma.phoneNumber.findMany({ where: { userId: user.id, status: 'release_pending', source: 'managed' }, select: { id: true } });
       for (const n of stuck) {
         const r = await UsageSyncService.releaseNumber(n.id, user.id);
         if (r.released) report.released++; else report.releasePending++;
       }
 
       const numbers = await prisma.phoneNumber.findMany({
-        where: { userId: user.id, status: { in: LIVE_NUMBER_STATUSES } },
+        where: { userId: user.id, status: { in: LIVE_NUMBER_STATUSES }, source: 'managed' },
         select: { id: true, phoneNumber: true },
       });
       if (!numbers.length) continue;

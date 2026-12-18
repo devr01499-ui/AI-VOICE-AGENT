@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { loginAsTestUser, stubBackend, ok, json } from './helpers/dashboard';
+import { managedNumbersOn } from './helpers/dashboard';
 
 /**
  * Business numbers (carrier for GST-registered businesses): the customer must upload business
@@ -12,6 +13,7 @@ async function openBusinessTab(page: Page, statusSeq: string[], viewport = { wid
   await loginAsTestUser(page);
   let i = 0;
   const seen = await stubBackend(page, {
+    ...managedNumbersOn, // covers the managed-number flow (admin switch, off by default)
     // The business carrier is offered only while the admin switch is on (off by default).
     '/api/v2/public/platform': (route) => ok(route, { plans: [], businessCarrierNumbers: true }),
     '/api/v2/numbers/plivo/compliance': (route, req) => {
@@ -78,6 +80,7 @@ test('switch off (the default): only the standard network is offered and no busi
     await loginAsTestUser(page);
     let standard = 0;
     const seen = await stubBackend(page, {
+    ...managedNumbersOn, // covers the managed-number flow (admin switch, off by default)
       '/api/v2/public/platform': (route) => ok(route, { plans: [], businessCarrierNumbers: false }),
       '/api/v2/numbers/search': (route) => { standard++; return ok(route, { results: [], total: 0, hasMore: false }); },
       '/api/v2/numbers/status': (route) => ok(route, { numberLocked: false, number: null }),

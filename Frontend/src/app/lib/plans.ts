@@ -70,7 +70,7 @@ export const lowestPricePlan = (plans: PublicPlan[]): PublicPlan =>
 export const PLAN_VALIDITY_DAYS = 30;
 export const NUMBER_RELEASE_GRACE_DAYS = 5;
 
-export const PRICING_SUMMARY = `Plans from ${formatInr(LOWEST_PLAN.price)} for ${LOWEST_PLAN.minutes.toLocaleString('en-IN')} calling minutes valid ${PLAN_VALIDITY_DAYS} days (one-time payment, no auto-renewal), with a local +91 number included after KYC.`;
+export const PRICING_SUMMARY = `Plans from ${formatInr(LOWEST_PLAN.price)} for ${LOWEST_PLAN.minutes.toLocaleString('en-IN')} calling minutes valid ${PLAN_VALIDITY_DAYS} days (one-time payment, no auto-renewal), on your own +91 number from your carrier account.`;
 
 // ─── Live values from the admin panel ─────────────────────────────────────────
 // The owner can change prices, minutes, limits and "on sale" in the admin Control Panel. The values

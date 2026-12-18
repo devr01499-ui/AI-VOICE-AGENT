@@ -60,8 +60,8 @@ function candidateBaseUrls(req: Request): string[] {
  * sub-account token in the plain headers AND with the main token in the -MA- headers, so the main
  * token we hold verifies both. Returns the nonce that was verified, or null.
  */
-function verifyDocumentedSignature(req: Request): string | null {
-  const tokens = [env.VOBIZ_AUTH_TOKEN, process.env.TELEPHONY_AUTH_TOKEN].map((t) => String(t || '').trim()).filter(Boolean);
+function verifyDocumentedSignature(req: Request, onlyTokens?: string[]): string | null {
+  const tokens = (onlyTokens ?? [env.VOBIZ_AUTH_TOKEN, process.env.TELEPHONY_AUTH_TOKEN]).map((t) => String(t || '').trim()).filter(Boolean);
   if (!tokens.length) return null;
   const variants: Array<{ sig: string; nonce: string; dot: boolean }> = [
     { sig: 'X-Vobiz-Signature-MA-V3', nonce: 'X-Vobiz-Signature-MA-V3-Nonce', dot: true },
@@ -211,4 +211,35 @@ export const verifyVobizWebhook = (req: Request, res: Response, next: NextFuncti
     path: req.path,
   });
   res.status(401).json({ success: false, error: 'Unauthorized: Invalid or missing webhook credentials' });
+};
+
+/**
+ * Callbacks of a CUSTOMER's own carrier account (bring your own carrier), on the per-connection path
+ * /webhooks/vobiz/c/:connectionId/... Vobiz signs a callback with the token of the account the call
+ * belongs to, so only THIS connection's token is accepted (never our main token, never another
+ * customer's). Documented V3/V2 signatures only, timing-safe, nonce replay window, fail-closed.
+ * On success res.locals.byocConnection = { id, userId }.
+ */
+export const verifyConnectionVobizWebhook = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  const reject = (status: number, reason: string) => {
+    logger.warn('Vobiz BYOC webhook rejected', { reason, ip: req.ip, path: req.path });
+    res.status(status).type('application/xml').send('<Response><Hangup/></Response>');
+  };
+  try {
+    const connectionId = String(req.params.connectionId || '');
+    const { CarrierConnectionService } = await import('../services/byoc/CarrierConnectionService');
+    const conn = await CarrierConnectionService.getWebhookToken(connectionId);
+    if (!conn) return reject(403, 'unknown or inactive connection');
+    cleanupExpiredNonces();
+    const nonce = verifyDocumentedSignature(req, [conn.token]);
+    if (!nonce) return reject(401, 'bad signature');
+    const replayKey = `byoc:${connectionId}:${nonce}`;
+    if (vobizReplayCache.has(replayKey)) return reject(403, 'replay');
+    vobizReplayCache.set(replayKey, Date.now() + REPLAY_TTL_MS);
+    res.locals.byocConnection = { id: connectionId, userId: conn.userId };
+    next();
+  } catch (err) {
+    logger.error('Vobiz BYOC webhook verification error', { error: err instanceof Error ? err.message : String(err) });
+    reject(401, 'verification error');
+  }
 };

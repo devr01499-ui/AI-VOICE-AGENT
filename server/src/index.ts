@@ -57,6 +57,7 @@ let isShuttingDown = false;
 import callRoutes from './routes/calls';
 import agentRoutes from './routes/agents';
 import numbersRoutes from './routes/numbers';
+import carrierConnectionRoutes from './routes/carrierConnections';
 import { verifySupabaseToken } from './utils/auth';
 import webhookRoutes, { recordingStreamRouter } from './routes/webhooks';
 import { DataRetentionJob } from './services/DataRetentionJob';
@@ -362,6 +363,7 @@ app.post('/api/calls/outbound', requireAuthOrApiKey, sensitiveOperationsLimiter,
 app.post('/api/v2/calls/outbound', requireAuthOrApiKey, sensitiveOperationsLimiter, requireCallingMinutes, CallController.initiateCall);
 app.use('/api/v2/agents', requireAuth, agentRoutes);
 app.use('/api/v2/numbers', requireAuth, numbersRoutes);
+app.use('/api/v2/carrier-connections', carrierConnectionRoutes);
 app.use('/api/v2/knowledge-base', requireAuth, kbRoutes);
 // Public pre-signup routes (validate-signup, consent) first, then the authenticated user API.
 mountUserRoutes(app, requireAuth as any);
@@ -849,6 +851,12 @@ async function bootstrap(): Promise<void> {
     import('./services/VobizInboundLinkService')
       .then(({ startVobizInboundLinkJob }) => startVobizInboundLinkJob())
       .catch((err) => logger.warn('Inbound: Vobiz number link job not started', { error: err instanceof Error ? err.message : String(err) }));
+
+    // Customers' own carrier accounts (bring your own carrier): every 30 min, keys, balance warnings,
+    // and linked numbers still attached to Claritiy's application on their account.
+    import('./services/byoc/ByocHealthJob')
+      .then(({ startByocHealthJob }) => startByocHealthJob())
+      .catch((err) => logger.warn('BYOC: health job not started', { error: err instanceof Error ? err.message : String(err) }));
 
     // Carrier main account balance: every 30 min, one low-balance alert to the owner (console + email).
     import('./services/CarrierBalanceService')

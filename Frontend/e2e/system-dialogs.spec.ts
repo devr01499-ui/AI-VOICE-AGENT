@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { loginAsTestUser, stubBackend, ok, json } from './helpers/dashboard';
+import { loginAsTestUser, stubBackend, ok, json, managedNumbersOn } from './helpers/dashboard';
 
 /**
  * Owner request 2026-12-16: every error, refusal or block shows a proper Claritiy dialog (never a
@@ -60,6 +60,7 @@ test.describe('Claritiy dialogs for errors and blocks', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await loginAsTestUser(page);
     await stubBackend(page, {
+      ...managedNumbersOn, // the KYC tab belongs to the managed-number flow (admin switch, off by default)
       '/api/v2/numbers/claim': (route) => json(route, 403, { success: false, code: 'BUSINESS_VERIFICATION_REQUIRED', error: 'Business verification is needed before this number can be bought.' }),
     });
     await page.goto('/dashboard/settings');
@@ -146,7 +147,7 @@ test.describe('Claritiy dialogs for errors and blocks', () => {
   test('an unknown dashboard address opens Agents and the address bar follows; the KYC return address stays', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await loginAsTestUser(page);
-    await stubBackend(page);
+    await stubBackend(page, managedNumbersOn); // the KYC return address needs the managed-number flow on
     await page.goto('/dashboard/no-such-page');
     await expect(page.getByRole('button', { name: 'Create an Agent' })).toBeVisible({ timeout: 30_000 });
     await expect(page).toHaveURL(/\/dashboard$/);
@@ -166,6 +167,7 @@ test.describe('Claritiy dialogs for errors and blocks', () => {
         plan: ['PAID_PLAN_REQUIRED', 'ACTIVE_PLAN_REQUIRED', 'PLAN_OR_KEY_REQUIRED'].map((code) => cat({ code })),
         minutes: cat({ code: 'INSUFFICIENT_CALLING_MINUTES', status: 402 }),
         kyc: cat({ code: 'BUSINESS_VERIFICATION_REQUIRED' }),
+        numbers: ['MANAGED_NUMBERS_OFF', 'NOT_CONNECTED', 'CONNECTION_NOT_ACTIVE'].map((code) => cat({ code })),
         limit: ['AGENT_QUOTA_EXCEEDED', 'ABOVE_PLAN_LIMIT', 'NUMBER_SLOT_TAKEN'].map((code) => cat({ code })),
         account: ['ACCOUNT_SUSPENDED', 'WORKSPACE_SUSPENDED', 'ACCOUNT_RESTRICTED'].map((code) => cat({ code })),
         // auth.ts puts the code in `error` (it becomes the message); planValidation in `code`.
@@ -191,6 +193,7 @@ test.describe('Claritiy dialogs for errors and blocks', () => {
     expect(result.plan).toEqual(['plan', 'plan', 'plan']);
     expect(result.minutes).toBe('minutes');
     expect(result.kyc).toBe('kyc');
+    expect(result.numbers).toEqual(['numbers', 'numbers', 'numbers']);
     expect(result.limit).toEqual(['limit', 'limit', 'limit']);
     expect(result.account).toEqual(['account', 'account', 'account']);
     expect(result.suspendedAsMessage).toBe('account');

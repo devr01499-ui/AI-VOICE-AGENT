@@ -93,7 +93,7 @@ export class DataRetentionJob {
         const deletable: typeof expiredCalls = [];
         for (const c of expiredCalls) {
           if (!c.recordingUrl || !/^https:/.test(c.recordingUrl)) { deletable.push(c); continue; }
-          if (await deleteCarrierRecording(c.recordingUrl)) deletable.push(c);
+          if (await deleteCarrierRecording(c.recordingUrl, user.id)) deletable.push(c);
           else logger.error('[ADMIN_ALERT][DPDP] carrier recording could not be deleted; call kept for retry', { callId: c.id, userId: user.id });
         }
 
@@ -180,7 +180,7 @@ export class DataRetentionJob {
     let deleted = 0; let failed = 0;
     for (const c of calls) {
       const isCarrier = !!c.recordingUrl && /^https:/.test(c.recordingUrl);
-      if (isCarrier && !(await deleteCarrierRecording(c.recordingUrl!))) {
+      if (isCarrier && !(await deleteCarrierRecording(c.recordingUrl!, c.userId))) {
         failed++;
         logger.error('[ADMIN_ALERT][DPDP] expired recording could not be deleted at the carrier', { callId: c.id, userId: c.userId });
         continue;

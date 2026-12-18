@@ -222,7 +222,23 @@ export class InboundCallService {
       // Provider-specific gating
       // The owner's account is the carrier's main account (its KYC is the carrier's own), exactly
       // as the outbound gate treats it: never blocked by a sub-account's KYC row.
-      if ((numberRecord.telephonyProvider === 'vobiz' || !numberRecord.telephonyProvider) && !isPlatformAccount(user)) {
+      if (numberRecord.source === 'byoc') {
+        // The customer's own carrier account: the carrier did their KYC. The connection must be
+        // active (the per-connection webhook check already refuses an inactive one).
+        const conn = await prisma.carrierConnection.findFirst({ where: { id: numberRecord.connectionId || '', userId: user.id, status: 'active' }, select: { id: true } });
+        if (!conn) {
+          const internalErr = 'Inbound calls paused: the carrier account for this number is not connected.';
+          const callId = await recordBlockedCall('provider_error', internalErr);
+          return {
+            success: false,
+            callId: callId || undefined,
+            errorMessage: internalErr,
+            spokenMessage: 'This number is currently unavailable. Please try again later.',
+            endReason: 'provider_error',
+            statusCode: 403
+          };
+        }
+      } else if ((numberRecord.telephonyProvider === 'vobiz' || !numberRecord.telephonyProvider) && !isPlatformAccount(user)) {
         const subAccount = await prisma.vobizSubAccount.findUnique({
           where: { userId: user.id }
         });

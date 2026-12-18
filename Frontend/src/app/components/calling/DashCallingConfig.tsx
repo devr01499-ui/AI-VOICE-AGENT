@@ -3,6 +3,7 @@ import { PhoneCall, PhoneIncoming, PhoneOutgoing, CheckCircle2, Clock, ShieldChe
 import { apiClient } from '../../api';
 import { RealCallModal } from '../calls/RealCallModal';
 import { showErrorDialog } from '../../lib/systemDialog';
+import { useNumberSourcing } from '../../lib/numberSourcing';
 
 interface CallingNumberConfig {
   id: string;
@@ -25,6 +26,9 @@ interface AgentOption {
 }
 
 export function DashCallingConfig({ onNavigateToKyc }: { onNavigateToKyc?: () => void } = {}) {
+  // With the managed-number flow off (default since 2026-12-18) the customer's own carrier did their
+  // KYC: no KYC prompts here, and numbers are connected (not claimed) on the Phone Numbers page.
+  const { managedNumbers } = useNumberSourcing();
   const [numbers, setNumbers] = useState<CallingNumberConfig[]>([]);
   const [agents, setAgents] = useState<AgentOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -134,7 +138,7 @@ export function DashCallingConfig({ onNavigateToKyc }: { onNavigateToKyc?: () =>
       )}
 
       {/* KYC Action Banner */}
-      {(numbers.length === 0 || numbers.some(n => n.kycStatus !== 'verified')) && (
+      {managedNumbers && (numbers.length === 0 || numbers.some(n => n.kycStatus !== 'verified')) && (
         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold shrink-0">
@@ -163,7 +167,9 @@ export function DashCallingConfig({ onNavigateToKyc }: { onNavigateToKyc?: () =>
           <PhoneCall className="w-12 h-12 mx-auto text-slate-400 opacity-40" />
           <h3 className="text-lg font-bold text-slate-800" style={{ fontFamily: "'Clash Display', sans-serif" }}>No Phone Numbers Provisioned</h3>
           <p className="text-sm text-slate-500 max-w-md mx-auto" style={{ fontFamily: "'Outfit', sans-serif" }}>
-            You haven't claimed or purchased any phone numbers yet. Visit the Phone Numbers tab to claim your bundled number.
+            {managedNumbers
+              ? "You haven't claimed or purchased any phone numbers yet. Visit the Phone Numbers tab to claim your bundled number."
+              : 'No number is connected yet. Open the Phone Numbers tab, connect your carrier account and choose your number.'}
           </p>
         </div>
       ) : (
@@ -187,7 +193,7 @@ export function DashCallingConfig({ onNavigateToKyc }: { onNavigateToKyc?: () =>
                         <span className={`capitalize font-semibold ${item.kycStatus === 'verified' ? 'text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200' : 'text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200'}`}>
                           {item.kycStatus === 'verified' ? '✓ KYC Verified (Carrier)' : 'KYC Verification Pending'}
                         </span>
-                        {item.kycStatus !== 'verified' && (
+                        {managedNumbers && item.kycStatus !== 'verified' && (
                           <button
                             onClick={() => {
                               if (onNavigateToKyc) {

@@ -55,6 +55,7 @@ model User {
   subAccounts          SubAccount[]
   vobizSubAccount      VobizSubAccount?
   plivoSubAccount      PlivoSubAccount?
+  carrierConnections   CarrierConnection[]
   webhooks             Webhook[]
   providerCredentials  ProviderCredential[]
   callSessions         CallSession[]
@@ -287,15 +288,21 @@ model PhoneNumber {
   plivoSubAuthId        String?   @map("plivo_sub_auth_id") // Subaccount Auth ID
   nextBillingDate       DateTime? @map("next_billing_date")
   purchasedAt           DateTime  @default(now()) @map("purchased_at")
+  /// managed = bought by Claritiy on its carrier account (old flow); byoc = the customer's own number
+  /// on their own carrier account, connected through a CarrierConnection (docs/BYOC_VOBIZ_ARCHITECTURE.md).
+  source                String    @default("managed")
+  connectionId          String?   @map("connection_id")
 
-  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  agent Agent? @relation(fields: [assignedAgentId], references: [id], onDelete: SetNull)
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agent      Agent?             @relation(fields: [assignedAgentId], references: [id], onDelete: SetNull)
+  connection CarrierConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
 
   inboundConfigs InboundConfig[]
   batches        Batch[]
 
   @@index([userId])
   @@index([assignedAgentId])
+  @@index([connectionId])
   @@map("phone_numbers")
 }
 
@@ -445,6 +452,38 @@ model SubAccount {
 
   @@index([parentUserId])
   @@map("sub_accounts")
+}
+
+/// A customer's own carrier account connected to Claritiy (bring your own carrier). The customer does
+/// KYC, buys numbers and pays telephony with the carrier; Claritiy keeps the keys (encrypted) to
+/// place calls and attach numbers to its application on that account. One per user per provider;
+/// one carrier account belongs to one workspace. Design: docs/BYOC_VOBIZ_ARCHITECTURE.md.
+model CarrierConnection {
+  id              String    @id @default(uuid())
+  userId          String    @map("user_id")
+  provider        String    // vobiz
+  authId          String    @map("auth_id")
+  authTokenEnc    String    @map("auth_token_enc") // EncryptionService; emptied on disconnect
+  tokenLast4      String    @map("token_last4")
+  status          String    @default("pending_validation") // pending_validation | active | invalid_credentials | revoked
+  applicationId   String?   @map("application_id") // Claritiy's application on the customer's account
+  lastHealthAt    DateTime? @map("last_health_at")
+  lastHealthError String?   @map("last_health_error")
+  lastBalance     Float?    @map("last_balance")
+  balanceCurrency String?   @map("balance_currency")
+  lowBalanceAt    DateTime? @map("low_balance_at")
+  connectedAt     DateTime? @map("connected_at")
+  revokedAt       DateTime? @map("revoked_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  numbers PhoneNumber[]
+
+  @@unique([userId, provider])
+  @@unique([provider, authId])
+  @@index([status])
+  @@map("carrier_connections")
 }
 
 model VobizSubAccount {
