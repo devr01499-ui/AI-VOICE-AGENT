@@ -99,21 +99,21 @@ export default function Security() {
   ];
 
   return (
-    <div className="pt-28 px-6 max-w-5xl mx-auto pb-32 bg-[#E5E3DC] min-h-screen font-sans text-[#121212]">
+    <div className="pt-28 px-6 max-w-5xl mx-auto pb-32 bg-[color:var(--pa-page,#E5E3DC)] min-h-screen font-sans text-[color:var(--pa-ink,#121212)]">
       {/* ── Hero Header ────────────────────────────────────────────────── */}
       <div className="hatched-strip h-10 w-full mb-8" />
       <div className="text-center space-y-4 mb-16">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[2px] bg-[#DFDCD4] border border-[#CBC8BE] text-[#121212] text-xs font-mono uppercase tracking-wider">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[var(--pa-r-card,2px)] bg-[color:var(--pa-card2,#DFDCD4)] border border-[color:var(--pa-line,#CBC8BE)] text-[color:var(--pa-ink,#121212)] text-xs font-mono uppercase tracking-wider">
           <span>|</span>
           <span>Security & Compliance</span>
         </div>
-        <h1 className="text-4xl md:text-5xl font-normal md:font-medium text-[#121212] tracking-tight leading-[1.08] font-sans">
+        <h1 className="text-4xl md:text-5xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] tracking-tight leading-[1.08] font-sans">
           Security Architecture & Data Governance
         </h1>
-        <p className="text-[#262523] text-base md:text-lg max-w-2xl mx-auto leading-relaxed font-sans">
+        <p className="text-[color:var(--pa-body,#262523)] text-base md:text-lg max-w-2xl mx-auto leading-relaxed font-sans">
           How we protect call data, where it is stored, what you control, and which responsibilities stay with you under Indian and international law.
         </p>
-        <p className="text-xs font-bold text-[#5E5D57] font-mono">Last Updated: December 18, 2026</p>
+        <p className="text-xs font-bold text-[color:var(--pa-mute,#5E5D57)] font-mono">Last Updated: December 18, 2026</p>
       </div>
 
       {/* ── Security Architecture Pillars ──────────────────────────────── */}
@@ -123,15 +123,15 @@ export default function Security() {
           return (
             <div
               key={pillar.title}
-              className="bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] p-6 hover:border-[#9C998F] transition-colors space-y-3 min-w-0"
+              className="bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-6 hover:border-[color:var(--pa-line2,#9C998F)] transition-colors space-y-3 min-w-0"
             >
-              <div className="w-10 h-10 rounded-[2px] bg-[#DFDCD4] border border-[#CBC8BE] flex items-center justify-center text-[#121212]">
+              <div className="w-10 h-10 rounded-[var(--pa-r-card,2px)] bg-[color:var(--pa-card2,#DFDCD4)] border border-[color:var(--pa-line,#CBC8BE)] flex items-center justify-center text-[color:var(--pa-ink,#121212)]">
                 <Icon className="w-5 h-5" />
               </div>
-              <h3 className="text-lg font-medium text-[#121212] font-sans">
+              <h3 className="text-lg font-medium text-[color:var(--pa-ink,#121212)] font-sans">
                 {pillar.title}
               </h3>
-              <p className="text-xs sm:text-sm text-[#262523] leading-relaxed font-sans break-words">
+              <p className="text-xs sm:text-sm text-[color:var(--pa-body,#262523)] leading-relaxed font-sans break-words">
                 {pillar.desc}
               </p>
             </div>
@@ -140,102 +140,102 @@ export default function Security() {
       </div>
 
       {/* ── Where data is stored ─────────────────────────────────────────── */}
-      <div className="bg-[#EBE9E2] text-[#121212] rounded-[2px] p-8 md:p-10 border border-[#CBC8BE] space-y-6 mb-14">
+      <div className="bg-[color:var(--pa-card,#EBE9E2)] text-[color:var(--pa-ink,#121212)] rounded-[var(--pa-r-card,2px)] p-8 md:p-10 border border-[color:var(--pa-line,#CBC8BE)] space-y-6 mb-14">
         <div className="space-y-1">
-          <span className="text-xs font-mono text-[#121212] uppercase tracking-widest block">
+          <span className="text-xs font-mono text-[color:var(--pa-ink,#121212)] uppercase tracking-widest block">
             | INFRASTRUCTURE
           </span>
-          <h2 className="text-2xl md:text-3xl font-medium text-[#121212] font-sans tracking-tight">
+          <h2 className="text-2xl md:text-3xl font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
             Where Your Data Is Processed
           </h2>
-          <p className="text-[#262523] text-xs md:text-sm font-sans leading-relaxed">
+          <p className="text-[color:var(--pa-body,#262523)] text-xs md:text-sm font-sans leading-relaxed">
             We use established cloud providers, each bound by written data protection terms. The full list of sub-processors is in our <a href="/privacy" className="underline hover:text-black">Privacy Policy</a>.
           </p>
         </div>
-        <div className="divide-y divide-[#CBC8BE] border border-[#CBC8BE] rounded-[2px] bg-[#DFDCD4]">
+        <div className="divide-y divide-[color:var(--pa-line,#CBC8BE)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] bg-[color:var(--pa-card2,#DFDCD4)]">
           {hosting.map((h) => (
             <div key={h.what} className="grid grid-cols-1 sm:grid-cols-2 gap-1 sm:gap-4 px-4 py-3 text-xs sm:text-sm">
-              <span className="font-medium text-[#121212]">{h.what}</span>
-              <span className="text-[#262523] break-words">{h.where}</span>
+              <span className="font-medium text-[color:var(--pa-ink,#121212)]">{h.what}</span>
+              <span className="text-[color:var(--pa-body,#262523)] break-words">{h.where}</span>
             </div>
           ))}
         </div>
       </div>
 
       {/* ── Regulatory frameworks ────────────────────────────────────────── */}
-      <div className="bg-[#EBE9E2] text-[#121212] rounded-[2px] p-8 md:p-10 border border-[#CBC8BE] space-y-6 mb-14">
+      <div className="bg-[color:var(--pa-card,#EBE9E2)] text-[color:var(--pa-ink,#121212)] rounded-[var(--pa-r-card,2px)] p-8 md:p-10 border border-[color:var(--pa-line,#CBC8BE)] space-y-6 mb-14">
         <div className="space-y-1">
-          <span className="text-xs font-mono text-[#121212] uppercase tracking-widest block">
+          <span className="text-xs font-mono text-[color:var(--pa-ink,#121212)] uppercase tracking-widest block">
             | REGULATORY ALIGNMENT
           </span>
-          <h2 className="text-2xl md:text-3xl font-medium text-[#121212] font-sans tracking-tight">
+          <h2 className="text-2xl md:text-3xl font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
             Laws We Design For
           </h2>
-          <p className="text-[#262523] text-xs md:text-sm font-sans leading-relaxed">
+          <p className="text-[color:var(--pa-body,#262523)] text-xs md:text-sm font-sans leading-relaxed">
             What we do under each law, and what stays with you as the business making the calls. We do not yet hold an independent security certification such as SOC 2 or ISO 27001.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {complianceStandards.map((std) => (
-            <div key={std.title} className="bg-[#DFDCD4] p-5 rounded-[2px] border border-[#CBC8BE] space-y-2 min-w-0">
-              <span className="text-[10px] font-mono font-medium text-[#121212] bg-[#EBE9E2] px-2 py-0.5 rounded-[1px] border border-[#CBC8BE] uppercase block w-fit max-w-full break-words">
+            <div key={std.title} className="bg-[color:var(--pa-card2,#DFDCD4)] p-5 rounded-[var(--pa-r-card,2px)] border border-[color:var(--pa-line,#CBC8BE)] space-y-2 min-w-0">
+              <span className="text-[10px] font-mono font-medium text-[color:var(--pa-ink,#121212)] bg-[color:var(--pa-card,#EBE9E2)] px-2 py-0.5 rounded-[1px] border border-[color:var(--pa-line,#CBC8BE)] uppercase block w-fit max-w-full break-words">
                 {std.authority}
               </span>
-              <h4 className="font-medium text-sm text-[#121212] font-sans">{std.title}</h4>
-              <p className="text-xs text-[#262523] leading-relaxed font-sans break-words">{std.desc}</p>
+              <h4 className="font-medium text-sm text-[color:var(--pa-ink,#121212)] font-sans">{std.title}</h4>
+              <p className="text-xs text-[color:var(--pa-body,#262523)] leading-relaxed font-sans break-words">{std.desc}</p>
             </div>
           ))}
         </div>
       </div>
 
       {/* ── Shared responsibility ────────────────────────────────────────── */}
-      <div className="bg-[#EBE9E2] text-[#121212] rounded-[2px] p-8 md:p-10 border border-[#CBC8BE] space-y-6 mb-14">
+      <div className="bg-[color:var(--pa-card,#EBE9E2)] text-[color:var(--pa-ink,#121212)] rounded-[var(--pa-r-card,2px)] p-8 md:p-10 border border-[color:var(--pa-line,#CBC8BE)] space-y-6 mb-14">
         <div className="space-y-1">
-          <span className="text-xs font-mono text-[#121212] uppercase tracking-widest block">
+          <span className="text-xs font-mono text-[color:var(--pa-ink,#121212)] uppercase tracking-widest block">
             | SHARED RESPONSIBILITY
           </span>
-          <h2 className="text-2xl md:text-3xl font-medium text-[#121212] font-sans tracking-tight">
+          <h2 className="text-2xl md:text-3xl font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
             Who Does What
           </h2>
         </div>
-        <div className="border border-[#CBC8BE] rounded-[2px] bg-[#DFDCD4] text-xs sm:text-sm">
-          <div className="hidden sm:grid grid-cols-2 gap-4 px-4 py-2 font-mono uppercase text-[10px] tracking-wider border-b border-[#CBC8BE]">
+        <div className="border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] bg-[color:var(--pa-card2,#DFDCD4)] text-xs sm:text-sm">
+          <div className="hidden sm:grid grid-cols-2 gap-4 px-4 py-2 font-mono uppercase text-[10px] tracking-wider border-b border-[color:var(--pa-line,#CBC8BE)]">
             <span>Claritiy Voice</span>
             <span>You</span>
           </div>
           {responsibilities.map((r) => (
-            <div key={r.us} className="grid grid-cols-1 sm:grid-cols-2 gap-1 sm:gap-4 px-4 py-3 border-b last:border-b-0 border-[#CBC8BE]">
-              <span className="text-[#121212]"><span className="sm:hidden font-mono text-[10px] uppercase mr-1">Us:</span>{r.us}</span>
-              <span className="text-[#262523]"><span className="sm:hidden font-mono text-[10px] uppercase mr-1">You:</span>{r.you}</span>
+            <div key={r.us} className="grid grid-cols-1 sm:grid-cols-2 gap-1 sm:gap-4 px-4 py-3 border-b last:border-b-0 border-[color:var(--pa-line,#CBC8BE)]">
+              <span className="text-[color:var(--pa-ink,#121212)]"><span className="sm:hidden font-mono text-[10px] uppercase mr-1">Us:</span>{r.us}</span>
+              <span className="text-[color:var(--pa-body,#262523)]"><span className="sm:hidden font-mono text-[10px] uppercase mr-1">You:</span>{r.you}</span>
             </div>
           ))}
         </div>
       </div>
 
       {/* ── Incident response ────────────────────────────────────────────── */}
-      <div className="bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] p-8 md:p-10 space-y-3 mb-14">
+      <div className="bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-8 md:p-10 space-y-3 mb-14">
         <div className="flex items-center gap-3">
           <ShieldCheck className="w-5 h-5" />
-          <h2 className="text-xl md:text-2xl font-medium text-[#121212] font-sans tracking-tight">Incident Response</h2>
+          <h2 className="text-xl md:text-2xl font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">Incident Response</h2>
         </div>
-        <p className="text-sm text-[#262523] leading-relaxed font-sans">
+        <p className="text-sm text-[color:var(--pa-body,#262523)] leading-relaxed font-sans">
           If we find a security incident, we contain it first, then investigate what was affected. We tell affected customers without undue delay, with the details they need for their own duties; report to CERT-In within 6 hours where its Directions require; and notify the Data Protection Board of India and the people affected as the DPDP Rules require, and other regulators (such as EU supervisory authorities) where their laws apply. Afterwards we fix the cause and record what we learned.
         </p>
       </div>
 
       {/* ── Security Contacts & Vulnerability Disclosure ─────────────────── */}
-      <div className="bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] p-8 text-center space-y-4">
-        <h3 className="text-xl font-medium text-[#121212] font-sans">
+      <div className="bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-8 text-center space-y-4">
+        <h3 className="text-xl font-medium text-[color:var(--pa-ink,#121212)] font-sans">
           Report a Vulnerability
         </h3>
-        <p className="text-sm text-[#262523] max-w-xl mx-auto leading-relaxed font-sans">
+        <p className="text-sm text-[color:var(--pa-body,#262523)] max-w-xl mx-auto leading-relaxed font-sans">
           Found a security problem? Email us with the steps to reproduce it. We aim to reply within two working days. Please test only against your own account, do not access other people&apos;s data or disrupt the service, and give us reasonable time to fix the problem before you disclose it. For security questionnaires, write to the same address.
         </p>
         <div className="pt-2 flex justify-center">
           <a
             href="mailto:security@claritiy.com"
-            className="px-6 py-3 bg-[#121212] hover:bg-black text-white font-mono uppercase tracking-wider text-xs rounded-[2px] transition-colors inline-flex items-center gap-2 cursor-pointer font-medium max-w-full break-all"
+            className="px-6 py-3 bg-[color:var(--pa-solid,#121212)] hover:bg-[color:var(--pa-solid-hover,#000)] text-[color:var(--pa-on-solid,#fff)] font-mono uppercase tracking-wider text-xs rounded-[var(--pa-r-card,2px)] transition-colors inline-flex items-center gap-2 cursor-pointer font-medium max-w-full break-all"
           >
             <Mail className="w-4 h-4 text-white shrink-0" />
             security@claritiy.com

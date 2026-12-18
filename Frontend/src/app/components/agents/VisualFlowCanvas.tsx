@@ -536,6 +536,8 @@ export default function VisualFlowCanvas({
           micRef.current = mic;
           await mic.start();
         } catch (micErr: any) {
+          // A call that already ended is not a microphone problem: keep the real reason on screen.
+          if (wsRef.current !== ws) return;
           setTestError('Microphone permission denied or audio device failure.');
           stopTestCall();
         }

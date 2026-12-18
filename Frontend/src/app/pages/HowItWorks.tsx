@@ -92,21 +92,21 @@ function ArchitecturePipelineCanvas() {
   const current = pipelineSteps[activeStep];
 
   return (
-    <div className="bg-[#EBE9E2] text-[#121212] rounded-[2px] p-6 md:p-10 border border-[#CBC8BE] relative overflow-hidden font-sans">
+    <div className="bg-[color:var(--pa-card,#EBE9E2)] text-[color:var(--pa-ink,#121212)] rounded-[var(--pa-r-card,2px)] p-6 md:p-10 border border-[color:var(--pa-line,#CBC8BE)] relative overflow-hidden font-sans">
       {/* Header bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-[#CBC8BE] relative z-10">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-[color:var(--pa-line,#CBC8BE)] relative z-10">
         <div className="flex items-center gap-3">
-          <div className="w-2.5 h-2.5 rounded-full bg-[#121212] animate-pulse" />
-          <span className="font-mono text-xs font-bold tracking-wider text-[#121212] uppercase">
+          <div className="w-2.5 h-2.5 rounded-full bg-[color:var(--pa-panel,#121212)] animate-pulse" />
+          <span className="font-mono text-xs font-bold tracking-wider text-[color:var(--pa-ink,#121212)] uppercase">
             HOW A CALL FLOWS · STAGE {current.stepNum} OF 04
           </span>
         </div>
         <div className="flex items-center gap-3">
           <button
             onClick={() => setIsPlaying(!isPlaying)}
-            className="px-3.5 py-1.5 rounded-[2px] text-xs font-mono bg-[#DFDCD4] hover:bg-[#D5D1C7] text-[#121212] transition-colors flex items-center gap-2 border border-[#CBC8BE] cursor-pointer"
+            className="px-3.5 py-1.5 rounded-[var(--pa-r-btn,2px)] text-xs font-mono bg-[color:var(--pa-card2,#DFDCD4)] hover:bg-[color:var(--pa-card3,#D5D1C7)] text-[color:var(--pa-ink,#121212)] transition-colors flex items-center gap-2 border border-[color:var(--pa-line,#CBC8BE)] cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isPlaying ? "animate-spin text-[#121212]" : ""}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isPlaying ? "animate-spin text-[color:var(--pa-ink,#121212)]" : ""}`} />
             {isPlaying ? "Auto-Advancing" : "Paused"}
           </button>
         </div>
@@ -123,19 +123,19 @@ function ArchitecturePipelineCanvas() {
                 setActiveStep(idx);
                 setIsPlaying(false);
               }}
-              className={`p-4 rounded-[2px] border text-left transition-all relative overflow-hidden cursor-pointer ${
+              className={`p-4 rounded-[var(--pa-r-card,2px)] border text-left transition-all relative overflow-hidden cursor-pointer ${
                 isActive
-                  ? "bg-[#DFDCD4] border-2 border-[#121212] text-[#121212] shadow-sm"
-                  : "bg-[#DFDCD4] border-[#CBC8BE] text-[#262523] hover:border-[#9C998F]"
+                  ? "bg-[color:var(--pa-card2,#DFDCD4)] border-2 border-[color:var(--pa-inkline,#121212)] text-[color:var(--pa-ink,#121212)] shadow-sm"
+                  : "bg-[color:var(--pa-card2,#DFDCD4)] border-[color:var(--pa-line,#CBC8BE)] text-[color:var(--pa-body,#262523)] hover:border-[color:var(--pa-line2,#9C998F)]"
               }`}
             >
               <div className="flex items-center justify-between mb-2">
-                <span className="font-mono text-xs font-bold text-[#121212]">{s.stepNum}</span>
-                <span className={`text-[10px] font-mono px-2 py-0.5 rounded-[1px] ${isActive ? "bg-[#121212] text-white font-medium" : "bg-[#EBE9E2] border border-[#CBC8BE] text-[#262523]"}`}>
+                <span className="font-mono text-xs font-bold text-[color:var(--pa-ink,#121212)]">{s.stepNum}</span>
+                <span className={`text-[10px] font-mono px-2 py-0.5 rounded-[1px] ${isActive ? "bg-[color:var(--pa-panel,#121212)] text-white font-medium" : "bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] text-[color:var(--pa-body,#262523)]"}`}>
                   {s.badge}
                 </span>
               </div>
-              <p className="font-medium text-sm text-[#121212] truncate font-sans">{s.name}</p>
+              <p className="font-medium text-sm text-[color:var(--pa-ink,#121212)] truncate font-sans">{s.name}</p>
             </button>
           );
         })}
@@ -149,32 +149,32 @@ function ArchitecturePipelineCanvas() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -10 }}
           transition={{ duration: 0.2 }}
-          className="bg-[#DFDCD4] border border-[#CBC8BE] rounded-[2px] p-6 md:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10"
+          className="bg-[color:var(--pa-card2,#DFDCD4)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-6 md:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10"
         >
           {/* Left Column: Humanized Context & Details */}
           <div className="lg:col-span-7 space-y-4">
             <div className="flex items-center gap-3">
-              <span className="w-8 h-8 rounded-[2px] bg-[#EBE9E2] text-[#121212] border border-[#CBC8BE] flex items-center justify-center font-mono font-bold text-xs">
+              <span className="w-8 h-8 rounded-[var(--pa-r-chip,2px)] bg-[color:var(--pa-card,#EBE9E2)] text-[color:var(--pa-ink,#121212)] border border-[color:var(--pa-line,#CBC8BE)] flex items-center justify-center font-mono font-bold text-xs">
                 {current.stepNum}
               </span>
-              <h3 className="text-xl md:text-2xl font-medium text-[#121212] font-sans tracking-tight">
+              <h3 className="text-xl md:text-2xl font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
                 {current.name}
               </h3>
             </div>
             
-            <p className="text-[#262523] text-sm md:text-base leading-relaxed font-sans">
+            <p className="text-[color:var(--pa-body,#262523)] text-sm md:text-base leading-relaxed font-sans">
               {current.humanizedSummary}
             </p>
 
-            <div className="p-3.5 bg-[#EBE9E2] rounded-[2px] border border-[#CBC8BE] font-mono text-xs text-[#262523]">
-              <span className="text-[#121212] font-bold block mb-1">UNDER THE HOOD:</span>
+            <div className="p-3.5 bg-[color:var(--pa-card,#EBE9E2)] rounded-[var(--pa-r-card,2px)] border border-[color:var(--pa-line,#CBC8BE)] font-mono text-xs text-[color:var(--pa-body,#262523)]">
+              <span className="text-[color:var(--pa-ink,#121212)] font-bold block mb-1">UNDER THE HOOD:</span>
               {current.techSummary}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
               {current.businessHighlights.map((hl, i) => (
-                <div key={i} className="flex items-start gap-2 bg-[#EBE9E2] p-2.5 rounded-[2px] border border-[#CBC8BE] text-xs text-[#121212] font-sans">
-                  <CheckCircle2 className="w-4 h-4 text-[#121212] flex-shrink-0 mt-0.5" />
+                <div key={i} className="flex items-start gap-2 bg-[color:var(--pa-card,#EBE9E2)] p-2.5 rounded-[var(--pa-r-card,2px)] border border-[color:var(--pa-line,#CBC8BE)] text-xs text-[color:var(--pa-ink,#121212)] font-sans">
+                  <CheckCircle2 className="w-4 h-4 text-[color:var(--pa-ink,#121212)] flex-shrink-0 mt-0.5" />
                   <span className="leading-tight">{hl}</span>
                 </div>
               ))}
@@ -182,15 +182,15 @@ function ArchitecturePipelineCanvas() {
           </div>
 
           {/* Right Column: Interactive Inspector (Outcome vs Protocol) */}
-          <div className="lg:col-span-5 bg-[#EBE9E2] rounded-[2px] p-6 border border-[#CBC8BE] flex flex-col justify-between space-y-4">
-            <div className="flex items-center justify-between border-b border-[#CBC8BE] pb-3">
-              <div className="flex items-center gap-1.5 bg-[#DFDCD4] p-1 rounded-[2px] border border-[#CBC8BE]">
+          <div className="lg:col-span-5 bg-[color:var(--pa-card,#EBE9E2)] rounded-[var(--pa-r-card,2px)] p-6 border border-[color:var(--pa-line,#CBC8BE)] flex flex-col justify-between space-y-4">
+            <div className="flex items-center justify-between border-b border-[color:var(--pa-line,#CBC8BE)] pb-3">
+              <div className="flex items-center gap-1.5 bg-[color:var(--pa-card2,#DFDCD4)] p-1 rounded-[var(--pa-r-card,2px)] border border-[color:var(--pa-line,#CBC8BE)]">
                 <button
                   onClick={() => setInspectorTab("outcome")}
                   className={`px-3 py-1 text-xs font-mono rounded-[1px] transition-colors cursor-pointer ${
                     inspectorTab === "outcome"
-                      ? "bg-[#121212] text-white"
-                      : "text-[#262523] hover:text-[#121212]"
+                      ? "bg-[color:var(--pa-solid,#121212)] text-[color:var(--pa-on-solid,#fff)]"
+                      : "text-[color:var(--pa-body,#262523)] hover:text-[color:var(--pa-ink,#121212)]"
                   }`}
                 >
                   Outcome
@@ -199,35 +199,35 @@ function ArchitecturePipelineCanvas() {
                   onClick={() => setInspectorTab("protocol")}
                   className={`px-3 py-1 text-xs font-mono rounded-[1px] transition-colors cursor-pointer ${
                     inspectorTab === "protocol"
-                      ? "bg-[#121212] text-white"
-                      : "text-[#262523] hover:text-[#121212]"
+                      ? "bg-[color:var(--pa-solid,#121212)] text-[color:var(--pa-on-solid,#fff)]"
+                      : "text-[color:var(--pa-body,#262523)] hover:text-[color:var(--pa-ink,#121212)]"
                   }`}
                 >
                   Protocol
                 </button>
               </div>
-              <span className="text-[10px] font-mono text-[#121212] bg-[#DFDCD4] px-2 py-0.5 rounded-[1px] border border-[#CBC8BE]">
+              <span className="text-[10px] font-mono text-[color:var(--pa-ink,#121212)] bg-[color:var(--pa-card2,#DFDCD4)] px-2 py-0.5 rounded-[1px] border border-[color:var(--pa-line,#CBC8BE)]">
                 LIVE INSPECT
               </span>
             </div>
 
-            <div className="min-h-[110px] flex items-center justify-center p-4 bg-[#DFDCD4] rounded-[2px] border border-[#CBC8BE] font-mono text-xs">
+            <div className="min-h-[110px] flex items-center justify-center p-4 bg-[color:var(--pa-card2,#DFDCD4)] rounded-[var(--pa-r-card,2px)] border border-[color:var(--pa-line,#CBC8BE)] font-mono text-xs">
               {inspectorTab === "outcome" ? (
                 <div className="space-y-2 w-full">
-                  <span className="text-[10px] text-[#262523] uppercase tracking-wider block">STATE OUTCOME</span>
-                  <p className="text-[#121212] font-medium leading-relaxed font-sans">{current.outcomeSnippet}</p>
+                  <span className="text-[10px] text-[color:var(--pa-body,#262523)] uppercase tracking-wider block">STATE OUTCOME</span>
+                  <p className="text-[color:var(--pa-ink,#121212)] font-medium leading-relaxed font-sans">{current.outcomeSnippet}</p>
                 </div>
               ) : (
                 <div className="space-y-2 w-full">
-                  <span className="text-[10px] text-[#262523] uppercase tracking-wider block">RAW WIRE SPEC</span>
-                  <p className="text-[#121212] font-mono break-all">{current.protocolSpec}</p>
+                  <span className="text-[10px] text-[color:var(--pa-body,#262523)] uppercase tracking-wider block">RAW WIRE SPEC</span>
+                  <p className="text-[color:var(--pa-ink,#121212)] font-mono break-all">{current.protocolSpec}</p>
                 </div>
               )}
             </div>
 
-            <div className="pt-2 border-t border-[#CBC8BE] flex items-center justify-between text-xs font-mono text-[#262523]">
+            <div className="pt-2 border-t border-[color:var(--pa-line,#CBC8BE)] flex items-center justify-between text-xs font-mono text-[color:var(--pa-body,#262523)]">
               <span>STATUS:</span>
-              <span className="text-[#121212] font-bold">STAGE READY</span>
+              <span className="text-[color:var(--pa-ink,#121212)] font-bold">STAGE READY</span>
             </div>
           </div>
         </motion.div>
@@ -268,12 +268,12 @@ export default function HowItWorks({ setPage, signedIn = false }: HowItWorksProp
   ];
 
   return (
-    <div className="space-y-20 pb-32 pt-28 bg-[#E5E3DC] min-h-screen relative font-sans text-[#121212]">
+    <div className="space-y-20 pb-32 pt-28 bg-[color:var(--pa-page,#E5E3DC)] min-h-screen relative font-sans text-[color:var(--pa-ink,#121212)]">
       
       {/* ── Hero Header ────────────────────────────────────────────────── */}
       <section className="px-6 max-w-5xl mx-auto text-center space-y-6 relative z-10">
         <div className="hatched-strip h-10 w-full mb-8" />
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[2px] bg-[#DFDCD4] border border-[#CBC8BE] text-[#121212] text-xs font-mono uppercase tracking-wider">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[var(--pa-r-card,2px)] bg-[color:var(--pa-card2,#DFDCD4)] border border-[color:var(--pa-line,#CBC8BE)] text-[color:var(--pa-ink,#121212)] text-xs font-mono uppercase tracking-wider">
           <span>|</span>
           <span>Full-Duplex Real-Time Voice Architecture</span>
         </div>
@@ -281,7 +281,7 @@ export default function HowItWorks({ setPage, signedIn = false }: HowItWorksProp
         <motion.h1 
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
-          className="text-4xl md:text-5xl lg:text-6xl font-normal md:font-medium text-[#121212] tracking-tight leading-[1.08] font-sans"
+          className="text-4xl md:text-5xl lg:text-6xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] tracking-tight leading-[1.08] font-sans"
         >
           How Claritiy Voice Keeps Conversations Real-Time
         </motion.h1>
@@ -290,7 +290,7 @@ export default function HowItWorks({ setPage, signedIn = false }: HowItWorksProp
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="text-[#262523] text-base md:text-lg max-w-3xl mx-auto font-sans leading-relaxed"
+          className="text-[color:var(--pa-body,#262523)] text-base md:text-lg max-w-3xl mx-auto font-sans leading-relaxed"
         >
           What happens between "hello" and the call summary in your dashboard: how the agent hears your caller, lets them interrupt, answers from your data, and records the outcome.
         </motion.p>
@@ -303,15 +303,15 @@ export default function HowItWorks({ setPage, signedIn = false }: HowItWorksProp
 
       {/* ── 3-Step Simple Conversational Journey ─────────────────────────── */}
       <section className="px-6 max-w-7xl mx-auto relative z-10">
-        <div className="bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] p-8 md:p-12 space-y-8">
+        <div className="bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-8 md:p-12 space-y-8">
           <div className="text-center max-w-3xl mx-auto space-y-3">
-            <span className="text-xs font-mono text-[#121212] uppercase tracking-widest">
+            <span className="text-xs font-mono text-[color:var(--pa-ink,#121212)] uppercase tracking-widest">
               | THE CALLER EXPERIENCE
             </span>
-            <h2 className="text-3xl font-medium text-[#121212] font-sans tracking-tight">
+            <h2 className="text-3xl font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
               How a Live Phone Call Flows from Start to Finish
             </h2>
-            <p className="text-[#262523] text-sm font-sans">
+            <p className="text-[color:var(--pa-body,#262523)] text-sm font-sans">
               No robotic touchtone menus or robotic delay. Here is how your customers experience Claritiy Voice.
             </p>
           </div>
@@ -320,17 +320,17 @@ export default function HowItWorks({ setPage, signedIn = false }: HowItWorksProp
             {threeSteps.map((step) => {
               const Icon = step.icon;
               return (
-                <div key={step.step} className="bg-[#DFDCD4] border border-[#CBC8BE] rounded-[2px] p-6 space-y-4 hover:border-[#9C998F] transition-colors">
+                <div key={step.step} className="bg-[color:var(--pa-card2,#DFDCD4)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-6 space-y-4 hover:border-[color:var(--pa-line2,#9C998F)] transition-colors">
                   <div className="flex justify-between items-center">
-                    <div className="w-10 h-10 rounded-[2px] bg-[#EBE9E2] border border-[#CBC8BE] text-[#121212] flex items-center justify-center">
+                    <div className="w-10 h-10 rounded-[var(--pa-r-card,2px)] bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] text-[color:var(--pa-ink,#121212)] flex items-center justify-center">
                       <Icon className="w-5 h-5" />
                     </div>
-                    <span className="font-mono text-2xl font-bold text-[#121212]">{step.step}</span>
+                    <span className="font-mono text-2xl font-bold text-[color:var(--pa-ink,#121212)]">{step.step}</span>
                   </div>
-                  <h3 className="text-base font-medium text-[#121212] font-sans">
+                  <h3 className="text-base font-medium text-[color:var(--pa-ink,#121212)] font-sans">
                     {step.title}
                   </h3>
-                  <p className="text-[#262523] text-xs sm:text-sm leading-relaxed font-sans">
+                  <p className="text-[color:var(--pa-body,#262523)] text-xs sm:text-sm leading-relaxed font-sans">
                     {step.desc}
                   </p>
                 </div>
@@ -342,36 +342,36 @@ export default function HowItWorks({ setPage, signedIn = false }: HowItWorksProp
 
       {/* ── Latency Budget & Protocol Telemetry ──────────────────────────── */}
       <section className="px-6 max-w-7xl mx-auto relative z-10">
-        <div className="bg-[#EBE9E2] text-[#121212] border border-[#CBC8BE] rounded-[2px] p-8 md:p-12 space-y-8">
+        <div className="bg-[color:var(--pa-card,#EBE9E2)] text-[color:var(--pa-ink,#121212)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-8 md:p-12 space-y-8">
           <div className="text-center max-w-3xl mx-auto space-y-3">
-            <span className="text-xs font-mono text-[#121212] uppercase tracking-widest">
+            <span className="text-xs font-mono text-[color:var(--pa-ink,#121212)] uppercase tracking-widest">
               | WHAT HAPPENS DURING A CALL
             </span>
-            <h2 className="text-3xl font-medium text-[#121212] font-sans tracking-tight">
+            <h2 className="text-3xl font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
               The Real-Time Audio Pipeline
             </h2>
-            <p className="text-[#262523] text-sm font-sans">
+            <p className="text-[color:var(--pa-body,#262523)] text-sm font-sans">
               Each stage streams into the next, so the agent starts answering without waiting for whole sentences to be passed between separate services.
             </p>
           </div>
 
           <div className="space-y-3 pt-2 max-w-4xl mx-auto">
             {latencyBreakdown.map((item, i) => (
-              <div key={i} className="bg-[#DFDCD4] p-4 rounded-[2px] border border-[#CBC8BE] flex flex-col md:flex-row md:items-center justify-between gap-4 font-mono">
+              <div key={i} className="bg-[color:var(--pa-card2,#DFDCD4)] p-4 rounded-[var(--pa-r-card,2px)] border border-[color:var(--pa-line,#CBC8BE)] flex flex-col md:flex-row md:items-center justify-between gap-4 font-mono">
                 <div className="space-y-0.5">
-                  <span className="text-xs sm:text-sm font-bold text-[#121212] flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-[#121212]" /> {item.phase}
+                  <span className="text-xs sm:text-sm font-bold text-[color:var(--pa-ink,#121212)] flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-[color:var(--pa-panel,#121212)]" /> {item.phase}
                   </span>
-                  <p className="text-xs text-[#262523] font-sans">{item.tech}</p>
+                  <p className="text-xs text-[color:var(--pa-body,#262523)] font-sans">{item.tech}</p>
                 </div>
-                <div className="px-4 py-1.5 bg-[#EBE9E2] text-[#121212] border border-[#CBC8BE] rounded-[2px] font-bold text-xs font-mono text-right whitespace-nowrap">
+                <div className="px-4 py-1.5 bg-[color:var(--pa-card,#EBE9E2)] text-[color:var(--pa-ink,#121212)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] font-bold text-xs font-mono text-right whitespace-nowrap">
                   {item.target}
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="p-3.5 bg-[#DFDCD4] border border-[#CBC8BE] rounded-[2px] max-w-4xl mx-auto text-center font-mono text-xs text-[#121212]">
+          <div className="p-3.5 bg-[color:var(--pa-card2,#DFDCD4)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] max-w-4xl mx-auto text-center font-mono text-xs text-[color:var(--pa-ink,#121212)]">
             SINGLE SPEECH-TO-SPEECH MODEL: no chained REST API hops
           </div>
         </div>
@@ -380,10 +380,10 @@ export default function HowItWorks({ setPage, signedIn = false }: HowItWorksProp
       {/* ── 4 Core Architectural Pillars ─────────────────────────────────── */}
       <section className="px-6 max-w-7xl mx-auto relative z-10">
         <div className="text-center max-w-3xl mx-auto mb-12 space-y-3">
-          <span className="text-xs font-mono text-[#121212] uppercase tracking-widest">
+          <span className="text-xs font-mono text-[color:var(--pa-ink,#121212)] uppercase tracking-widest">
             | FOUR ARCHITECTURAL PILLARS
           </span>
-          <h2 className="text-3xl md:text-4xl font-normal md:font-medium text-[#121212] font-sans tracking-tight">
+          <h2 className="text-3xl md:text-4xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
             Engineered for Production Telephony
           </h2>
         </div>
@@ -419,18 +419,18 @@ export default function HowItWorks({ setPage, signedIn = false }: HowItWorksProp
             return (
               <div
                 key={pillar.title}
-                className="bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] p-6 hover:border-[#9C998F] transition-colors"
+                className="bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-6 hover:border-[color:var(--pa-line2,#9C998F)] transition-colors"
               >
                 <div className="flex justify-between items-center mb-5">
-                  <div className="w-10 h-10 rounded-[2px] bg-[#DFDCD4] border border-[#CBC8BE] flex items-center justify-center text-[#121212]">
+                  <div className="w-10 h-10 rounded-[var(--pa-r-card,2px)] bg-[color:var(--pa-card2,#DFDCD4)] border border-[color:var(--pa-line,#CBC8BE)] flex items-center justify-center text-[color:var(--pa-ink,#121212)]">
                     <Icon className="w-5 h-5" />
                   </div>
-                  <span className="font-mono text-xs font-bold text-[#121212]">{pillar.num}</span>
+                  <span className="font-mono text-xs font-bold text-[color:var(--pa-ink,#121212)]">{pillar.num}</span>
                 </div>
-                <h3 className="font-medium text-base text-[#121212] mb-2 font-sans">
+                <h3 className="font-medium text-base text-[color:var(--pa-ink,#121212)] mb-2 font-sans">
                   {pillar.title}
                 </h3>
-                <p className="text-[#262523] text-xs leading-relaxed font-sans">
+                <p className="text-[color:var(--pa-body,#262523)] text-xs leading-relaxed font-sans">
                   {pillar.desc}
                 </p>
               </div>
@@ -441,24 +441,24 @@ export default function HowItWorks({ setPage, signedIn = false }: HowItWorksProp
 
       {/* ── Bottom Callout ──────────────────────────────────────────────── */}
       <section className="px-6 max-w-5xl mx-auto relative z-10">
-        <div className="bg-[#EBE9E2] text-[#121212] rounded-[2px] p-8 md:p-12 text-center space-y-6 border border-[#CBC8BE]">
-          <h2 className="text-3xl md:text-4xl font-medium font-sans tracking-tight text-[#121212]">
+        <div className="bg-[color:var(--pa-card,#EBE9E2)] text-[color:var(--pa-ink,#121212)] rounded-[var(--pa-r-card,2px)] p-8 md:p-12 text-center space-y-6 border border-[color:var(--pa-line,#CBC8BE)]">
+          <h2 className="text-3xl md:text-4xl font-medium font-sans tracking-tight text-[color:var(--pa-ink,#121212)]">
             Try It With Your Own Agent
           </h2>
-          <p className="text-[#262523] max-w-2xl mx-auto text-sm sm:text-base font-sans leading-relaxed">
+          <p className="text-[color:var(--pa-body,#262523)] max-w-2xl mx-auto text-sm sm:text-base font-sans leading-relaxed">
             Create a free account, start from a template and chat with your agent in Test LLM. Talk to it out loud and place real calls once you pick a plan.
           </p>
           <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-4 relative z-10">
             <button
               onClick={() => setPage("dashboard")}
-              className="py-3 px-8 text-xs font-mono uppercase tracking-wider bg-[#121212] hover:bg-black text-white font-medium rounded-[2px] inline-flex items-center gap-2 transition-colors cursor-pointer"
+              className="py-3 px-8 text-xs font-mono uppercase tracking-wider bg-[color:var(--pa-solid,#121212)] hover:bg-[color:var(--pa-solid-hover,#000)] text-[color:var(--pa-on-solid,#fff)] font-medium rounded-[var(--pa-r-btn,2px)] inline-flex items-center gap-2 transition-colors cursor-pointer"
             >
               Create Free Account <ArrowRight className="w-4 h-4" />
             </button>
             {signedIn && (
               <button
                 onClick={() => setPage("guide")}
-                className="py-3 px-8 text-xs font-mono uppercase tracking-wider bg-[#DFDCD4] hover:bg-[#D5D1C7] text-[#121212] font-medium rounded-[2px] inline-flex items-center gap-2 border border-[#CBC8BE] cursor-pointer transition-colors"
+                className="py-3 px-8 text-xs font-mono uppercase tracking-wider bg-[color:var(--pa-card2,#DFDCD4)] hover:bg-[color:var(--pa-card3,#D5D1C7)] text-[color:var(--pa-ink,#121212)] font-medium rounded-[var(--pa-r-btn,2px)] inline-flex items-center gap-2 border border-[color:var(--pa-line,#CBC8BE)] cursor-pointer transition-colors"
               >
                 Read the Product Guide
               </button>

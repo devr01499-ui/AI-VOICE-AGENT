@@ -42,6 +42,8 @@ import {
 import { Popover, PopoverTrigger, PopoverContent } from "./components/ui/popover";
 import Navbar from "./components/layout/Navbar";
 import Footer from "./components/layout/Footer";
+import { AURORA_CSS, AURORA_VARS, DarkSplashMark } from "./components/layout/auroraTheme";
+import VoiceField from "./components/layout/VoiceField";
 import { csvRow } from "./lib/csv";
 import { RecordingPlayer } from "./components/calls/RecordingPlayer";
 import { CallHandoffsPanel } from "./components/calls/CallHandoffsPanel";
@@ -6281,8 +6283,16 @@ export default function App() {
   }
 
   return (
-    <div className="bg-[#E5E3DC] text-[#121212] min-h-screen relative overflow-hidden font-sans selection:bg-[#121212] selection:text-[#E5E3DC]">
-      
+    // Public website, "Aurora" dark look (components/layout/auroraTheme.ts). overflow-clip clips like
+    // overflow-hidden but is not a scroll box, so sticky elements (home scroll story, guide contents)
+    // can stick. isolate: the top glow (-z-10) sits above this background and below the page.
+    <div style={AURORA_VARS} className="cv-aurora bg-[#050807] text-white min-h-screen relative isolate overflow-clip font-sans selection:bg-[#34D399] selection:text-[#04110B]">
+      <DarkSplashMark />
+      {/* Moving sound-wave ribbons behind every public page (fixed to the screen, below the content). */}
+      <VoiceField className="-z-10" />
+      {page !== "home" && (
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[760px] -z-10 bg-[radial-gradient(50%_60%_at_12%_0%,rgba(16,185,129,0.22),transparent_70%),radial-gradient(42%_55%_at_92%_6%,rgba(249,115,22,0.16),transparent_70%)]" />
+      )}
       <style>{`
         @keyframes wave {
           0% { transform: scaleY(0.4); }
@@ -6295,9 +6305,10 @@ export default function App() {
         * { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
         .font-sora { font-family: 'Sora', sans-serif; }
         .font-mono { font-family: 'Space Mono', 'IBM Plex Mono', monospace; }
+        ${AURORA_CSS}
       `}</style>
 
-      <Navbar page={page} setPage={handleNavigate} session={session} />
+      <Navbar page={page} setPage={handleNavigate} session={session} dark />
 
       {/* initial={false}: the first page appears immediately; the fade only runs on later navigations. */}
       <AnimatePresence mode="wait" initial={false}>
@@ -6349,7 +6360,7 @@ export default function App() {
         </motion.div>
       </AnimatePresence>
 
-      <Footer setPage={handleNavigate} signedIn={!!session} />
+      <Footer setPage={handleNavigate} hideCta={page === "home"} signedIn={!!session} />
       {/* Website assistant: public pages only (the logged-out /dashboard sign-in screen is excluded). */}
       {(page as string) !== "dashboard" && (
         <SiteChatMount

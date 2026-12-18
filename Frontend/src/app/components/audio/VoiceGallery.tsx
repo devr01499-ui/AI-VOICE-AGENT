@@ -172,11 +172,11 @@ export default function VoiceGallery({ setPage }: VoiceGalleryProps) {
       />
 
       {/* ── Filter Controls Card ────────────────────────────────────── */}
-      <div className="bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] p-6 md:p-8 space-y-6">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-[#CBC8BE]">
+      <div className="bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-6 md:p-8 space-y-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-[color:var(--pa-line,#CBC8BE)]">
           {/* Gender Filter */}
           <div className="space-y-2">
-            <span className="text-[11px] font-bold text-[#121212] uppercase tracking-widest font-mono flex items-center gap-1.5">
+            <span className="text-[11px] font-bold text-[color:var(--pa-ink,#121212)] uppercase tracking-widest font-mono flex items-center gap-1.5">
               <User className="w-3.5 h-3.5" /> Filter By Gender
             </span>
             <div className="flex items-center gap-2">
@@ -184,10 +184,10 @@ export default function VoiceGallery({ setPage }: VoiceGalleryProps) {
                 <button
                   key={g}
                   onClick={() => setSelectedGender(g)}
-                  className={`px-3.5 py-1.5 rounded-[2px] text-xs font-mono uppercase tracking-wider transition-all cursor-pointer ${
+                  className={`px-3.5 py-1.5 rounded-[var(--pa-r-btn,2px)] text-xs font-mono uppercase tracking-wider transition-all cursor-pointer ${
                     selectedGender === g 
-                      ? "bg-[#121212] text-white border border-[#121212]" 
-                      : "bg-[#DFDCD4] text-[#121212] hover:bg-[#D5D1C7] border border-[#CBC8BE]"
+                      ? "bg-[color:var(--pa-solid,#121212)] text-[color:var(--pa-on-solid,#fff)] border border-[color:var(--pa-inkline,#121212)]" 
+                      : "bg-[color:var(--pa-card2,#DFDCD4)] text-[color:var(--pa-ink,#121212)] hover:bg-[color:var(--pa-card3,#D5D1C7)] border border-[color:var(--pa-line,#CBC8BE)]"
                   }`}
                 >
                   {g}
@@ -198,7 +198,7 @@ export default function VoiceGallery({ setPage }: VoiceGalleryProps) {
 
           {/* Tone Filter */}
           <div className="space-y-2">
-            <span className="text-[11px] font-bold text-[#121212] uppercase tracking-widest font-mono flex items-center gap-1.5">
+            <span className="text-[11px] font-bold text-[color:var(--pa-ink,#121212)] uppercase tracking-widest font-mono flex items-center gap-1.5">
               <Volume2 className="w-3.5 h-3.5" /> Tonal Persona
             </span>
             <div className="flex flex-wrap items-center gap-2">
@@ -206,10 +206,10 @@ export default function VoiceGallery({ setPage }: VoiceGalleryProps) {
                 <button
                   key={t}
                   onClick={() => setSelectedTone(t)}
-                  className={`px-3 py-1.5 rounded-[2px] text-xs font-mono uppercase tracking-wider transition-all cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-[var(--pa-r-btn,2px)] text-xs font-mono uppercase tracking-wider transition-all cursor-pointer ${
                     selectedTone === t 
-                      ? "bg-[#121212] text-white border border-[#121212]" 
-                      : "bg-[#DFDCD4] text-[#121212] hover:bg-[#D5D1C7] border border-[#CBC8BE]"
+                      ? "bg-[color:var(--pa-solid,#121212)] text-[color:var(--pa-on-solid,#fff)] border border-[color:var(--pa-inkline,#121212)]" 
+                      : "bg-[color:var(--pa-card2,#DFDCD4)] text-[color:var(--pa-ink,#121212)] hover:bg-[color:var(--pa-card3,#D5D1C7)] border border-[color:var(--pa-line,#CBC8BE)]"
                   }`}
                 >
                   {t}
@@ -221,7 +221,7 @@ export default function VoiceGallery({ setPage }: VoiceGalleryProps) {
 
         {/* Dialect Selector */}
         <div className="space-y-2">
-          <span className="text-[11px] font-bold text-[#121212] uppercase tracking-widest font-mono flex items-center gap-1.5">
+          <span className="text-[11px] font-bold text-[color:var(--pa-ink,#121212)] uppercase tracking-widest font-mono flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" /> Active Dialect Matrix
           </span>
           <div className="flex flex-wrap items-center gap-2">
@@ -229,10 +229,10 @@ export default function VoiceGallery({ setPage }: VoiceGalleryProps) {
               <button
                 key={l.id}
                 onClick={() => setSelectedLang(l.id)}
-                className={`px-3.5 py-1.5 rounded-[2px] text-xs font-mono border transition-all cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-[var(--pa-r-btn,2px)] text-xs font-mono border transition-all cursor-pointer ${
                   selectedLang === l.id 
-                    ? "bg-[#121212] text-white border-[#121212]" 
-                    : "bg-[#DFDCD4] border-[#CBC8BE] text-[#121212] hover:bg-[#D5D1C7]"
+                    ? "bg-[color:var(--pa-solid,#121212)] text-[color:var(--pa-on-solid,#fff)] border-[color:var(--pa-inkline,#121212)]" 
+                    : "bg-[color:var(--pa-card2,#DFDCD4)] border-[color:var(--pa-line,#CBC8BE)] text-[color:var(--pa-ink,#121212)] hover:bg-[color:var(--pa-card3,#D5D1C7)]"
                 }`}
               >
                 {l.name}
@@ -250,15 +250,15 @@ export default function VoiceGallery({ setPage }: VoiceGalleryProps) {
           return (
             <div 
               key={v.id} 
-              className={`bg-[#EBE9E2] border rounded-[2px] p-6 flex flex-col justify-between transition-colors relative overflow-hidden ${
-                isPlaying ? "border-[#121212] ring-1 ring-[#121212]" : "border-[#CBC8BE] hover:border-[#9C998F]"
+              className={`bg-[color:var(--pa-card,#EBE9E2)] border rounded-[var(--pa-r-card,2px)] p-6 flex flex-col justify-between transition-colors relative overflow-hidden ${
+                isPlaying ? "border-[color:var(--pa-inkline,#121212)] ring-1 ring-[color:var(--pa-inkline,#121212)]" : "border-[color:var(--pa-line,#CBC8BE)] hover:border-[color:var(--pa-line2,#9C998F)]"
               }`}
             >
               <div>
                 {/* Header: DP Avatar + Name + Meta */}
                 <div className="flex items-start gap-4 mb-4">
                   <div className="relative flex-shrink-0">
-                    <div className="w-12 h-12 rounded-[2px] overflow-hidden border border-[#CBC8BE] bg-[#DFDCD4]">
+                    <div className="w-12 h-12 rounded-[var(--pa-r-card,2px)] overflow-hidden border border-[color:var(--pa-line,#CBC8BE)] bg-[color:var(--pa-card2,#DFDCD4)]">
                       <img 
                         src={v.avatar} 
                         alt={`${v.name} - ${v.gender} Voice Avatar`} 
@@ -273,32 +273,32 @@ export default function VoiceGallery({ setPage }: VoiceGalleryProps) {
                   {/* Name and Meta */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-1">
-                      <h3 className="font-medium text-base text-[#121212] font-sans truncate">
+                      <h3 className="font-medium text-base text-[color:var(--pa-ink,#121212)] font-sans truncate">
                         {v.name}
                       </h3>
-                      <span className="text-[10px] font-mono font-medium text-[#121212] bg-[#DFDCD4] px-2 py-0.5 rounded-[1px] border border-[#CBC8BE] flex-shrink-0">
+                      <span className="text-[10px] font-mono font-medium text-[color:var(--pa-ink,#121212)] bg-[color:var(--pa-card2,#DFDCD4)] px-2 py-0.5 rounded-[1px] border border-[color:var(--pa-line,#CBC8BE)] flex-shrink-0">
                         {v.badge}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2 mt-1 text-xs text-[#262523] font-mono">
+                    <div className="flex items-center gap-2 mt-1 text-xs text-[color:var(--pa-body,#262523)] font-mono">
                       <span>{v.gender}</span>
                       <span>·</span>
                       <span>{v.tone}</span>
                       <span>·</span>
-                      <span className="text-[11px] text-[#262523]">{v.pitch}</span>
+                      <span className="text-[11px] text-[color:var(--pa-body,#262523)]">{v.pitch}</span>
                     </div>
                   </div>
                 </div>
 
                 {/* Description */}
-                <p className="text-xs text-[#262523] leading-relaxed font-sans mb-4">
+                <p className="text-xs text-[color:var(--pa-body,#262523)] leading-relaxed font-sans mb-4">
                   {v.description}
                 </p>
 
                 {/* Audio Quote Box */}
-                <div className="bg-[#DFDCD4] rounded-[2px] p-3.5 border border-[#CBC8BE] text-left relative mb-4">
-                  <p className="text-xs text-[#121212] italic font-normal leading-relaxed font-sans">
+                <div className="bg-[color:var(--pa-card2,#DFDCD4)] rounded-[var(--pa-r-card,2px)] p-3.5 border border-[color:var(--pa-line,#CBC8BE)] text-left relative mb-4">
+                  <p className="text-xs text-[color:var(--pa-ink,#121212)] italic font-normal leading-relaxed font-sans">
                     "{v.quote}"
                   </p>
                 </div>
@@ -307,8 +307,8 @@ export default function VoiceGallery({ setPage }: VoiceGalleryProps) {
               {/* Bottom Interactive Area: Waveform + Preview Button */}
               <div className="space-y-3 pt-2">
                 {/* Visualizer Wave Bar */}
-                <div className="flex items-center gap-1.5 h-6 px-3 bg-[#DFDCD4] rounded-[2px] border border-[#CBC8BE]">
-                  <span className="text-[10px] font-mono font-medium text-[#262523] mr-1">DSP</span>
+                <div className="flex items-center gap-1.5 h-6 px-3 bg-[color:var(--pa-card2,#DFDCD4)] rounded-[var(--pa-r-card,2px)] border border-[color:var(--pa-line,#CBC8BE)]">
+                  <span className="text-[10px] font-mono font-medium text-[color:var(--pa-body,#262523)] mr-1">DSP</span>
                   {[8, 16, 24, 12, 20, 28, 14, 22, 10, 18, 26, 12, 16, 8, 20, 14].map((h, i) => (
                     <motion.div
                       key={i}
@@ -324,11 +324,11 @@ export default function VoiceGallery({ setPage }: VoiceGalleryProps) {
                         ease: "easeInOut"
                       } : { duration: 0.2 }}
                       className={`w-1 rounded-[1px] ${
-                        isPlaying ? "bg-[#121212]" : "bg-[#CBC8BE]"
+                        isPlaying ? "bg-[color:var(--pa-panel,#121212)]" : "bg-[color:var(--pa-card3,#CBC8BE)]"
                       }`}
                     />
                   ))}
-                  <span className="text-[10px] font-mono font-medium ml-auto text-[#262523]">
+                  <span className="text-[10px] font-mono font-medium ml-auto text-[color:var(--pa-body,#262523)]">
                     {isPlaying ? "PLAYING" : "16kHz"}
                   </span>
                 </div>
@@ -337,7 +337,7 @@ export default function VoiceGallery({ setPage }: VoiceGalleryProps) {
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => handlePlayVoice(v.id)}
-                    className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-[2px] text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer bg-[#121212] text-white hover:bg-black font-medium"
+                    className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-[var(--pa-r-btn,2px)] text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer bg-[color:var(--pa-solid,#121212)] text-[color:var(--pa-on-solid,#fff)] hover:bg-[color:var(--pa-solid-hover,#000)] font-medium"
                   >
                     {isPlaying ? (
                       <>
@@ -353,7 +353,7 @@ export default function VoiceGallery({ setPage }: VoiceGalleryProps) {
                   <button
                     onClick={() => setPage("dashboard")}
                     title="Select this voice persona in Agent Studio"
-                    className="p-2.5 rounded-[2px] border border-[#CBC8BE] bg-[#DFDCD4] hover:bg-[#D5D1C7] text-[#121212] transition-colors cursor-pointer"
+                    className="p-2.5 rounded-[var(--pa-r-card,2px)] border border-[color:var(--pa-line,#CBC8BE)] bg-[color:var(--pa-card2,#DFDCD4)] hover:bg-[color:var(--pa-card3,#D5D1C7)] text-[color:var(--pa-ink,#121212)] transition-colors cursor-pointer"
                   >
                     <ArrowRight className="w-4 h-4" />
                   </button>

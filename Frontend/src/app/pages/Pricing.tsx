@@ -231,13 +231,13 @@ export default function Pricing({ setPage, isDashboard }: PricingProps) {
   }, []);
 
   return (
-    <div className={`${isDashboard ? "space-y-12 pb-12 pt-4 bg-transparent font-sans" : "space-y-20 pb-32 pt-28 bg-[#E5E3DC] min-h-screen relative font-sans text-[#121212]"}`}>
+    <div className={`${isDashboard ? "space-y-12 pb-12 pt-4 bg-transparent font-sans" : "space-y-20 pb-32 pt-28 bg-[color:var(--pa-page,#E5E3DC)] min-h-screen relative font-sans text-[color:var(--pa-ink,#121212)]"}`}>
       
       {!isDashboard && (
         <section className="px-6 max-w-5xl mx-auto text-center space-y-6 relative z-10">
           <div className="hatched-strip h-10 w-full mb-8" />
           
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[2px] bg-[#DFDCD4] border border-[#CBC8BE] text-[#121212] text-xs font-mono uppercase tracking-wider">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[var(--pa-r-card,2px)] bg-[color:var(--pa-card2,#DFDCD4)] border border-[color:var(--pa-line,#CBC8BE)] text-[color:var(--pa-ink,#121212)] text-xs font-mono uppercase tracking-wider">
             <span>|</span>
             <span>Bundled Minute Plans</span>
           </div>
@@ -245,7 +245,7 @@ export default function Pricing({ setPage, isDashboard }: PricingProps) {
           <motion.h1 
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
-            className="text-4xl md:text-5xl lg:text-6xl font-normal md:font-medium text-[#121212] tracking-tight leading-[1.08] font-sans"
+            className="text-4xl md:text-5xl lg:text-6xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] tracking-tight leading-[1.08] font-sans"
           >
             Simple Plans With Everything Included
           </motion.h1>
@@ -254,7 +254,7 @@ export default function Pricing({ setPage, isDashboard }: PricingProps) {
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
-            className="text-[#262523] text-base md:text-lg max-w-3xl mx-auto font-sans leading-relaxed"
+            className="text-[color:var(--pa-body,#262523)] text-base md:text-lg max-w-3xl mx-auto font-sans leading-relaxed"
           >
             One price per plan covers speech recognition, AI reasoning and natural voices. No separate per-service fees.
           </motion.p>
@@ -264,20 +264,20 @@ export default function Pricing({ setPage, isDashboard }: PricingProps) {
       {/* ── 3 Main Plan Cards Grid ───────────────────────────────────────── */}
       <section className="px-6 max-w-7xl mx-auto relative z-10">
         <div className="text-center max-w-3xl mx-auto mb-12 space-y-3">
-          <span className="text-xs font-mono text-[#121212] uppercase tracking-widest">
+          <span className="text-xs font-mono text-[color:var(--pa-ink,#121212)] uppercase tracking-widest">
             | PLANS & BUNDLED MINUTES
           </span>
-          <h2 className="text-3xl md:text-4xl font-normal md:font-medium text-[#121212] font-sans tracking-tight">
+          <h2 className="text-3xl md:text-4xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
             Choose The Capacity That Fits Your Operations
           </h2>
         </div>
 
         {testPlan && (
-          <div data-testid="plan-card-test" className="mb-6 bg-[#EBE9E2] border-2 border-dashed border-[#121212] rounded-[2px] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 text-[#121212]">
+          <div data-testid="plan-card-test" className="mb-6 bg-[color:var(--pa-card,#EBE9E2)] border-2 border-dashed border-[color:var(--pa-inkline,#121212)] rounded-[var(--pa-r-card,2px)] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 text-[color:var(--pa-ink,#121212)]">
             <div className="min-w-0">
               <div className="flex items-center gap-2 mb-1 flex-wrap">
                 <h3 className="font-medium text-xl font-sans">{testPlan.name} Plan</h3>
-                <span className="text-[10px] font-mono uppercase tracking-wider bg-[#121212] text-white px-2 py-0.5 rounded-[1px]">Limited test offer</span>
+                <span className="text-[10px] font-mono uppercase tracking-wider bg-[color:var(--pa-panel,#121212)] text-white px-2 py-0.5 rounded-[1px]">Limited test offer</span>
               </div>
               <p className="text-sm font-sans">
                 <span className="font-mono font-bold text-2xl mr-2">{formatInr(testPlan.price)}</span>
@@ -287,7 +287,7 @@ export default function Pricing({ setPage, isDashboard }: PricingProps) {
             <button
               onClick={() => handlePurchase(testPlan.name, testPlan.price)}
               disabled={purchasingPlan === testPlan.name}
-              className="py-3 px-6 bg-[#121212] hover:bg-black text-white font-mono uppercase tracking-wider text-xs rounded-[2px] transition-colors whitespace-nowrap flex items-center justify-center gap-2 cursor-pointer font-medium"
+              className="py-3 px-6 bg-[color:var(--pa-solid,#121212)] hover:bg-[color:var(--pa-solid-hover,#000)] text-[color:var(--pa-on-solid,#fff)] font-mono uppercase tracking-wider text-xs rounded-[var(--pa-r-btn,2px)] transition-colors whitespace-nowrap flex items-center justify-center gap-2 cursor-pointer font-medium"
             >
               {purchasingPlan === testPlan.name ? <Loader2 className="w-4 h-4 animate-spin" /> : `Purchase ${testPlan.name} Plan`}
             </button>
@@ -312,31 +312,31 @@ export default function Pricing({ setPage, isDashboard }: PricingProps) {
                 key={plan.key}
                 data-testid={`plan-card-${plan.key}`}
                 className={featured
-                  ? 'bg-[#DFDCD4] border-2 border-[#121212] rounded-[2px] p-8 flex flex-col justify-between relative shadow-sm'
-                  : 'bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] p-8 flex flex-col justify-between hover:border-[#9C998F] transition-colors'}
+                  ? 'bg-[color:var(--pa-card2,#DFDCD4)] border-2 border-[color:var(--pa-inkline,#121212)] rounded-[var(--pa-r-card,2px)] p-8 flex flex-col justify-between relative shadow-sm'
+                  : 'bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-8 flex flex-col justify-between hover:border-[color:var(--pa-line2,#9C998F)] transition-colors'}
               >
                 {featured && (
-                  <div className="absolute -top-3 right-6 bg-[#121212] text-white text-[10px] font-mono font-bold px-3 py-1 rounded-[1px] uppercase tracking-wider">
+                  <div className="absolute -top-3 right-6 bg-[color:var(--pa-panel,#121212)] text-white text-[10px] font-mono font-bold px-3 py-1 rounded-[1px] uppercase tracking-wider">
                     Recommended
                   </div>
                 )}
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <h3 className="font-medium text-xl text-[#121212] font-sans">{plan.name} Plan</h3>
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#262523] bg-[#DFDCD4] border border-[#CBC8BE] px-2 py-0.5 rounded-[1px]">{plan.tag}</span>
+                    <h3 className="font-medium text-xl text-[color:var(--pa-ink,#121212)] font-sans">{plan.name} Plan</h3>
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-[color:var(--pa-body,#262523)] bg-[color:var(--pa-card2,#DFDCD4)] border border-[color:var(--pa-line,#CBC8BE)] px-2 py-0.5 rounded-[1px]">{plan.tag}</span>
                   </div>
-                  <p className="text-xs text-[#262523] mb-6 font-sans">{plan.description}</p>
+                  <p className="text-xs text-[color:var(--pa-body,#262523)] mb-6 font-sans">{plan.description}</p>
                   <div className="mb-6">
-                    <span className="text-4xl font-bold text-[#121212] font-mono">{formatInr(plan.price)}</span>
-                    <span className="text-xs text-[#262523] font-mono"> one-time</span>
-                    <p className="text-xs font-mono font-medium text-[#121212] mt-1">
+                    <span className="text-4xl font-bold text-[color:var(--pa-ink,#121212)] font-mono">{formatInr(plan.price)}</span>
+                    <span className="text-xs text-[color:var(--pa-body,#262523)] font-mono"> one-time</span>
+                    <p className="text-xs font-mono font-medium text-[color:var(--pa-ink,#121212)] mt-1">
                       {plan.minutes.toLocaleString('en-IN')} minutes · ₹{effectiveRate(plan)}/min effective
                     </p>
                   </div>
-                  <ul className="space-y-3 mb-8 text-xs text-[#121212] font-sans">
+                  <ul className="space-y-3 mb-8 text-xs text-[color:var(--pa-ink,#121212)] font-sans">
                     {features.map((feat) => (
                       <li key={feat} className="flex items-center gap-2.5">
-                        <Check className="w-4 h-4 text-[#121212] flex-shrink-0" /> <span>{feat}</span>
+                        <Check className="w-4 h-4 text-[color:var(--pa-ink,#121212)] flex-shrink-0" /> <span>{feat}</span>
                       </li>
                     ))}
                   </ul>
@@ -344,7 +344,7 @@ export default function Pricing({ setPage, isDashboard }: PricingProps) {
                 <button
                   onClick={() => handlePurchase(plan.name, plan.price)}
                   disabled={purchasingPlan === plan.name}
-                  className="py-3 px-4 bg-[#121212] hover:bg-black text-white font-mono uppercase tracking-wider text-xs rounded-[2px] transition-colors w-full flex items-center justify-center gap-2 cursor-pointer font-medium"
+                  className="py-3 px-4 bg-[color:var(--pa-solid,#121212)] hover:bg-[color:var(--pa-solid-hover,#000)] text-[color:var(--pa-on-solid,#fff)] font-mono uppercase tracking-wider text-xs rounded-[var(--pa-r-card,2px)] transition-colors w-full flex items-center justify-center gap-2 cursor-pointer font-medium"
                 >
                   {purchasingPlan === plan.name ? <Loader2 className="w-4 h-4 animate-spin" /> : `Purchase ${plan.name} Plan`}
                 </button>
@@ -353,7 +353,7 @@ export default function Pricing({ setPage, isDashboard }: PricingProps) {
           })}
         </div>
 
-        <p className="mt-6 text-center text-xs text-[#262523] font-sans">
+        <p className="mt-6 text-center text-xs text-[color:var(--pa-body,#262523)] font-sans">
           Prices in INR. Each plan is a one-time minute pack valid for {PLAN_VALIDITY_DAYS} days from purchase; unused minutes lapse at the end.
           Your plan ends when its minutes are used up or after {PLAN_VALIDITY_DAYS} days, whichever comes first. Buy any plan again to continue.
           Your phone number is released {NUMBER_RELEASE_GRACE_DAYS} days after your plan ends unless you buy a new plan.
@@ -361,18 +361,18 @@ export default function Pricing({ setPage, isDashboard }: PricingProps) {
         </p>
 
         {/* Custom Enterprise Banner */}
-        <div className="mt-12 bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] p-8 md:p-12 flex flex-col md:flex-row items-center justify-between text-[#121212]">
+        <div className="mt-12 bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-8 md:p-12 flex flex-col md:flex-row items-center justify-between text-[color:var(--pa-ink,#121212)]">
           <div className="mb-6 md:mb-0 md:mr-8 text-center md:text-left">
-            <h3 className="text-2xl font-medium mb-2 font-sans tracking-tight text-[#121212]">
+            <h3 className="text-2xl font-medium mb-2 font-sans tracking-tight text-[color:var(--pa-ink,#121212)]">
               Need a Custom Enterprise Contract or On-Premise Gateway?
             </h3>
-            <p className="text-[#262523] text-sm font-sans max-w-2xl leading-relaxed">
+            <p className="text-[color:var(--pa-body,#262523)] text-sm font-sans max-w-2xl leading-relaxed">
               For volume discounts above 30,000 minutes, custom telephony requirements, or custom SLA contracts, our solution engineers can build a tailored deployment package.
             </p>
           </div>
           <button 
             onClick={() => setPage ? setPage("contact") : window.location.href = "/contact"}
-            className="py-3.5 px-8 bg-[#121212] hover:bg-black text-white font-mono uppercase tracking-wider text-xs rounded-[2px] transition-colors whitespace-nowrap cursor-pointer font-medium"
+            className="py-3.5 px-8 bg-[color:var(--pa-solid,#121212)] hover:bg-[color:var(--pa-solid-hover,#000)] text-[color:var(--pa-on-solid,#fff)] font-mono uppercase tracking-wider text-xs rounded-[var(--pa-r-btn,2px)] transition-colors whitespace-nowrap cursor-pointer font-medium"
           >
             Contact Sales Team
           </button>
