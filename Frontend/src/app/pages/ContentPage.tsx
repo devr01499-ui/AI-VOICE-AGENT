@@ -66,7 +66,7 @@ export default function ContentPage({ slug, setPage }: ContentPageProps) {
         const link = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
         if (link) {
           return (
-            <a key={i} href={link[2]} onClick={(e) => go(e, link[2])} className="font-semibold text-[#059669] underline underline-offset-2 hover:text-[#047857]">
+            <a key={i} href={link[2]} onClick={(e) => go(e, link[2])} className="font-semibold text-[color:var(--pa-accent,#059669)] underline underline-offset-2 hover:text-[color:var(--pa-accent,#047857)]">
               {link[1]}
             </a>
           );
@@ -75,16 +75,16 @@ export default function ContentPage({ slug, setPage }: ContentPageProps) {
       });
 
   const table = (head: string[], rows: string[][]) => (
-    <div className="overflow-x-auto border border-[#CBC8BE] rounded-[2px]">
+    <div className="overflow-x-auto border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)]">
       <table className="w-full text-sm text-left">
-        <thead className="bg-[#DFDCD4] text-[#121212]">
+        <thead className="bg-[color:var(--pa-card2,#DFDCD4)] text-[color:var(--pa-ink,#121212)]">
           <tr>{head.map((h, i) => <th key={i} scope="col" className="px-4 py-3 font-bold">{h}</th>)}</tr>
         </thead>
         <tbody>
           {rows.map((r, ri) => (
-            <tr key={ri} className="border-t border-[#CBC8BE]">
+            <tr key={ri} className="border-t border-[color:var(--pa-line,#CBC8BE)]">
               {r.map((c, ci) => ci === 0
-                ? <th key={ci} scope="row" className="px-4 py-3 font-semibold text-[#121212] align-top">{inline(c)}</th>
+                ? <th key={ci} scope="row" className="px-4 py-3 font-semibold text-[color:var(--pa-ink,#121212)] align-top">{inline(c)}</th>
                 : <td key={ci} className="px-4 py-3 align-top">{inline(c)}</td>)}
             </tr>
           ))}
@@ -94,16 +94,16 @@ export default function ContentPage({ slug, setPage }: ContentPageProps) {
   );
 
   const cta = (
-    <div className="bg-[#121212] text-white rounded-[2px] p-6 md:p-8 space-y-4">
+    <div className="bg-[color:var(--pa-panel,#121212)] text-white rounded-[var(--pa-r-card,2px)] p-6 md:p-8 space-y-4">
       <p className="text-xl md:text-2xl font-bold">Build your first agent free</p>
-      <p className="text-sm text-[#D1D5DB] leading-relaxed">
+      <p className="text-sm text-[color:var(--pa-faint,#D1D5DB)] leading-relaxed">
         Create an account, pick a template and chat with your agent in the browser. Real calls start when you buy a plan, {fillContentFacts("{lowestPlan}")}, on your own +91 number from your carrier account.
       </p>
       <div className="flex flex-wrap gap-3">
-        <a href="/signup" className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#059669] hover:bg-[#047857] text-white text-sm font-bold rounded-[2px] transition-colors">
+        <a href="/signup" className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#059669] hover:bg-[#047857] text-white text-sm font-bold rounded-[var(--pa-r-btn,2px)] transition-colors">
           Create free account <ArrowRight className="w-4 h-4" />
         </a>
-        <a href="/pricing" onClick={(e) => go(e, "/pricing")} className="inline-flex items-center gap-2 px-5 py-2.5 border border-white/40 hover:bg-white/10 text-white text-sm font-bold rounded-[2px] transition-colors">
+        <a href="/pricing" onClick={(e) => go(e, "/pricing")} className="inline-flex items-center gap-2 px-5 py-2.5 border border-white/40 hover:bg-white/10 text-white text-sm font-bold rounded-[var(--pa-r-btn,2px)] transition-colors">
           See pricing
         </a>
       </div>
@@ -111,7 +111,7 @@ export default function ContentPage({ slug, setPage }: ContentPageProps) {
   );
 
   const renderBlock = (b: Block, i: number) => {
-    if ("h2" in b) return <h2 key={i} className="text-2xl font-bold text-[#121212] mt-8 mb-4">{b.h2}</h2>;
+    if ("h2" in b) return <h2 key={i} className="text-2xl font-bold text-[color:var(--pa-ink,#121212)] mt-8 mb-4">{b.h2}</h2>;
     if ("p" in b) return <p key={i}>{inline(b.p)}</p>;
     if ("ul" in b) return <ul key={i} className="list-disc pl-6 space-y-2">{b.ul.map((t, j) => <li key={j}>{inline(t)}</li>)}</ul>;
     if ("ol" in b) return <ol key={i} className="list-decimal pl-6 space-y-2">{b.ol.map((t, j) => <li key={j}>{inline(t)}</li>)}</ol>;
@@ -119,9 +119,9 @@ export default function ContentPage({ slug, setPage }: ContentPageProps) {
     if ("planTable" in b) return <Fragment key={i}>{table(PLAN_TABLE.head, PLAN_TABLE.rows)}</Fragment>;
     if ("dialogue" in b) {
       return (
-        <div key={i} className="border border-[#CBC8BE] rounded-[2px] bg-[#DFDCD4] p-5 space-y-3">
+        <div key={i} className="border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] bg-[color:var(--pa-card2,#DFDCD4)] p-5 space-y-3">
           {b.dialogue.map((d, j) => (
-            <p key={j} className="text-sm"><strong className="text-[#121212]">{d.speaker}:</strong> {d.text}</p>
+            <p key={j} className="text-sm"><strong className="text-[color:var(--pa-ink,#121212)]">{d.speaker}:</strong> {d.text}</p>
           ))}
         </div>
       );
@@ -129,12 +129,12 @@ export default function ContentPage({ slug, setPage }: ContentPageProps) {
     if ("faq" in b) {
       return (
         <Fragment key={i}>
-          <h2 className="text-2xl font-bold text-[#121212] mt-8 mb-4">Frequently Asked Questions</h2>
+          <h2 className="text-2xl font-bold text-[color:var(--pa-ink,#121212)] mt-8 mb-4">Frequently Asked Questions</h2>
           <div className="space-y-4">
             {b.faq.map((f, j) => (
-              <div key={j} className="border border-[#CBC8BE] rounded-[2px] p-5 bg-[#DFDCD4]">
-                <h3 className="font-bold text-[#121212] mb-2">Q: {f.q}</h3>
-                <p className="text-sm text-[#262523]">A: {inline(f.a)}</p>
+              <div key={j} className="border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-5 bg-[color:var(--pa-card2,#DFDCD4)]">
+                <h3 className="font-bold text-[color:var(--pa-ink,#121212)] mb-2">Q: {f.q}</h3>
+                <p className="text-sm text-[color:var(--pa-body,#262523)]">A: {inline(f.a)}</p>
               </div>
             ))}
           </div>
@@ -146,13 +146,13 @@ export default function ContentPage({ slug, setPage }: ContentPageProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#E5E3DC] text-[#262523] pt-28 pb-20 px-6 font-sans">
+    <div className="min-h-screen bg-[color:var(--pa-page,#E5E3DC)] text-[color:var(--pa-body,#262523)] pt-28 pb-20 px-6 font-sans">
       <div className="max-w-4xl mx-auto">
         {isBlog ? (
           <a
             href="/blog"
             onClick={(e) => go(e, "/blog")}
-            className="inline-flex items-center gap-2 text-xs font-mono font-bold text-[#121212] mb-8 px-4 py-2 bg-[#DFDCD4] rounded-[2px] border border-[#CBC8BE] hover:bg-[#D5D2C9] transition-colors"
+            className="inline-flex items-center gap-2 text-xs font-mono font-bold text-[color:var(--pa-ink,#121212)] mb-8 px-4 py-2 bg-[color:var(--pa-card2,#DFDCD4)] rounded-[var(--pa-r-btn,2px)] border border-[color:var(--pa-line,#CBC8BE)] hover:bg-[color:var(--pa-card3,#D5D2C9)] transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             Back to Knowledge Hub
@@ -163,46 +163,46 @@ export default function ContentPage({ slug, setPage }: ContentPageProps) {
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
-          className="bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] p-8 md:p-12 space-y-8"
+          className="bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-8 md:p-12 space-y-8"
         >
           <div className="space-y-4">
             {isBlog ? (
-              <div className="flex items-center gap-3 text-xs text-[#5E5D57] font-mono font-bold">
-                <span className="flex items-center gap-1.5"><BookOpen className="w-3.5 h-3.5 text-[#121212]" /> Claritiy Voice Team</span>
-                {entry.readTime ? <><span>·</span><span className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-[#121212]" /> {entry.readTime}</span></> : null}
+              <div className="flex items-center gap-3 text-xs text-[color:var(--pa-mute,#5E5D57)] font-mono font-bold">
+                <span className="flex items-center gap-1.5"><BookOpen className="w-3.5 h-3.5 text-[color:var(--pa-ink,#121212)]" /> Claritiy Voice Team</span>
+                {entry.readTime ? <><span>·</span><span className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-[color:var(--pa-ink,#121212)]" /> {entry.readTime}</span></> : null}
               </div>
             ) : (
-              <p className="text-[11px] font-mono font-bold uppercase tracking-widest text-[#059669]">{entry.eyebrow}</p>
+              <p className="text-[11px] font-mono font-bold uppercase tracking-widest text-[color:var(--pa-accent,#059669)]">{entry.eyebrow}</p>
             )}
-            <h1 className="text-3xl md:text-5xl font-extrabold text-[#121212] leading-tight">{h1}</h1>
+            <h1 className="text-3xl md:text-5xl font-extrabold text-[color:var(--pa-ink,#121212)] leading-tight">{h1}</h1>
             {!isBlog ? (
               <div className="flex flex-wrap gap-3 pt-2">
-                <a href="/signup" className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#121212] hover:bg-[#262523] text-white text-sm font-bold rounded-[2px] transition-colors">
+                <a href="/signup" className="inline-flex items-center gap-2 px-5 py-2.5 bg-[color:var(--pa-solid,#121212)] hover:bg-[color:var(--pa-solid-hover,#262523)] text-[color:var(--pa-on-solid,#fff)] text-sm font-bold rounded-[var(--pa-r-btn,2px)] transition-colors">
                   Create free account <ArrowRight className="w-4 h-4" />
                 </a>
-                <a href="/guide" onClick={(e) => go(e, "/guide")} className="inline-flex items-center gap-2 px-5 py-2.5 border border-[#CBC8BE] bg-[#DFDCD4] hover:bg-[#D5D2C9] text-[#121212] text-sm font-bold rounded-[2px] transition-colors">
+                <a href="/guide" onClick={(e) => go(e, "/guide")} className="inline-flex items-center gap-2 px-5 py-2.5 border border-[color:var(--pa-line,#CBC8BE)] bg-[color:var(--pa-card2,#DFDCD4)] hover:bg-[color:var(--pa-card3,#D5D2C9)] text-[color:var(--pa-ink,#121212)] text-sm font-bold rounded-[var(--pa-r-btn,2px)] transition-colors">
                   See how it works
                 </a>
               </div>
             ) : null}
           </div>
 
-          <div className="bg-[#DFDCD4] border border-[#CBC8BE] rounded-[2px] p-6 font-medium text-[#262523] leading-relaxed">
-            <p className="text-xs font-bold text-[#121212] font-mono uppercase tracking-wider mb-2">{isBlog ? "Direct Answer Summary" : "In short"}</p>
+          <div className="bg-[color:var(--pa-card2,#DFDCD4)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-6 font-medium text-[color:var(--pa-body,#262523)] leading-relaxed">
+            <p className="text-xs font-bold text-[color:var(--pa-ink,#121212)] font-mono uppercase tracking-wider mb-2">{isBlog ? "Direct Answer Summary" : "In short"}</p>
             {inline(entry.summary)}
           </div>
 
-          <div className="space-y-6 text-[#262523] leading-relaxed">
+          <div className="space-y-6 text-[color:var(--pa-body,#262523)] leading-relaxed">
             {entry.blocks.map(renderBlock)}
           </div>
 
           {entry.related?.length ? (
-            <nav aria-label="Related pages" className="border-t border-[#CBC8BE] pt-6">
-              <p className="text-xs font-bold text-[#121212] font-mono uppercase tracking-wider mb-3">Related</p>
+            <nav aria-label="Related pages" className="border-t border-[color:var(--pa-line,#CBC8BE)] pt-6">
+              <p className="text-xs font-bold text-[color:var(--pa-ink,#121212)] font-mono uppercase tracking-wider mb-3">Related</p>
               <ul className="flex flex-wrap gap-2">
                 {entry.related.map(([href, label]) => (
                   <li key={href}>
-                    <a href={href} onClick={(e) => go(e, href)} className="inline-block px-3 py-1.5 text-sm bg-[#DFDCD4] border border-[#CBC8BE] rounded-[2px] text-[#121212] hover:bg-[#D5D2C9]">
+                    <a href={href} onClick={(e) => go(e, href)} className="inline-block px-3 py-1.5 text-sm bg-[color:var(--pa-card2,#DFDCD4)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-btn,2px)] text-[color:var(--pa-ink,#121212)] hover:bg-[color:var(--pa-card3,#D5D2C9)]">
                       {label}
                     </a>
                   </li>

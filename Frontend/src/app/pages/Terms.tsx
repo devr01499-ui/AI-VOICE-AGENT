@@ -18,16 +18,16 @@ const A = ({ href, children }: { href: string; children: ReactNode }) => (
 
 export default function Terms() {
   return (
-    <div className="pt-32 px-6 max-w-4xl mx-auto pb-32 bg-[#E5E3DC] min-h-screen text-[#262523] font-sans">
+    <div className="pt-32 px-6 max-w-4xl mx-auto pb-32 bg-[color:var(--pa-page,#E5E3DC)] min-h-screen text-[color:var(--pa-body,#262523)] font-sans">
       <div className="space-y-4 mb-12">
-        <span className="text-xs font-bold text-[#121212] uppercase tracking-wider bg-[#DFDCD4] border border-[#CBC8BE] px-3 py-1 rounded-[2px] font-mono">
+        <span className="text-xs font-bold text-[color:var(--pa-ink,#121212)] uppercase tracking-wider bg-[color:var(--pa-card2,#DFDCD4)] border border-[color:var(--pa-line,#CBC8BE)] px-3 py-1 rounded-[var(--pa-r-chip,2px)] font-mono">
           TERMS OF SERVICE
         </span>
-        <h1 className="text-4xl md:text-5xl font-extrabold text-[#121212] leading-tight">Terms of Service</h1>
-        <p className="text-xs font-bold text-[#5E5D57] font-mono">Last Updated: December 18, 2026</p>
+        <h1 className="text-4xl md:text-5xl font-extrabold text-[color:var(--pa-ink,#121212)] leading-tight">Terms of Service</h1>
+        <p className="text-xs font-bold text-[color:var(--pa-mute,#5E5D57)] font-mono">Last Updated: December 18, 2026</p>
       </div>
 
-      <div className="prose prose-lg text-[#262523] text-sm md:text-base leading-relaxed space-y-6 bg-[#EBE9E2] border border-[#CBC8BE] p-6 md:p-12 rounded-[2px] break-words">
+      <div className="prose prose-lg text-[color:var(--pa-body,#262523)] text-sm md:text-base leading-relaxed space-y-6 bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] p-6 md:p-12 rounded-[var(--pa-r-card,2px)] break-words">
         <p>
           These Terms of Service (the &quot;Terms&quot;) are an agreement between Claritiy Voice Solutions, a business based in India (&quot;Claritiy Voice&quot;, &quot;we&quot;, &quot;us&quot; or &quot;our&quot;), and the person or organisation that creates an account or uses our services (&quot;you&quot; or &quot;Customer&quot;). They govern your use of the Claritiy Voice website, dashboard, API and AI voice agent platform (the &quot;Services&quot;). Our <A href="/privacy">Privacy Policy</A> explains how we handle personal data and forms part of these Terms.
         </p>
@@ -256,7 +256,7 @@ export default function Terms() {
           Complaints, including about personal data: Grievance Officer, Claritiy Voice Solutions, <A href="mailto:privacy@claritiy.com">privacy@claritiy.com</A>. We acknowledge complaints within 48 hours and aim to resolve them within 30 days.
         </p>
 
-        <hr className="my-12 border-[#CBC8BE]" />
+        <hr className="my-12 border-[color:var(--pa-line,#CBC8BE)]" />
 
         <h2 id="addendum" className="font-sora text-3xl font-extrabold text-ink mt-8 mb-6 scroll-mt-28">ADDENDUM: CALLING, MESSAGING AND AI VOICE COMPLIANCE</h2>
         <p>

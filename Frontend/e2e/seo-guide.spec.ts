@@ -59,7 +59,10 @@ test('home page: example setups instead of testimonials, and no unmeasured figur
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: SEO[''].h1 })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText('These are typical setups built with the product, not customer quotes.')).toBeVisible();
+  // Since the 2026-12-18 home redesign the examples are an example call and an example campaign, each
+  // labelled as an example (the old "typical setups" grid left the home page).
+  await expect(page.getByTestId('call-story').getByText('Example call').first()).toBeAttached();
+  await expect(page.getByTestId('campaign-demo').getByText('Example campaign')).toBeAttached();
   const text = await page.locator('body').innerText();
   for (const banned of ['99.9%', 'MSME', 'Warm Transfer', '94.2%', '89%', 'Commodities are hot']) expect(text).not.toContain(banned);
 });

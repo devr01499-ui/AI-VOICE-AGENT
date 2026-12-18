@@ -145,20 +145,20 @@ export default function FAQ({ setPage }: FAQProps) {
   }, [selectedCategory, searchQuery]);
 
   return (
-    <div className="bg-[#E5E3DC] min-h-screen pt-28 pb-32 px-6 relative font-sans text-[#121212]">
+    <div className="bg-[color:var(--pa-page,#E5E3DC)] min-h-screen pt-28 pb-32 px-6 relative font-sans text-[color:var(--pa-ink,#121212)]">
       <section className="max-w-4xl mx-auto space-y-10">
         <div className="hatched-strip h-10 w-full mb-8" />
         
         {/* ── Title Header ────────────────────────────────────────────── */}
         <div className="text-center space-y-4">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[2px] bg-[#DFDCD4] border border-[#CBC8BE] text-[#121212] text-xs font-mono uppercase tracking-wider">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[var(--pa-r-card,2px)] bg-[color:var(--pa-card2,#DFDCD4)] border border-[color:var(--pa-line,#CBC8BE)] text-[color:var(--pa-ink,#121212)] text-xs font-mono uppercase tracking-wider">
             <span>|</span>
             <span>Straight answers</span>
           </div>
-          <h1 className="text-4xl lg:text-5xl font-normal md:font-medium text-[#121212] tracking-tight font-sans">
+          <h1 className="text-4xl lg:text-5xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] tracking-tight font-sans">
             Frequently Asked Questions
           </h1>
-          <p className="text-[#262523] text-base md:text-lg max-w-xl mx-auto leading-relaxed font-sans">
+          <p className="text-[color:var(--pa-body,#262523)] text-base md:text-lg max-w-xl mx-auto leading-relaxed font-sans">
             What it costs, which languages it speaks, why KYC is needed, how recording and TRAI calling hours work, and how to connect your own systems.
           </p>
         </div>
@@ -166,13 +166,13 @@ export default function FAQ({ setPage }: FAQProps) {
         {/* ── Search & Filter Bar ──────────────────────────────────────── */}
         <div className="space-y-4">
           <div className="relative">
-            <Search className="w-5 h-5 text-[#262523] absolute left-4 top-1/2 -translate-y-1/2" />
+            <Search className="w-5 h-5 text-[color:var(--pa-body,#262523)] absolute left-4 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search, e.g. pricing, Hindi, KYC, recording, API..."
-              className="w-full bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] pl-12 pr-4 py-3 text-sm text-[#121212] placeholder-[#262523] focus:outline-none focus:border-[#121212] transition-colors"
+              className="w-full bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-input,2px)] pl-12 pr-4 py-3 text-sm text-[color:var(--pa-ink,#121212)] placeholder-[color:var(--pa-body,#262523)] focus:outline-none focus:border-[color:var(--pa-inkline,#121212)] transition-colors"
             />
           </div>
 
@@ -181,10 +181,10 @@ export default function FAQ({ setPage }: FAQProps) {
               <button
                 key={cat}
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-3.5 py-1.5 rounded-[2px] text-xs font-mono uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-[var(--pa-r-btn,2px)] text-xs font-mono uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer ${
                   selectedCategory === cat
-                    ? "bg-[#121212] text-white border border-[#121212]"
-                    : "bg-[#DFDCD4] text-[#121212] hover:bg-[#D5D1C7] border border-[#CBC8BE]"
+                    ? "bg-[color:var(--pa-solid,#121212)] text-[color:var(--pa-on-solid,#fff)] border border-[color:var(--pa-inkline,#121212)]"
+                    : "bg-[color:var(--pa-card2,#DFDCD4)] text-[color:var(--pa-ink,#121212)] hover:bg-[color:var(--pa-card3,#D5D1C7)] border border-[color:var(--pa-line,#CBC8BE)]"
                 }`}
               >
                 {cat}
@@ -196,7 +196,7 @@ export default function FAQ({ setPage }: FAQProps) {
         {/* ── Accordion List ───────────────────────────────────────────── */}
         <div className="space-y-3">
           {filteredFaqs.length === 0 ? (
-            <div className="text-center py-12 bg-[#EBE9E2] rounded-[2px] border border-[#CBC8BE] p-6 text-[#262523] text-sm font-sans">
+            <div className="text-center py-12 bg-[color:var(--pa-card,#EBE9E2)] rounded-[var(--pa-r-card,2px)] border border-[color:var(--pa-line,#CBC8BE)] p-6 text-[color:var(--pa-body,#262523)] text-sm font-sans">
               No matching questions found for "{searchQuery}". Reach out to our solutions team directly on WhatsApp or Email.
             </div>
           ) : (
@@ -205,8 +205,8 @@ export default function FAQ({ setPage }: FAQProps) {
               return (
                 <div
                   key={idx}
-                  className={`bg-[#EBE9E2] border rounded-[2px] transition-colors overflow-hidden ${
-                    isOpen ? "border-[#121212]" : "border-[#CBC8BE] hover:border-[#9C998F]"
+                  className={`bg-[color:var(--pa-card,#EBE9E2)] border rounded-[var(--pa-r-card,2px)] transition-colors overflow-hidden ${
+                    isOpen ? "border-[color:var(--pa-inkline,#121212)]" : "border-[color:var(--pa-line,#CBC8BE)] hover:border-[color:var(--pa-line2,#9C998F)]"
                   }`}
                 >
                   <button
@@ -214,15 +214,15 @@ export default function FAQ({ setPage }: FAQProps) {
                     className="w-full p-5 text-left flex items-center justify-between gap-4 cursor-pointer"
                   >
                     <div className="space-y-1">
-                      <span className="text-[10px] font-mono font-medium text-[#121212] bg-[#DFDCD4] px-2 py-0.5 rounded-[1px] border border-[#CBC8BE]">
+                      <span className="text-[10px] font-mono font-medium text-[color:var(--pa-ink,#121212)] bg-[color:var(--pa-card2,#DFDCD4)] px-2 py-0.5 rounded-[1px] border border-[color:var(--pa-line,#CBC8BE)]">
                         {faq.category}
                       </span>
-                      <h3 className="font-medium text-[#121212] text-base mt-1 font-sans">
+                      <h3 className="font-medium text-[color:var(--pa-ink,#121212)] text-base mt-1 font-sans">
                         {faq.q}
                       </h3>
                     </div>
-                    <div className={`w-7 h-7 rounded-[2px] border border-[#CBC8BE] bg-[#DFDCD4] flex items-center justify-center flex-shrink-0 transition-transform ${
-                      isOpen ? "rotate-180 text-[#121212]" : "text-[#262523]"
+                    <div className={`w-7 h-7 rounded-[var(--pa-r-card,2px)] border border-[color:var(--pa-line,#CBC8BE)] bg-[color:var(--pa-card2,#DFDCD4)] flex items-center justify-center flex-shrink-0 transition-transform ${
+                      isOpen ? "rotate-180 text-[color:var(--pa-ink,#121212)]" : "text-[color:var(--pa-body,#262523)]"
                     }`}>
                       <ChevronDown className="w-4 h-4" />
                     </div>
@@ -236,7 +236,7 @@ export default function FAQ({ setPage }: FAQProps) {
                         exit={{ height: 0, opacity: 0 }}
                         transition={{ duration: 0.18 }}
                       >
-                        <div className="px-5 pb-5 pt-1 text-sm text-[#262523] leading-relaxed border-t border-[#CBC8BE] font-sans">
+                        <div className="px-5 pb-5 pt-1 text-sm text-[color:var(--pa-body,#262523)] leading-relaxed border-t border-[color:var(--pa-line,#CBC8BE)] font-sans">
                           {faq.a}
                         </div>
                       </motion.div>
@@ -249,23 +249,23 @@ export default function FAQ({ setPage }: FAQProps) {
         </div>
 
         {/* ── Bottom Help Callout ──────────────────────────────────────── */}
-        <div className="bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] p-8 text-center space-y-4">
-          <h3 className="text-xl font-medium text-[#121212] font-sans">
+        <div className="bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-8 text-center space-y-4">
+          <h3 className="text-xl font-medium text-[color:var(--pa-ink,#121212)] font-sans">
             Still have a question?
           </h3>
-          <p className="text-sm text-[#262523] max-w-md mx-auto font-sans">
+          <p className="text-sm text-[color:var(--pa-body,#262523)] max-w-md mx-auto font-sans">
             The product guide shows every dashboard screen step by step. For anything else, message us and a person will reply, Monday to Saturday, 9 am to 8 pm IST.
           </p>
           <div className="pt-2 flex flex-wrap justify-center gap-3">
             <button
               onClick={() => setPage("guide")}
-              className="px-5 py-2.5 bg-[#DFDCD4] hover:bg-[#D5D1C7] text-[#121212] font-mono text-xs uppercase tracking-wider rounded-[2px] border border-[#CBC8BE] transition-colors cursor-pointer font-medium"
+              className="px-5 py-2.5 bg-[color:var(--pa-card2,#DFDCD4)] hover:bg-[color:var(--pa-card3,#D5D1C7)] text-[color:var(--pa-ink,#121212)] font-mono text-xs uppercase tracking-wider rounded-[var(--pa-r-btn,2px)] border border-[color:var(--pa-line,#CBC8BE)] transition-colors cursor-pointer font-medium"
             >
               Read the Product Guide
             </button>
             <button
               onClick={() => setPage("contact")}
-              className="px-5 py-2.5 bg-[#121212] hover:bg-black text-white font-mono text-xs uppercase tracking-wider rounded-[2px] transition-colors cursor-pointer font-medium"
+              className="px-5 py-2.5 bg-[color:var(--pa-solid,#121212)] hover:bg-[color:var(--pa-solid-hover,#000)] text-[color:var(--pa-on-solid,#fff)] font-mono text-xs uppercase tracking-wider rounded-[var(--pa-r-btn,2px)] transition-colors cursor-pointer font-medium"
             >
               Contact Solutions Desk
             </button>
@@ -273,7 +273,7 @@ export default function FAQ({ setPage }: FAQProps) {
               href="https://wa.me/919707337259?text=Hello%20Claritiy%20Voice%20Team%2C%20I%20have%20a%20question%20about%20your%20voice%20agent%20platform"
               target="_blank"
               rel="noopener noreferrer"
-              className="px-5 py-2.5 bg-[#DFDCD4] hover:bg-[#D5D1C7] text-[#121212] font-mono text-xs uppercase tracking-wider rounded-[2px] border border-[#CBC8BE] transition-colors cursor-pointer font-medium"
+              className="px-5 py-2.5 bg-[color:var(--pa-card2,#DFDCD4)] hover:bg-[color:var(--pa-card3,#D5D1C7)] text-[color:var(--pa-ink,#121212)] font-mono text-xs uppercase tracking-wider rounded-[var(--pa-r-btn,2px)] border border-[color:var(--pa-line,#CBC8BE)] transition-colors cursor-pointer font-medium"
             >
               Chat on WhatsApp
             </a>

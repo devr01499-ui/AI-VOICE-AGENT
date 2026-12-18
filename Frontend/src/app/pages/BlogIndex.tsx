@@ -256,12 +256,12 @@ export default function BlogIndex({ setPage }: BlogIndexProps) {
 
   if (activeArticle) {
     return (
-      <div className="pt-28 px-6 max-w-4xl mx-auto pb-32 min-h-screen bg-[#E5E3DC] relative font-sans text-[#262523]">
+      <div className="pt-28 px-6 max-w-4xl mx-auto pb-32 min-h-screen bg-[color:var(--pa-page,#E5E3DC)] relative font-sans text-[color:var(--pa-body,#262523)]">
         <GeometricGridBackground />
         
         <button 
           onClick={() => setActiveArticleId(null)}
-          className="inline-flex items-center gap-2 text-xs font-mono font-bold text-[#121212] mb-8 px-4 py-2 bg-[#DFDCD4] rounded-[2px] border border-[#CBC8BE] hover:bg-[#D5D2C9] transition-colors relative z-10"
+          className="inline-flex items-center gap-2 text-xs font-mono font-bold text-[color:var(--pa-ink,#121212)] mb-8 px-4 py-2 bg-[color:var(--pa-card2,#DFDCD4)] rounded-[var(--pa-r-btn,2px)] border border-[color:var(--pa-line,#CBC8BE)] hover:bg-[color:var(--pa-card3,#D5D2C9)] transition-colors relative z-10"
         >
           <ArrowLeft className="w-4 h-4" /> Back to Knowledge Hub
         </button>
@@ -269,59 +269,59 @@ export default function BlogIndex({ setPage }: BlogIndexProps) {
         <motion.article 
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-[#EBE9E2] border border-[#CBC8BE] p-8 md:p-14 rounded-[2px] space-y-8 relative z-10 text-[#262523]"
+          className="bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] p-8 md:p-14 rounded-[var(--pa-r-card,2px)] space-y-8 relative z-10 text-[color:var(--pa-body,#262523)]"
         >
           <div className="space-y-4">
-            <span className="px-3 py-1 bg-[#DFDCD4] text-[#121212] rounded-[2px] text-xs font-mono font-bold border border-[#CBC8BE] uppercase tracking-wider">
+            <span className="px-3 py-1 bg-[color:var(--pa-card2,#DFDCD4)] text-[color:var(--pa-ink,#121212)] rounded-[var(--pa-r-chip,2px)] text-xs font-mono font-bold border border-[color:var(--pa-line,#CBC8BE)] uppercase tracking-wider">
               {activeArticle.category}
             </span>
-            <h1 className="text-3xl md:text-5xl font-extrabold text-[#121212] leading-tight">
+            <h1 className="text-3xl md:text-5xl font-extrabold text-[color:var(--pa-ink,#121212)] leading-tight">
               {activeArticle.title}
             </h1>
             
-            <div className="flex flex-wrap items-center gap-6 text-xs font-mono text-[#5E5D57] border-t border-b border-[#CBC8BE] py-4 my-6">
-              <div className="flex items-center gap-2 text-[#121212] font-bold">
-                <User className="w-4 h-4 text-[#121212]" /> {activeArticle.author}
+            <div className="flex flex-wrap items-center gap-6 text-xs font-mono text-[color:var(--pa-mute,#5E5D57)] border-t border-b border-[color:var(--pa-line,#CBC8BE)] py-4 my-6">
+              <div className="flex items-center gap-2 text-[color:var(--pa-ink,#121212)] font-bold">
+                <User className="w-4 h-4 text-[color:var(--pa-ink,#121212)]" /> {activeArticle.author}
               </div>
               <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-[#121212]" /> {activeArticle.date}
+                <Clock className="w-4 h-4 text-[color:var(--pa-ink,#121212)]" /> {activeArticle.date}
               </div>
               <div className="flex items-center gap-2">
-                <Tag className="w-4 h-4 text-[#121212]" /> {activeArticle.readTime}
+                <Tag className="w-4 h-4 text-[color:var(--pa-ink,#121212)]" /> {activeArticle.readTime}
               </div>
             </div>
           </div>
 
           {/* Dual Perspective Callout Box */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-5 bg-[#DFDCD4] rounded-[2px] border border-[#CBC8BE] text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-5 bg-[color:var(--pa-card2,#DFDCD4)] rounded-[var(--pa-r-card,2px)] border border-[color:var(--pa-line,#CBC8BE)] text-xs">
             <div className="space-y-1">
-              <span className="font-mono font-bold text-[#121212] uppercase tracking-wider flex items-center gap-1.5">
+              <span className="font-mono font-bold text-[color:var(--pa-ink,#121212)] uppercase tracking-wider flex items-center gap-1.5">
                 <Eye className="w-3.5 h-3.5" /> EXECUTIVE SUMMARY
               </span>
-              <p className="text-[#262523] leading-relaxed">{activeArticle.nonTechSummary}</p>
+              <p className="text-[color:var(--pa-body,#262523)] leading-relaxed">{activeArticle.nonTechSummary}</p>
             </div>
-            <div className="space-y-1 md:border-l md:border-[#CBC8BE] md:pl-4">
-              <span className="font-mono font-bold text-[#121212] uppercase tracking-wider flex items-center gap-1.5">
-                <Code2 className="w-3.5 h-3.5 text-[#121212]" /> TECHNICAL DEEP-DIVE SUMMARY
+            <div className="space-y-1 md:border-l md:border-[color:var(--pa-line,#CBC8BE)] md:pl-4">
+              <span className="font-mono font-bold text-[color:var(--pa-ink,#121212)] uppercase tracking-wider flex items-center gap-1.5">
+                <Code2 className="w-3.5 h-3.5 text-[color:var(--pa-ink,#121212)]" /> TECHNICAL DEEP-DIVE SUMMARY
               </span>
-              <p className="text-[#262523] leading-relaxed">{activeArticle.techSummary}</p>
+              <p className="text-[color:var(--pa-body,#262523)] leading-relaxed">{activeArticle.techSummary}</p>
             </div>
           </div>
 
-          <div className="text-[#262523] whitespace-pre-wrap text-base md:text-lg leading-relaxed space-y-6">
+          <div className="text-[color:var(--pa-body,#262523)] whitespace-pre-wrap text-base md:text-lg leading-relaxed space-y-6">
             {activeArticle.content}
           </div>
 
-          <div className="mt-12 bg-[#DFDCD4] text-[#121212] rounded-[2px] p-8 text-center space-y-4 border border-[#CBC8BE]">
-            <h3 className="text-2xl font-bold text-[#121212]">
+          <div className="mt-12 bg-[color:var(--pa-card2,#DFDCD4)] text-[color:var(--pa-ink,#121212)] rounded-[var(--pa-r-card,2px)] p-8 text-center space-y-4 border border-[color:var(--pa-line,#CBC8BE)]">
+            <h3 className="text-2xl font-bold text-[color:var(--pa-ink,#121212)]">
               Ready to automate your phone operations?
             </h3>
-            <p className="text-[#262523] text-sm max-w-lg mx-auto">
+            <p className="text-[color:var(--pa-body,#262523)] text-sm max-w-lg mx-auto">
               Build your first AI voice agent from a template and chat with it for free. No code needed.
             </p>
             <button 
               onClick={() => setPage("dashboard")} 
-              className="py-3.5 px-8 text-xs font-mono uppercase tracking-wider bg-[#121212] hover:bg-black text-white font-bold inline-flex items-center gap-2 rounded-[2px] transition-colors"
+              className="py-3.5 px-8 text-xs font-mono uppercase tracking-wider bg-[color:var(--pa-solid,#121212)] hover:bg-[color:var(--pa-solid-hover,#000)] text-[color:var(--pa-on-solid,#fff)] font-bold inline-flex items-center gap-2 rounded-[var(--pa-r-btn,2px)] transition-colors"
             >
               Build Your Agent Now <ArrowRight className="w-4 h-4" />
             </button>
@@ -332,19 +332,19 @@ export default function BlogIndex({ setPage }: BlogIndexProps) {
   }
 
   return (
-    <div className="pt-28 px-6 max-w-7xl mx-auto pb-32 min-h-screen bg-[#E5E3DC] space-y-16 relative font-sans text-[#262523]">
+    <div className="pt-28 px-6 max-w-7xl mx-auto pb-32 min-h-screen bg-[color:var(--pa-page,#E5E3DC)] space-y-16 relative font-sans text-[color:var(--pa-body,#262523)]">
       <GeometricGridBackground />
       
       {/* Header */}
       <div className="text-center max-w-3xl mx-auto space-y-4 relative z-10">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[2px] bg-[#DFDCD4] border border-[#CBC8BE] text-[#121212] text-xs font-mono font-bold tracking-wider uppercase">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[var(--pa-r-card,2px)] bg-[color:var(--pa-card2,#DFDCD4)] border border-[color:var(--pa-line,#CBC8BE)] text-[color:var(--pa-ink,#121212)] text-xs font-mono font-bold tracking-wider uppercase">
           <BookOpen className="w-3.5 h-3.5" />
           ENTERPRISE KNOWLEDGE HUB
         </div>
-        <h1 className="text-4xl md:text-6xl font-extrabold text-[#121212] tracking-tight">
+        <h1 className="text-4xl md:text-6xl font-extrabold text-[color:var(--pa-ink,#121212)] tracking-tight">
           Claritiy Voice Research & Insights
         </h1>
-        <p className="text-[#262523] text-lg leading-relaxed">
+        <p className="text-[color:var(--pa-body,#262523)] text-lg leading-relaxed">
           Technical deep-dives, ROI benchmark studies, buyer guides, and operational strategies for scaling voice AI automation.
         </p>
       </div>
@@ -355,29 +355,29 @@ export default function BlogIndex({ setPage }: BlogIndexProps) {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           onClick={() => openArticle(featuredArticle)}
-          className="bg-[#EBE9E2] text-[#121212] rounded-[2px] p-8 md:p-12 border border-[#CBC8BE] grid grid-cols-1 lg:grid-cols-12 gap-8 items-center cursor-pointer group hover:border-[#121212] transition-colors relative z-10"
+          className="bg-[color:var(--pa-card,#EBE9E2)] text-[color:var(--pa-ink,#121212)] rounded-[var(--pa-r-card,2px)] p-8 md:p-12 border border-[color:var(--pa-line,#CBC8BE)] grid grid-cols-1 lg:grid-cols-12 gap-8 items-center cursor-pointer group hover:border-[color:var(--pa-inkline,#121212)] transition-colors relative z-10"
         >
           <div className="lg:col-span-8 space-y-4">
             <div className="flex items-center gap-3">
-              <span className="px-3 py-1 bg-[#121212] text-white font-mono text-[10px] font-bold rounded-[2px] uppercase tracking-wider">
+              <span className="px-3 py-1 bg-[color:var(--pa-panel,#121212)] text-white font-mono text-[10px] font-bold rounded-[var(--pa-r-chip,2px)] uppercase tracking-wider">
                 FEATURED RESEARCH
               </span>
-              <span className="text-xs font-mono text-[#5E5D57]">{featuredArticle.readTime}</span>
+              <span className="text-xs font-mono text-[color:var(--pa-mute,#5E5D57)]">{featuredArticle.readTime}</span>
             </div>
-            <h2 className="text-2xl md:text-4xl font-bold text-[#121212] group-hover:underline transition-colors">
+            <h2 className="text-2xl md:text-4xl font-bold text-[color:var(--pa-ink,#121212)] group-hover:underline transition-colors">
               {featuredArticle.title}
             </h2>
-            <p className="text-[#262523] text-sm md:text-base leading-relaxed">
+            <p className="text-[color:var(--pa-body,#262523)] text-sm md:text-base leading-relaxed">
               {featuredArticle.excerpt}
             </p>
-            <div className="flex items-center gap-4 text-xs font-mono text-[#5E5D57] pt-2">
+            <div className="flex items-center gap-4 text-xs font-mono text-[color:var(--pa-mute,#5E5D57)] pt-2">
               <span>By {featuredArticle.author}</span>
               <span>•</span>
               <span>{featuredArticle.date}</span>
             </div>
           </div>
           <div className="lg:col-span-4 flex justify-end">
-            <div className="w-14 h-14 rounded-[2px] bg-[#121212] text-white flex items-center justify-center group-hover:scale-105 transition-transform">
+            <div className="w-14 h-14 rounded-[var(--pa-r-card,2px)] bg-[color:var(--pa-panel,#121212)] text-white flex items-center justify-center group-hover:scale-105 transition-transform">
               <ArrowRight className="w-6 h-6" />
             </div>
           </div>
@@ -390,10 +390,10 @@ export default function BlogIndex({ setPage }: BlogIndexProps) {
           <button
             key={cat}
             onClick={() => setSelectedCategory(cat)}
-            className={`px-4 py-2 rounded-[2px] text-xs font-mono font-bold transition-colors whitespace-nowrap ${
+            className={`px-4 py-2 rounded-[var(--pa-r-btn,2px)] text-xs font-mono font-bold transition-colors whitespace-nowrap ${
               selectedCategory === cat
-                ? "bg-[#121212] text-white"
-                : "bg-[#DFDCD4] text-[#262523] border border-[#CBC8BE] hover:bg-[#D5D2C9]"
+                ? "bg-[color:var(--pa-solid,#121212)] text-[color:var(--pa-on-solid,#fff)]"
+                : "bg-[color:var(--pa-card2,#DFDCD4)] text-[color:var(--pa-body,#262523)] border border-[color:var(--pa-line,#CBC8BE)] hover:bg-[color:var(--pa-card3,#D5D2C9)]"
             }`}
           >
             {cat}
@@ -410,21 +410,21 @@ export default function BlogIndex({ setPage }: BlogIndexProps) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: idx * 0.05 }}
             onClick={() => openArticle(article)}
-            className="bg-[#EBE9E2] border border-[#CBC8BE] rounded-[2px] p-8 hover:border-[#121212] transition-colors cursor-pointer flex flex-col justify-between group"
+            className="bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-8 hover:border-[color:var(--pa-inkline,#121212)] transition-colors cursor-pointer flex flex-col justify-between group"
           >
             <div className="space-y-3">
-              <span className="text-[10px] font-mono font-bold text-[#121212] uppercase tracking-widest block">
+              <span className="text-[10px] font-mono font-bold text-[color:var(--pa-ink,#121212)] uppercase tracking-widest block">
                 {article.category}
               </span>
-              <h3 className="text-xl font-bold text-[#121212] group-hover:underline transition-colors line-clamp-2">
+              <h3 className="text-xl font-bold text-[color:var(--pa-ink,#121212)] group-hover:underline transition-colors line-clamp-2">
                 {article.title}
               </h3>
-              <p className="text-[#262523] text-xs line-clamp-3 leading-relaxed">
+              <p className="text-[color:var(--pa-body,#262523)] text-xs line-clamp-3 leading-relaxed">
                 {article.excerpt}
               </p>
             </div>
             
-            <div className="flex items-center justify-between text-[11px] font-mono text-[#5E5D57] pt-6 border-t border-[#CBC8BE] mt-6">
+            <div className="flex items-center justify-between text-[11px] font-mono text-[color:var(--pa-mute,#5E5D57)] pt-6 border-t border-[color:var(--pa-line,#CBC8BE)] mt-6">
               <span>{article.date}</span>
               <span>{article.readTime}</span>
             </div>
@@ -434,17 +434,17 @@ export default function BlogIndex({ setPage }: BlogIndexProps) {
 
       {/* There is no newsletter: the old form sent the address nowhere and still said "subscribed"
           (audit #124). Readers who want to talk to us are pointed to the contact page instead. */}
-      <section className="bg-[#EBE9E2] text-[#121212] rounded-[2px] p-8 md:p-12 border border-[#CBC8BE] text-center space-y-4 relative z-10">
-        <h3 className="text-2xl md:text-3xl font-bold text-[#121212]">
+      <section className="bg-[color:var(--pa-card,#EBE9E2)] text-[color:var(--pa-ink,#121212)] rounded-[var(--pa-r-card,2px)] p-8 md:p-12 border border-[color:var(--pa-line,#CBC8BE)] text-center space-y-4 relative z-10">
+        <h3 className="text-2xl md:text-3xl font-bold text-[color:var(--pa-ink,#121212)]">
           Have a question about your use case?
         </h3>
-        <p className="text-[#262523] text-sm max-w-xl mx-auto">
+        <p className="text-[color:var(--pa-body,#262523)] text-sm max-w-xl mx-auto">
           Tell us what you want to automate and we will show you how a Claritiy Voice agent would handle it.
         </p>
         <div className="pt-2">
           <button
             onClick={() => setPage("contact" as Page)}
-            className="py-3 px-6 bg-[#121212] hover:bg-black text-white font-mono text-xs uppercase tracking-wider font-bold rounded-[2px] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+            className="py-3 px-6 bg-[color:var(--pa-solid,#121212)] hover:bg-[color:var(--pa-solid-hover,#000)] text-[color:var(--pa-on-solid,#fff)] font-mono text-xs uppercase tracking-wider font-bold rounded-[var(--pa-r-btn,2px)] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
           >
             Contact Us <Send className="w-3.5 h-3.5" />
           </button>
