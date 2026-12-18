@@ -869,7 +869,8 @@ export default function AuthGateway({ onSuccess, forceReset = false, notice }: A
 
           {/* Trust strip below card */}
           <div className="flex items-center justify-center gap-4 mt-5">
-            {['256-BIT TLS', 'MSME CERTIFIED', 'ZERO RAW LOGS'].map(b => (
+            {/* Each badge must be true (Security page): the old MSME and raw-log badges were not. */}
+            {['TLS ENCRYPTED', 'NO CARD DETAILS STORED', 'RECORDING OFF BY DEFAULT'].map(b => (
               <span key={b} className="text-[9px] font-bold text-slate-400 font-mono uppercase tracking-wider flex items-center gap-1">
                 <Check className="w-2.5 h-2.5 text-[#059669]" /> {b}
               </span>
