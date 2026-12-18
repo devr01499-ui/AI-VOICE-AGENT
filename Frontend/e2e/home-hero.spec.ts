@@ -3,174 +3,138 @@ import { stubBackend } from './helpers/dashboard';
 import path from 'path';
 
 /**
- * Home hero, 2026-12-01 (owner: "the exact animation that was there earlier, use the complete frame,
- * no space left, right, top or bottom, make it look big"; headline and text below it).
- *  - the "How a call flows" diagram starts right under the navbar, spans the full width and fills the
- *    first screen on desktop; the headline, explanation, buttons and key facts are below it
- *  - Diagram Flow / USP Grid tabs and the pause button work
- *  - the voice orb in the hub is drawn (it used to be an empty space: broken lottie data)
- *  - no sideways scroll on phone, tablet, laptop and wide screens
+ * Home page redesign (2026-12-18, owner: "look for all the voice ai platforms, redesign the home page,
+ * proper content, animations, lotties, ui, ux"):
+ *  - the hero starts under the navbar; the H1 (same words as seoPages.json) and the main button are on
+ *    the first screen at laptop, wide and phone sizes
+ *  - every heading is readable against its own background (the global heading colour once made the
+ *    hero H1 dark-on-dark)
+ *  - the example call plays turn by turn, ends with its outcomes, and is labelled as an example
+ *  - the Lottie animations really paint shapes (the old hand-written lottie never drew)
+ *  - the voice previews switch language and play / pause the real preview files
+ *  - reduced motion: the example call is shown complete and still
+ *  - no sideways scroll at phone, tablet, laptop and wide sizes; the footer call to action is not
+ *    repeated on the home page (it stays on other pages)
  */
-const PROOF = path.resolve(process.cwd(), '../docs/proof');
+const PROOF = path.resolve(process.cwd(), '../docs/proof/home-redesign');
 const H1 = 'Human-Like AI Voice Agents for Indian Businesses';
-
-async function layout(page: Page) {
-  return page.evaluate(() => {
-    const d = document.querySelector('[data-testid=hero-diagram]')!.getBoundingClientRect();
-    const nav = document.querySelector('nav, header')!.getBoundingClientRect();
-    const h1 = document.querySelector('h1')!.getBoundingClientRect();
-    return { top: d.top, bottom: d.bottom, left: d.left, width: d.width, navBottom: nav.bottom, h1Top: h1.top, vw: innerWidth, vh: innerHeight };
-  });
-}
-
-// The page wrapper slides in (0.3 s) on load; measure once it has settled.
-async function settledLayout(page: Page) {
-  await expect.poll(async () => { const l = await layout(page); return Math.abs(l.top - l.navBottom); }, { timeout: 5_000 }).toBeLessThanOrEqual(1);
-  return layout(page);
-}
 
 test.beforeEach(async ({ page }) => { await stubBackend(page); });
 
-test('the diagram fills the first screen edge to edge; the headline is below it', async ({ page }) => {
-  test.setTimeout(90_000);
-  for (const [w, h] of [[1440, 900], [1920, 1080], [1280, 720]]) {
-    await page.setViewportSize({ width: w, height: h });
-    await page.goto('/');
-    await expect(page.getByTestId('hero-diagram')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole('heading', { level: 1, name: H1 })).toBeVisible();
-    const l = await settledLayout(page); // no gap under the navbar
-    expect(l.left).toBe(0);
-    expect(l.width).toBe(l.vw); // full width, no side margins
-    expect(l.bottom).toBeGreaterThanOrEqual(l.vh - 4); // reaches the bottom of the first screen
-    expect(l.h1Top).toBeGreaterThan(l.bottom); // headline below the animation
-  }
-  await expect(page.getByTestId('hero-diagram').getByRole('button', { name: /Build Your AI Agent/ })).toBeVisible(); // billboard CTA in the first screen
-});
-
-test('tabs, pause and the voice orb', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+async function open(page: Page, w: number, h: number) {
+  await page.setViewportSize({ width: w, height: h });
   await page.goto('/');
-  const d = page.getByTestId('hero-diagram');
-  await expect(d.getByText('Claritiy Voice AI')).toBeVisible({ timeout: 30_000 });
-  // the orb sits above the hub title and has a real size
-  const orb = d.getByText('Claritiy Voice AI').locator('xpath=preceding-sibling::div[1]');
-  const ob = (await orb.boundingBox())!;
-  expect(ob.width).toBeGreaterThan(60);
-  expect(await orb.locator('span').count()).toBeGreaterThanOrEqual(4);
-  await d.getByRole('button', { name: 'Pause Rotation' }).click();
-  await expect(d.getByRole('button', { name: 'Play Rotation' })).toBeVisible();
-  await d.getByRole('button', { name: 'USP Grid' }).click();
-  await expect(d.getByText('Your +91 Business Number')).toBeVisible();
-  await expect(d.getByText('TLS-encrypted call streams', { exact: false })).toBeVisible();
-  await d.getByRole('button', { name: 'Diagram Flow' }).click();
-  await expect(d.getByText('Your AI voice agent')).toBeVisible();
-});
+  await expect(page.getByRole('heading', { level: 1, name: H1 })).toBeVisible({ timeout: 30_000 });
+}
 
-test('phone, tablet, laptop and wide: no sideways scroll (proof screenshots)', async ({ page }) => {
+test('first screen: hero under the navbar, H1 and main button visible, H1 readable', async ({ page }) => {
   test.setTimeout(90_000);
-  for (const vp of [{ name: '390', width: 390, height: 844 }, { name: '768', width: 768, height: 1024 }, { name: '1280x720', width: 1280, height: 720 }, { name: '1440', width: 1440, height: 900 }, { name: '1920', width: 1920, height: 1080 }]) {
-    await page.setViewportSize({ width: vp.width, height: vp.height });
-    await page.goto('/');
-    await expect(page.getByTestId('hero-diagram')).toBeVisible({ timeout: 30_000 });
-    await settledLayout(page); // flush under the navbar
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-    await page.waitForTimeout(1500);
-    await page.screenshot({ path: path.join(PROOF, `home-hero-${vp.name}.png`) });
+  for (const [w, h] of [[1440, 900], [1920, 1080], [1280, 720], [390, 844]]) {
+    await open(page, w, h);
+    const hero = page.getByTestId('home-hero');
+    await expect.poll(async () => {
+      const r = await page.evaluate(() => {
+        const s = document.querySelector('[data-testid=home-hero]')!.getBoundingClientRect();
+        const n = document.querySelector('nav, header')!.getBoundingClientRect();
+        return s.top - n.bottom;
+      });
+      return Math.abs(r);
+    }, { timeout: 5_000 }).toBeLessThanOrEqual(2);
+    const cta = hero.getByRole('button', { name: 'Build your AI agent' });
+    await expect(cta).toBeVisible();
+    expect((await cta.boundingBox())!.y + 40).toBeLessThanOrEqual(h);
+    expect(await page.getByRole('heading', { level: 1 }).evaluate((el) => getComputedStyle(el).color)).toBe('rgb(255, 255, 255)');
   }
 });
 
-test('connection lines meet the cards and carry moving audio; still with reduced motion', async ({ page, browser }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
-  const d = page.getByTestId('hero-diagram');
-  await expect(d.getByText('Claritiy Voice AI')).toBeVisible({ timeout: 30_000 });
-  await settledLayout(page);
-  await d.getByText('Answers From Your Documents', { exact: true }).click(); // a capability in focus: audio flows out to it
-  const check = await page.evaluate(() => {
-    const root = document.querySelector('[data-testid=hero-diagram]')!;
-    const svg = root.querySelector('svg.overflow-visible')!;
-    const s = svg.getBoundingClientRect();
-    const gateway = [...root.querySelectorAll('h5')].find((h) => h.textContent === 'Phone Network')!.closest('div.cursor-pointer')!.getBoundingClientRect();
-    const firstPath = svg.querySelector('path')!.getAttribute('d')!; // "M x y C ..."
-    const [, x, y] = firstPath.match(/^M ([\d.]+) ([\d.]+)/)!.map(Number) as unknown as [string, number, number];
-    return {
-      paths: svg.querySelectorAll('path').length,
-      moving: svg.querySelectorAll('animateMotion').length,
-      startOffX: Math.abs(s.left + x - gateway.right),
-      startOffY: Math.abs(s.top + y - (gateway.top + gateway.height / 2)),
+test('every heading is readable on its own background', async ({ page }) => {
+  await open(page, 1440, 900);
+  const bad = await page.evaluate(() => {
+    const lum = (c: number[]) => {
+      const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
+    const rgb = (s: string) => (s.match(/[\d.]+/g) || []).map(Number);
+    const bgOf = (el: Element | null): number[] => {
+      for (let e = el; e; e = e.parentElement) {
+        const c = rgb(getComputedStyle(e).backgroundColor);
+        if (c.length >= 3 && (c.length < 4 || c[3] > 0.5)) return c.slice(0, 3);
+      }
+      return [255, 255, 255];
+    };
+    const out: string[] = [];
+    document.querySelectorAll('main h1, main h2, main h3, [data-testid=home-hero] h1, section h1, section h2, section h3').forEach((h) => {
+      const fg = rgb(getComputedStyle(h).color).slice(0, 3);
+      const a = lum(fg), b = lum(bgOf(h));
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      if (ratio < 3) out.push(`${(h as HTMLElement).innerText.slice(0, 40)} (${ratio.toFixed(2)})`);
+    });
+    return out;
   });
-  expect(check.paths).toBe(6); // 2 for the phone line + 4 to the capabilities
-  expect(check.moving).toBe(5); // audio both ways (3) + out to the capability in focus (2)
-  expect(check.startOffX).toBeLessThanOrEqual(2); // the line starts exactly at the card edge
-  expect(check.startOffY).toBeLessThanOrEqual(2);
-  await expect(d.getByText(/^(Listening|Understanding|Speaking)$/)).toBeVisible();
+  expect(bad).toEqual([]);
+});
 
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
-  const still = await ctx.newPage();
-  await stubBackend(still);
-  await still.goto('/');
-  await expect(still.getByTestId('hero-diagram').getByText('Claritiy Voice AI')).toBeVisible({ timeout: 30_000 });
-  await still.waitForTimeout(800);
-  expect(await still.evaluate(() => document.querySelectorAll('[data-testid=hero-diagram] animateMotion').length)).toBe(0);
+test('example call plays turn by turn and ends with its outcomes', async ({ page }) => {
+  await open(page, 1440, 900);
+  const call = page.getByTestId('hero-call');
+  await expect(call.getByText('Example call', { exact: false })).toBeVisible();
+  await expect(call.getByText('Namaste, Lotus Dental Clinic', { exact: false })).toBeVisible({ timeout: 6_000 });
+  await expect(call.getByText('confirmation WhatsApp par bhej rahi hoon', { exact: false })).toBeVisible({ timeout: 15_000 });
+  await expect(call.getByTestId('call-status')).toContainText('Call ended', { timeout: 8_000 });
+  await expect(call.getByText('Appointment booked')).toBeVisible();
+  await page.screenshot({ path: path.join(PROOF, 'hero-1440.png') });
+});
+
+test('the Lottie animations paint real shapes', async ({ page }) => {
+  await open(page, 1440, 900);
+  // the player loads after the page is idle; scroll through so every section mounts its animation
+  const H = await page.evaluate(() => document.documentElement.scrollHeight);
+  for (let y = 0; y < H; y += 700) { await page.evaluate((yy) => window.scrollTo(0, yy), y); await page.waitForTimeout(250); }
+  await expect.poll(async () => page.evaluate(() => Array.from(document.querySelectorAll('svg[preserveAspectRatio]')).filter((s) => {
+    const g = s.querySelector('g');
+    const r = g?.getBoundingClientRect();
+    return s.querySelectorAll('path').length >= 4 && !!r && r.width > 4 && r.height > 4;
+  }).length), { timeout: 15_000 }).toBeGreaterThanOrEqual(4);
+});
+
+test('voice previews: switch language, play and pause the real files', async ({ page }) => {
+  await open(page, 1440, 900);
+  await page.getByRole('button', { name: 'Hear the voices' }).click();
+  const voices = page.locator('#voices');
+  await expect(voices.getByRole('heading', { name: /Real voices/ })).toBeInViewport({ timeout: 5_000 });
+  await voices.getByRole('tab', { name: /বাংলা/ }).click();
+  await expect(voices.getByText('Tanu')).toBeVisible();
+  const files: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('/previews/')) files.push(new URL(r.url()).pathname); });
+  await voices.getByRole('button', { name: 'Play Tanu, Bengali voice' }).click();
+  await expect(voices.getByRole('button', { name: 'Pause Tanu, Bengali voice' })).toBeVisible();
+  await expect.poll(() => files.includes('/previews/kore_bn.wav'), { timeout: 5_000 }).toBe(true);
+  await page.screenshot({ path: path.join(PROOF, 'voices-1440.png') });
+  await voices.getByRole('button', { name: 'Pause Tanu, Bengali voice' }).click();
+  await expect(voices.getByRole('button', { name: 'Play Tanu, Bengali voice' })).toBeVisible();
+});
+
+test('reduced motion: the example call is shown complete and still', async ({ browser }) => {
+  const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await stubBackend(page);
+  await page.goto('/');
+  const call = page.getByTestId('hero-call');
+  await expect(call.getByText('confirmation WhatsApp par bhej rahi hoon', { exact: false })).toBeVisible({ timeout: 30_000 });
+  await expect(call.getByText('Namaste, Lotus Dental Clinic', { exact: false })).toBeVisible();
+  await expect(call.getByTestId('call-status')).toHaveText('Call ended');
   await ctx.close();
 });
 
-test('billboard: rotating headline, call to action, greeting in 7 languages, example outcome and feature ticker', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
-  const d = page.getByTestId('hero-diagram');
-  await expect(d.getByText('customer call', { exact: true })).toBeVisible({ timeout: 30_000 });
-  // the headline rotates to the next message
-  await expect(d.getByText('Hindi, English', { exact: true })).toBeVisible({ timeout: 8_000 });
-  // the hub greets in each language; the language name always matches the greeting on screen
-  await expect(d.getByRole('group', { name: 'Speaks 7 Indian languages' })).toBeVisible();
-  const GREETING: Record<string, string> = { Hindi: 'नमस्ते', English: 'Hello', Tamil: 'வணக்கம்', Bengali: 'নমস্কার', Kannada: 'ನಮಸ್ಕಾರ', Malayalam: 'നമസ്കാരം', Gujarati: 'નમસ્તે' };
-  const seen = new Set<string>();
-  for (let k = 0; k < 8; k++) {
-    const pair = await d.getByTestId('hub-greeting').evaluateAll((els) => els.map((el) => [...el.children].map((c) => (c.textContent || '').trim())));
-    for (const [text, lang] of pair) { expect(GREETING[lang]).toBe(text); seen.add(lang); }
-    await page.waitForTimeout(700);
+test('no sideways scroll at any size; footer call to action only off the home page (proof screenshots)', async ({ page }) => {
+  test.setTimeout(120_000);
+  for (const [w, h] of [[390, 844], [768, 1024], [1440, 900], [1920, 1080]]) {
+    await open(page, w, h);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: path.join(PROOF, `first-screen-${w}.png`) });
   }
-  expect(seen.size).toBeGreaterThanOrEqual(3);
-  // one example outcome at a time, labelled as an example, and it changes
-  const outcome = d.getByTestId('hero-outcome');
-  await expect(outcome.getByText('Example outcome')).toBeVisible();
-  const first = await outcome.innerText();
-  await expect.poll(() => outcome.innerText(), { timeout: 6_000 }).not.toBe(first);
-  // ticker at the bottom of the first screen
-  await expect(d.getByLabel('Features')).toBeVisible();
-  const tickerBottom = await d.getByLabel('Features').evaluate((el) => el.getBoundingClientRect().bottom);
-  expect(tickerBottom).toBeLessThanOrEqual(900);
-  // the call to action opens the sign-in / dashboard flow
-  await d.getByRole('button', { name: /Build Your AI Agent/ }).click();
-  await expect(page).not.toHaveURL(/:\d+\/$/);
-});
-
-test('first screen reads calmly: the headline is the biggest text, one call to action, nothing clipped', async ({ page }) => {
-  test.setTimeout(90_000);
-  for (const [w, h] of [[1440, 900], [1280, 720], [1920, 1080]]) {
-    await page.setViewportSize({ width: w, height: h });
-    await page.goto('/');
-    const d = page.getByTestId('hero-diagram');
-    await expect(d.getByText('customer call', { exact: true })).toBeVisible({ timeout: 30_000 });
-    await settledLayout(page);
-    const r = await page.evaluate(() => {
-      const root = document.querySelector('[data-testid=hero-diagram]')!;
-      const headlineEl = [...root.querySelectorAll('p')].find((p) => (p.textContent || '').startsWith('Never miss'))!;
-      const others = [...root.querySelectorAll('p, h4, h5, span')]
-        .filter((el) => !headlineEl.contains(el) && (el as HTMLElement).offsetParent && el.getBoundingClientRect().bottom <= innerHeight && (el.textContent || '').trim())
-        .map((el) => parseFloat(getComputedStyle(el).fontSize));
-      const headline = { px: parseFloat(getComputedStyle(headlineEl).fontSize) };
-      const biggestOther = Math.max(...others);
-      const ctas = [...root.querySelectorAll('button')].filter((b) => /Build Your AI Agent/.test(b.textContent || '') && b.getBoundingClientRect().bottom <= innerHeight).length;
-      // every card in the flow sits fully inside the first screen
-      const cards = [...root.querySelectorAll('div.cursor-pointer')].map((c) => c.getBoundingClientRect()).filter((b) => b.width > 0);
-      const clipped = cards.filter((b) => b.bottom > innerHeight || b.right > innerWidth + 0.5).length;
-      return { headline: headline?.px ?? 0, biggestOther, ctas, clipped };
-    });
-    expect(r.headline).toBeGreaterThan(r.biggestOther);
-    expect(r.ctas).toBe(1);
-    expect(r.clipped).toBe(0);
-  }
+  await expect(page.getByText('Ready to put your phone calls on autopilot?')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Give every caller an answer.' })).toHaveCount(1);
+  await page.goto('/pricing');
+  await expect(page.getByText('Ready to put your phone calls on autopilot?')).toBeVisible({ timeout: 30_000 });
 });

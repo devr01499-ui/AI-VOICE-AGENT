@@ -3,8 +3,9 @@ import { stubBackend } from './helpers/dashboard';
 import path from 'path';
 
 /**
- * Home page "Experience Real-Time Voice AI" simulator (2026-12-02, owner: "first impression is last
- * impression"):
+ * Home page sample-conversation simulator (2026-12-02, owner: "first impression is last
+ * impression"; since the 2026-12-18 redesign it sits under the "Sample conversations" tab of the
+ * "Hear it for yourself" section):
  *  - the voice orb is drawn (the old lottie file rendered nothing and left an empty space)
  *  - pause stops the conversation; play resumes it
  *  - every turn of every sample is reachable (the EMI sample has 5 turns; only 3 were ever shown)
@@ -17,8 +18,9 @@ test.beforeEach(async ({ page }) => { await stubBackend(page); });
 test('voice simulator: orb drawn, pause works, all turns reachable, honest copy', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  const heading = page.getByRole('heading', { name: 'Experience Real-Time Voice AI' });
+  const heading = page.getByRole('heading', { name: /Real voices, in the language/ });
   await heading.scrollIntoViewIfNeeded({ timeout: 30_000 });
+  await page.locator('#voices').getByRole('tab', { name: 'Sample conversations' }).click();
   const orb = page.getByTestId('simulator-orb');
   await orb.scrollIntoViewIfNeeded();
   const box = (await orb.boundingBox())!;
@@ -44,7 +46,7 @@ test('voice simulator: orb drawn, pause works, all turns reachable, honest copy'
   await expect(page.getByText('says it is an AI when asked', { exact: false })).toBeVisible();
   await expect(page.getByText(/indistinguishable/i)).toHaveCount(0);
   await expect(page.getByText(/positive ROI/i)).toHaveCount(0);
-  await orb.evaluate((el) => el.closest('section')!.scrollIntoView());
+  await orb.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await page.waitForTimeout(600);
   await page.screenshot({ path: path.join(PROOF, 'home-simulator-1440.png') });
 });

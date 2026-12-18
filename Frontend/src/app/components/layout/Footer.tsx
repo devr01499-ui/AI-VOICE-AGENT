@@ -38,9 +38,11 @@ const NEED_PAGES: [string, string][] = [
 
 interface FooterProps {
   setPage: (p: Page, extraId?: string) => void;
+  /** The home page ends with its own call to action, so it hides this one (no two in a row). */
+  hideCta?: boolean;
 }
 
-export default function Footer({ setPage }: FooterProps) {
+export default function Footer({ setPage, hideCta = false }: FooterProps) {
   const navigate = (p: Page, href?: string) => {
     if (href && href.startsWith("/")) {
       window.history.pushState(null, "", href);
@@ -61,7 +63,7 @@ export default function Footer({ setPage }: FooterProps) {
   return (
     <footer className="border-t border-[#CBC8BE] bg-[#DFDCD4] pt-16 pb-12 px-6 relative z-10 text-[#262523] font-sans">
       {/* ── Top Enterprise Consultation Callout ─────────────────────────── */}
-      <div className="max-w-7xl mx-auto mb-16 pb-12 border-b border-[#CBC8BE]">
+      {!hideCta && <div className="max-w-7xl mx-auto mb-16 pb-12 border-b border-[#CBC8BE]">
         <div className="bg-[#EBE9E2] text-[#121212] rounded-[2px] p-8 md:p-12 border border-[#CBC8BE] flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 relative">
           <div className="space-y-3 max-w-2xl relative z-10">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[2px] bg-[#DFDCD4] border border-[#CBC8BE] text-[#121212] font-mono text-[11px] font-bold tracking-wider uppercase">
@@ -91,7 +93,7 @@ export default function Footer({ setPage }: FooterProps) {
             </button>
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* ── Main Footer Grid ────────────────────────────────────────────── */}
       <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-10 lg:gap-8">

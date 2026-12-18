@@ -6322,7 +6322,7 @@ export default function App() {
         </motion.div>
       </AnimatePresence>
 
-      <Footer setPage={handleNavigate} />
+      <Footer setPage={handleNavigate} hideCta={page === "home"} />
       {/* Website assistant: public pages only (the logged-out /dashboard sign-in screen is excluded). */}
       {(page as string) !== "dashboard" && (
         <SiteChatMount
