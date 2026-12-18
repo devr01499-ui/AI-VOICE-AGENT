@@ -5,6 +5,7 @@ Status: complete as of Phase 14 (2026-11-18). Deploy, rollback, migrations, CI a
 ## Hosting
 - Backend: Render (`render.yaml`, Singapore, health check `/live`).
 - Frontend: Vercel (`Frontend/vercel.json`, SPA rewrite).
+- Keep-alive (2026-12-18, `server/src/services/KeepAliveService.ts`): every 5 minutes the server calls its own public `/live` (from Render's `RENDER_EXTERNAL_URL`, or `KEEP_ALIVE_URL` if set), so a free Render service never reaches the 15 idle minutes after which Render puts it to sleep (an asleep server misses incoming calls; waking takes about a minute). No setup needed. Turn off with `KEEP_ALIVE=off` once on a paid plan (harmless to leave on). Startup log: "KeepAlive: pinging every few minutes…". It cannot wake a server that is already asleep: also add a free external monitor (for example UptimeRobot, 5-minute HTTP check on `https://<backend>/live`) for outage emails.
 
 ## Commands
 - `npm run typecheck` · `npm run build` · `npm run test:security` (root; see CLAUDE.md §2 for the full list).
