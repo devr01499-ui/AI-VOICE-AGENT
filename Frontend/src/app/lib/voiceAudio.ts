@@ -38,43 +38,59 @@ export class MicStream {
   private stream: MediaStream | null = null;
   private node: AudioNode | null = null;
   private pending: number[] = [];
+  /** Set by stop(). A start() still waiting for the browser then releases the microphone and quits. */
+  private stopped = false;
   /** 0..1 loudness of the last block (for the level indicator). */
   level = 0;
 
   /** chunkSamples: samples per chunk sent (default a tenth of a second; the agent test call uses 40 ms). */
   constructor(private readonly onChunk: (base64Pcm16: string) => void, private readonly chunkSamples: number = CHUNK_SAMPLES) {}
 
-  async start(): Promise<void> {
-    this.stream = await navigator.mediaDevices.getUserMedia({
+  /**
+   * Opens the microphone. Resolves true once it is sending, false when stop() was called meanwhile (the
+   * call was refused or hung up while the browser was still opening the microphone): the microphone is
+   * then released, never left on, and that is not reported as a microphone failure.
+   */
+  async start(): Promise<boolean> {
+    const stream = await navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
+    if (this.stopped) { stream.getTracks().forEach((t) => t.stop()); return false; }
+    this.stream = stream;
     const AC: typeof AudioContext = (window as any).AudioContext || (window as any).webkitAudioContext;
+    let ctx: AudioContext;
     try {
-      this.ctx = new AC({ sampleRate: TARGET_RATE });
+      ctx = new AC({ sampleRate: TARGET_RATE });
     } catch {
-      this.ctx = new AC();
+      ctx = new AC();
     }
-    const source = this.ctx.createMediaStreamSource(this.stream);
-    const rate = this.ctx.sampleRate;
+    this.ctx = ctx;
+    const source = ctx.createMediaStreamSource(stream);
+    const rate = ctx.sampleRate;
     const onBlock = (block: Float32Array) => this.push(resample(block, rate));
-    if (this.ctx.audioWorklet) {
+    if (ctx.audioWorklet) {
       const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
       try {
-        await this.ctx.audioWorklet.addModule(url);
+        await ctx.audioWorklet.addModule(url);
+      } catch (err) {
+        if (this.stopped) return false; // stop() closed the audio context while the module loaded
+        throw err;
       } finally {
         URL.revokeObjectURL(url);
       }
-      const node = new AudioWorkletNode(this.ctx, 'claritiy-mic');
+      if (this.stopped) return false;
+      const node = new AudioWorkletNode(ctx, 'claritiy-mic');
       node.port.onmessage = (e) => onBlock(e.data as Float32Array);
       source.connect(node);
       this.node = node;
     } else {
-      const proc = this.ctx.createScriptProcessor(2048, 1, 1);
+      const proc = ctx.createScriptProcessor(2048, 1, 1);
       proc.onaudioprocess = (e) => onBlock(new Float32Array(e.inputBuffer.getChannelData(0)));
       source.connect(proc);
-      proc.connect(this.ctx.destination);
+      proc.connect(ctx.destination);
       this.node = proc;
     }
+    return true;
   }
 
   private push(samples: Float32Array): void {
@@ -92,6 +108,7 @@ export class MicStream {
   }
 
   stop(): void {
+    this.stopped = true;
     try { this.node?.disconnect(); } catch { /* already */ }
     this.stream?.getTracks().forEach((t) => t.stop());
     void this.ctx?.close().catch(() => {});
