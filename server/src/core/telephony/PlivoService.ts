@@ -21,6 +21,17 @@ export interface PlivoNumberItem {
   status: string;
 }
 
+/** Keys of a customer's own Plivo account (bring your own carrier). */
+export interface OwnPlivoCredentials { authId: string; authToken: string }
+
+function ownHeaders(c: OwnPlivoCredentials): Record<string, string> {
+  return {
+    'Authorization': `Basic ${Buffer.from(`${c.authId}:${c.authToken}`).toString('base64')}`,
+    'Content-Type': 'application/json',
+    'User-Agent': 'Claritiy-Voice/2.0',
+  };
+}
+
 export class PlivoService {
   private parentAuthId: string;
   private parentAuthToken: string;
@@ -491,19 +502,24 @@ export class PlivoService {
     record?: boolean;
     userId?: string;
     subaccountAuthId?: string;
+    /** The customer's own Plivo account (bring your own carrier): only these keys are used. */
+    ownCredentials?: OwnPlivoCredentials | null;
   }): Promise<{ requestUuid: string }> {
     const { to, from, answerUrl, hangupUrl, ringUrl } = params;
 
-    if (!this.hasValidCredentials()) {
+    if (!params.ownCredentials && !this.hasValidCredentials()) {
       this.refuseSimulationInProduction('call');
       logger.info('[PLIVO_OUTBOUND_MOCK] Simulating Plivo outbound call in dev mode', { to, from });
       return { requestUuid: `plivo_mock_${Date.now()}` };
     }
 
     let authId = this.parentAuthId;
-    let authHeaders = this.getParentHeaders();
+    let authHeaders: Record<string, string> = this.getParentHeaders() as Record<string, string>;
 
-    if (params.subaccountAuthId) {
+    if (params.ownCredentials) {
+      authId = params.ownCredentials.authId;
+      authHeaders = ownHeaders(params.ownCredentials);
+    } else if (params.subaccountAuthId) {
       const sub = await prisma.plivoSubAccount.findFirst({
         where: { authId: params.subaccountAuthId },
       });
@@ -571,16 +587,19 @@ export class PlivoService {
    *
    * @returns 'hung_up' (2xx), 'already_ended' (404/410 on every credential), or 'failed' (anything else)
    */
-  async terminateCall(callUuid: string, opts: { subAuthId?: string | null } = {}): Promise<'hung_up' | 'already_ended' | 'failed' | 'no_credentials'> {
+  async terminateCall(callUuid: string, opts: { subAuthId?: string | null; ownCredentials?: OwnPlivoCredentials | null } = {}): Promise<'hung_up' | 'already_ended' | 'failed' | 'no_credentials'> {
     const uuid = (callUuid || '').trim();
     if (!uuid || !/^[A-Za-z0-9-]{8,64}$/.test(uuid)) {
       logger.error('[PLIVO_TERMINATE_REFUSED] Refusing to send hangup with an empty/invalid call UUID', { callUuid });
       return 'failed';
     }
-    if (!this.hasValidCredentials()) return 'no_credentials';
+    if (!opts.ownCredentials && !this.hasValidCredentials()) return 'no_credentials';
 
     const candidates: Array<{ authId: string; headers: Record<string, string>; label: string }> = [];
-    if (opts.subAuthId) {
+    if (opts.ownCredentials) {
+      // A call on the customer's own account can only be controlled with their keys.
+      candidates.push({ authId: opts.ownCredentials.authId, headers: ownHeaders(opts.ownCredentials), label: 'own-account' });
+    } else if (opts.subAuthId) {
       try {
         const sub = await prisma.plivoSubAccount.findFirst({ where: { authId: opts.subAuthId } });
         if (sub && sub.authToken !== 'DIRECT_PARENT_ACCOUNT') {
@@ -596,7 +615,7 @@ export class PlivoService {
         logger.warn('[PLIVO_TERMINATE] Could not load sub-account credentials, using parent only', { error: err?.message });
       }
     }
-    candidates.push({ authId: this.parentAuthId, headers: this.getParentHeaders() as Record<string, string>, label: 'parent' });
+    if (!opts.ownCredentials) candidates.push({ authId: this.parentAuthId, headers: this.getParentHeaders() as Record<string, string>, label: 'parent' });
 
     let sawNotFound = false;
     for (const c of candidates) {
@@ -619,20 +638,22 @@ export class PlivoService {
    * POST https://api.plivo.com/v1/Account/{auth_id}/Call/{call_uuid}/  legs=aleg, aleg_url, aleg_method
    * (Plivo "Transfer a call"). Sub-account credentials first, then the parent account.
    */
-  async transferCall(callUuid: string, alegUrl: string, opts: { subAuthId?: string | null } = {}): Promise<'transferred' | 'not_found' | 'failed' | 'no_credentials'> {
+  async transferCall(callUuid: string, alegUrl: string, opts: { subAuthId?: string | null; ownCredentials?: OwnPlivoCredentials | null } = {}): Promise<'transferred' | 'not_found' | 'failed' | 'no_credentials'> {
     const uuid = (callUuid || '').trim();
     if (!uuid || !/^[A-Za-z0-9-]{8,64}$/.test(uuid)) return 'failed';
     if (!/^https:\/\//.test(alegUrl)) return 'failed';
-    if (!this.hasValidCredentials()) return 'no_credentials';
+    if (!opts.ownCredentials && !this.hasValidCredentials()) return 'no_credentials';
     const candidates: Array<{ authId: string; headers: Record<string, string>; label: string }> = [];
-    if (opts.subAuthId) {
+    if (opts.ownCredentials) {
+      candidates.push({ authId: opts.ownCredentials.authId, headers: ownHeaders(opts.ownCredentials), label: 'own-account' });
+    } else if (opts.subAuthId) {
       const sub = await prisma.plivoSubAccount.findFirst({ where: { authId: opts.subAuthId } }).catch(() => null);
       if (sub && sub.authToken !== 'DIRECT_PARENT_ACCOUNT') {
         const creds = Buffer.from(`${sub.authId}:${EncryptionService.decrypt(sub.authToken)}`).toString('base64');
         candidates.push({ authId: sub.authId, label: 'subaccount', headers: { 'Authorization': `Basic ${creds}`, 'Content-Type': 'application/json', 'User-Agent': 'Claritiy-Voice/2.0' } });
       }
     }
-    candidates.push({ authId: this.parentAuthId, headers: this.getParentHeaders() as Record<string, string>, label: 'parent' });
+    if (!opts.ownCredentials) candidates.push({ authId: this.parentAuthId, headers: this.getParentHeaders() as Record<string, string>, label: 'parent' });
     let sawNotFound = false;
     for (const c of candidates) {
       try {

@@ -17,23 +17,11 @@
  */
 import { env } from '../../config/env';
 
-export type CarrierErrorKind = 'invalid_credentials' | 'not_found' | 'conflict' | 'rate_limited' | 'timeout' | 'carrier_error' | 'bad_request';
+import { CarrierApiError, applicationNameFor, type AccountNumber, type CarrierAccountClient } from './types';
+export { CarrierApiError, applicationNameFor };
+export type { CarrierErrorKind } from './types';
 
-export class CarrierApiError extends Error {
-  constructor(public readonly kind: CarrierErrorKind, public readonly status: number | null, message: string) {
-    super(message);
-    this.name = 'CarrierApiError';
-  }
-}
-
-export interface VobizAccountNumber {
-  id: string | null;
-  e164: string;
-  status: string;
-  voiceEnabled: boolean;
-  applicationId: string | null;
-  region: string | null;
-  country: string | null;
+export interface VobizAccountNumber extends AccountNumber {
   accountId: string | null;
 }
 
@@ -53,17 +41,12 @@ export function vobizApiRoot(): string {
   return `${root || 'https://api.vobiz.ai'}/api/v1`;
 }
 
-/** Vobiz app names allow letters, digits, "-" and "_" only (Create Application docs). */
-export function applicationNameFor(connectionId: string): string {
-  return `Claritiy-AI-${connectionId.replace(/[^A-Za-z0-9]/g, '').slice(0, 12)}`;
-}
-
 const num = (v: unknown): number | null => {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN;
   return Number.isFinite(n) ? n : null;
 };
 
-export class VobizAccountClient {
+export class VobizAccountClient implements CarrierAccountClient {
   private readonly base: string;
 
   constructor(private readonly authId: string, private readonly authToken: string, base?: string) {

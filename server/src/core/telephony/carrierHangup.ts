@@ -47,11 +47,11 @@ export function ourNumberCandidates(call: { callDirection?: string | null; fromP
 async function attemptOnce(call: any): Promise<HangupOutcome> {
   const uuid = (call.telemetryId || '').trim();
   const candidates = ourNumberCandidates(call);
-  let record: { telephonyProvider: string; plivoSubAuthId: string | null } | null = null;
+  let record: { telephonyProvider: string; plivoSubAuthId: string | null; source: string; connectionId: string | null } | null = null;
   for (const n of candidates) {
     record = await prisma.phoneNumber.findFirst({
       where: { phoneNumber: { in: numberVariants(n) } },
-      select: { telephonyProvider: true, plivoSubAuthId: true },
+      select: { telephonyProvider: true, plivoSubAuthId: true, source: true, connectionId: true },
     });
     if (record) break;
   }
@@ -61,7 +61,14 @@ async function attemptOnce(call: any): Promise<HangupOutcome> {
 
   const tryPlivo = async () => {
     const { PlivoService } = await import('./PlivoService');
-    const r = await new PlivoService().terminateCall(uuid, { subAuthId: record?.plivoSubAuthId || null });
+    // A number on the customer's own Plivo account: only their keys can hang the call up.
+    let ownCredentials: { authId: string; authToken: string } | null = null;
+    if (record?.source === 'byoc') {
+      const { CarrierConnectionService } = await import('../../services/byoc/CarrierConnectionService');
+      const own = await CarrierConnectionService.credentialsForConnection(record.connectionId);
+      if (own && own.provider === 'plivo') ownCredentials = { authId: own.authId, authToken: own.authToken };
+    }
+    const r = await new PlivoService().terminateCall(uuid, { subAuthId: record?.plivoSubAuthId || null, ownCredentials });
     return (r === 'no_credentials' ? 'failed' : r) as HangupOutcome;
   };
   const tryVobiz = async () => {

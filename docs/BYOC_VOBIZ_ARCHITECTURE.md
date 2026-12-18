@@ -8,6 +8,7 @@ What the build settled against the Vobiz docs (read 2026-12-18):
 - Routes differ from the sketch below: one connection per workspace, so they are `/api/v2/carrier-connections` (GET, POST, POST /rotate, DELETE, GET/POST /numbers, DELETE /numbers/:phoneNumberId). Per-connection webhooks: `/api/v2/webhooks/vobiz/c/:connectionId/answer|status|hangup`.
 - Numbers per account: 1 (same rule as the managed flow); platform accounts have no cap.
 - Not confirmed by the docs: the exact path for deleting an Application (`DELETE /Application/{app_id}/` assumed; a failure is logged and does not block disconnect).
+- Plivo added the same day (owner: "add plivo as well"): the customer chooses Vobiz or Plivo; one live connection per workspace. Plivo facts used (plivo.com/docs, read 2026-12-18): Basic auth; `GET /Account/{id}/` gives `cash_credits` in USD; `GET /Number/` (limit at most 20) lists numbers without "+" with `application` as a URI; Applications as for Vobiz; attach with `POST /Number/{n}/ app_id`; V3 signature URL "." sorted POST params "." nonce with the token of the account that owns the call. Undocumented (best effort): detaching a number (`app_id` "" sent) and the bad-keys status (401 assumed). Per-connection webhooks: `/api/v2/webhooks/plivo/c/:connectionId/answer|status|hangup`.
 Written: 2026-12-18. Owner: Rohit. Scope: Vobiz first, then Plivo using the same model.
 
 ---

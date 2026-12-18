@@ -331,7 +331,27 @@ export class CallOrchestrator extends EventEmitter {
       const isPlivo = fromNumberRecord?.telephonyProvider === 'plivo';
 
       let result: any;
-      if (isPlivo) {
+      if (isPlivo && fromNumberRecord?.source === 'byoc') {
+        // A number on the customer's own Plivo account: the call is placed with THEIR keys and its
+        // callbacks go to that connection's own path, where only their token verifies them.
+        const { PlivoService } = await import('../telephony/PlivoService');
+        const { CarrierConnectionService } = await import('../../services/byoc/CarrierConnectionService');
+        const own = await CarrierConnectionService.credentialsForConnection(fromNumberRecord.connectionId);
+        if (!own || own.provider !== 'plivo' || own.userId !== userId) {
+          throw new Error('The carrier account for this number is not connected.');
+        }
+        const hookBase = `${publicUrl}/api/v2/webhooks/plivo/c/${fromNumberRecord.connectionId}`;
+        result = await new PlivoService().initiateCall({
+          to: phoneNumber,
+          from: fromPhoneNumber,
+          answerUrl: `${hookBase}/answer?callId=${call.id}`,
+          ringUrl: `${hookBase}/status?callId=${call.id}`,
+          hangupUrl: `${hookBase}/hangup?callId=${call.id}`,
+          userId,
+          record,
+          ownCredentials: { authId: own.authId, authToken: own.authToken },
+        });
+      } else if (isPlivo) {
         const { PlivoService } = await import('../telephony/PlivoService');
         const plivo = new PlivoService();
         const { getWebhookSigningSecret } = await import('../../utils/security');

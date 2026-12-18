@@ -163,7 +163,7 @@ test('smoke: sign up → agent → plan → number → call → history + record
   await page.getByTestId('carrier-connect-submit').click();
   await page.getByTestId('carrier-connected-dialog').getByRole('button', { name: 'OK' }).click({ timeout: 15_000 });
   const connect = seen.find((r) => r.method === 'POST' && new URL(r.url).pathname.endsWith('/api/v2/carrier-connections'));
-  expect(connect?.body).toEqual({ authId: 'MA_SMOKE123', authToken: 'smoke_token_abcd' });
+  expect(connect?.body).toEqual({ provider: 'vobiz', authId: 'MA_SMOKE123', authToken: 'smoke_token_abcd' });
   await page.getByTestId(`carrier-link-${NUMBER.phoneNumber}`).click({ timeout: 15_000 });
   await page.getByTestId('carrier-number-linked-dialog').getByRole('button', { name: 'OK' }).click({ timeout: 15_000 });
   const linkReq = seen.find((r) => r.method === 'POST' && new URL(r.url).pathname.endsWith('/api/v2/carrier-connections/numbers'));

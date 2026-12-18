@@ -1,6 +1,6 @@
 /**
  * Every 30 minutes, for each ACTIVE connected carrier account (bring your own carrier):
- *  - reads the balance; below the carrier's own low_balance_threshold (or Rs 200) the customer is
+ *  - reads the balance; below the carrier's own low-balance threshold (else Rs 200 / USD 2) the customer is
  *    told once a day to top up at the carrier (calls stop when their carrier wallet is empty);
  *  - keys refused (401) -> the connection is marked invalid_credentials and the customer is asked to
  *    reconnect (calls on its numbers are refused politely until then);
@@ -13,27 +13,27 @@ import { prisma } from '../../lib/prisma';
 import { logger } from '../../utils/logger';
 import { EncryptionService } from '../../utils/EncryptionService';
 import { NotificationService } from '../NotificationService';
-import { VobizAccountClient, CarrierApiError, applicationNameFor } from './VobizAccountClient';
-import { connectionWebhookUrls, BYOC_PROVIDER } from './CarrierConnectionService';
+import { CarrierApiError, applicationNameFor } from './types';
+import { carrierClient, carrierSpec, isByocProvider } from './carriers';
+import { connectionWebhookUrls, BYOC_PROVIDERS } from './CarrierConnectionService';
 
 export const BYOC_HEALTH_INTERVAL_MS = 30 * 60 * 1000;
-export const BYOC_LOW_BALANCE_DEFAULT_INR = 200;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface ByocHealthReport { checked: number; invalid: number; lowBalance: number; reattached: number; removed: number; errors: number }
 
 export async function checkConnection(connectionId: string, now = new Date()): Promise<Partial<ByocHealthReport>> {
   const out: Partial<ByocHealthReport> = { invalid: 0, lowBalance: 0, reattached: 0, removed: 0 };
-  const row = await prisma.carrierConnection.findFirst({ where: { id: connectionId, provider: BYOC_PROVIDER, status: 'active' } });
-  if (!row || !row.authTokenEnc) return out;
+  const row = await prisma.carrierConnection.findFirst({ where: { id: connectionId, status: 'active' } });
+  if (!row || !row.authTokenEnc || !isByocProvider(row.provider)) return out;
   const token = EncryptionService.decryptWithMetadata(row.authTokenEnc).plaintext;
-  const client = new VobizAccountClient(row.authId, token);
+  const client = carrierClient(row.provider, row.authId, token);
 
   // 1. Keys and balance.
   try {
-    const bal = await client.getBalance('INR');
+    const bal = await client.getBalance();
     const value = bal.availableBalance ?? bal.balance;
-    const threshold = bal.lowBalanceThreshold && bal.lowBalanceThreshold > 0 ? bal.lowBalanceThreshold : BYOC_LOW_BALANCE_DEFAULT_INR;
+    const threshold = bal.lowBalanceThreshold && bal.lowBalanceThreshold > 0 ? bal.lowBalanceThreshold : carrierSpec(row.provider).defaultLowBalance;
     const low = value !== null && value < threshold;
     const warnDue = low && (!row.lowBalanceAt || now.getTime() - row.lowBalanceAt.getTime() >= DAY_MS);
     await prisma.carrierConnection.update({
@@ -86,7 +86,7 @@ export async function checkConnection(connectionId: string, now = new Date()): P
   let appId = row.applicationId;
   const apps = await client.listApplications();
   if (!appId || !apps.some((a) => a.appId === appId)) {
-    const urls = connectionWebhookUrls(row.id);
+    const urls = connectionWebhookUrls(row.id, row.provider);
     const named = apps.find((a) => a.appName === applicationNameFor(row.id));
     appId = named ? named.appId : await client.createApplication({ appName: applicationNameFor(row.id), answerUrl: urls.answer, hangupUrl: urls.hangup });
     if (named) await client.updateApplication(appId, { answerUrl: urls.answer, hangupUrl: urls.hangup });
@@ -127,7 +127,7 @@ export async function checkConnection(connectionId: string, now = new Date()): P
 export async function runByocHealthCheck(limit = 200): Promise<ByocHealthReport> {
   const report: ByocHealthReport = { checked: 0, invalid: 0, lowBalance: 0, reattached: 0, removed: 0, errors: 0 };
   const rows = await prisma.carrierConnection.findMany({
-    where: { provider: BYOC_PROVIDER, status: 'active' },
+    where: { provider: { in: [...BYOC_PROVIDERS] }, status: 'active' },
     select: { id: true },
     orderBy: { lastHealthAt: { sort: 'asc', nulls: 'first' } },
     take: limit,

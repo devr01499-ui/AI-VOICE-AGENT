@@ -6,18 +6,52 @@ import { useNumberSourcing, setCarrierConnection, loadNumberSourcing, type Carri
 import { HelpMark } from '../common/HelpMark';
 
 /**
- * "Connect your carrier account" (bring your own carrier, owner 2026-12-18). The customer opens and
- * verifies their own Vobiz account, buys a number there, pastes the account's Auth ID and Auth Token
+ * "Connect your carrier account" (bring your own carrier, owner 2026-12-18). The customer picks a
+ * carrier (Vobiz or Plivo), opens and verifies their own account there, buys a number there, pastes the account's Auth ID and Auth Token
  * here, and picks which number Claritiy should answer and call from. Claritiy never shows the token
  * again; the server checks the keys with the carrier before saving them.
  *
- * White-label note: this panel is the one place the carrier is named, because the customer has to
+ * White-label note: this panel is the one place the carriers are named, because the customer has to
  * sign up there (owner decision recorded in docs/BYOC_VOBIZ_ARCHITECTURE.md). Server messages stay neutral.
  */
 
-const CARRIER_NAME = 'Vobiz';
-const CARRIER_SIGNUP_URL = 'https://vobiz.ai';
-const CARRIER_CONSOLE_URL = 'https://console.vobiz.ai';
+type CarrierKey = 'vobiz' | 'plivo';
+
+interface CarrierInfo {
+  name: string;
+  signupUrl: string;
+  consoleUrl: string;
+  authIdPlaceholder: string;
+  blurb: string;
+  kyc: string;
+  balance: string;
+  keys: string;
+}
+
+const CARRIERS: Record<CarrierKey, CarrierInfo> = {
+  vobiz: {
+    name: 'Vobiz',
+    signupUrl: 'https://vobiz.ai',
+    consoleUrl: 'https://console.vobiz.ai',
+    authIdPlaceholder: 'MA_XXXXXXXX or SA_XXXXXXXX',
+    blurb: 'Indian carrier, billed in rupees.',
+    kyc: 'Online, about 2 minutes: Aadhaar + PAN for individuals, PAN + GST for companies. Indian rules require it before a number can be rented.',
+    balance: 'In their console, add balance and rent a +91 number with voice turned on.',
+    keys: 'Find the Auth ID and Auth Token on the console dashboard. Tip: create a sub-account there and use its keys, so Claritiy only sees that sub-account.',
+  },
+  plivo: {
+    name: 'Plivo',
+    signupUrl: 'https://www.plivo.com',
+    consoleUrl: 'https://console.plivo.com',
+    authIdPlaceholder: 'MAXXXXXXXXXXXXXXXXXX or SAXXXXXXXXXXXXXXXXXX',
+    blurb: 'International carrier, billed in US dollars.',
+    kyc: 'Indian rules require verified identity documents before a +91 number can be rented. The carrier lists the documents it needs in its console.',
+    balance: 'In their console, add credits and rent a +91 number with voice turned on.',
+    keys: 'Find the Auth ID and Auth Token on the console overview page. Tip: create a subaccount there and use its keys, so Claritiy only sees that subaccount.',
+  },
+};
+
+const carrierOf = (provider: string | null | undefined): CarrierInfo => CARRIERS[(provider === 'plivo' ? 'plivo' : 'vobiz') as CarrierKey];
 
 interface CarrierNumber {
   phoneNumber: string;
@@ -35,7 +69,8 @@ const primary = `${btn} bg-mint-primary text-white shadow-level-1 hover:bg-[#2A2
 const secondary = `${btn} border border-border-soft text-ink hover:bg-cream-bg shadow-sm`;
 const input = 'w-full bg-surface-white border border-border-soft rounded-pill px-4 py-3 text-ink text-sm focus:outline-none focus:ring-2 focus:ring-mint-primary placeholder:text-ink-muted';
 
-function KeysForm({ mode, onDone }: { mode: 'connect' | 'rotate'; onDone: (c: CarrierConnectionView) => void }) {
+function KeysForm({ mode, provider, onDone }: { mode: 'connect' | 'rotate'; provider: CarrierKey; onDone: (c: CarrierConnectionView) => void }) {
+  const carrier = CARRIERS[provider];
   const [authId, setAuthId] = useState('');
   const [authToken, setAuthToken] = useState('');
   const [busy, setBusy] = useState(false);
@@ -47,7 +82,7 @@ function KeysForm({ mode, onDone }: { mode: 'connect' | 'rotate'; onDone: (c: Ca
     setError(null);
     try {
       const res = mode === 'connect'
-        ? await apiClient.post('/api/v2/carrier-connections', { authId: authId.trim(), authToken: authToken.trim() })
+        ? await apiClient.post('/api/v2/carrier-connections', { provider, authId: authId.trim(), authToken: authToken.trim() })
         : await apiClient.post('/api/v2/carrier-connections/rotate', { authToken: authToken.trim() });
       setAuthToken('');
       onDone(res.data.data.connection as CarrierConnectionView);
@@ -63,7 +98,7 @@ function KeysForm({ mode, onDone }: { mode: 'connect' | 'rotate'; onDone: (c: Ca
       {mode === 'connect' && (
         <label className="block space-y-1.5">
           <span className="text-xs font-bold text-ink-muted uppercase tracking-wider">Auth ID</span>
-          <input className={input} style={font} value={authId} onChange={(e) => setAuthId(e.target.value)} placeholder="MA_XXXXXXXX or SA_XXXXXXXX" autoComplete="off" spellCheck={false} data-testid="carrier-auth-id" required />
+          <input className={input} style={font} value={authId} onChange={(e) => setAuthId(e.target.value)} placeholder={carrier.authIdPlaceholder} autoComplete="off" spellCheck={false} data-testid="carrier-auth-id" required />
         </label>
       )}
       <label className="block space-y-1.5">
@@ -76,18 +111,18 @@ function KeysForm({ mode, onDone }: { mode: 'connect' | 'rotate'; onDone: (c: Ca
           {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <PlugZap className="w-4 h-4" />}
           {mode === 'connect' ? 'Connect account' : 'Save new token'}
         </button>
-        <span className="text-[11px] text-ink-muted">We check the keys with {CARRIER_NAME} before saving. The token is stored encrypted and never shown again.</span>
+        <span className="text-[11px] text-ink-muted">We check the keys with {carrier.name} before saving. The token is stored encrypted and never shown again.</span>
       </div>
     </form>
   );
 }
 
-function SetupSteps() {
+function SetupSteps({ carrier }: { carrier: CarrierInfo }) {
   const steps = [
-    { title: `Create your ${CARRIER_NAME} account`, body: 'Sign up as an individual or a company. You pay the carrier directly for your number and call charges.', link: { href: CARRIER_SIGNUP_URL, label: `Open ${CARRIER_NAME}` } },
-    { title: 'Finish KYC with the carrier', body: 'Online, about 2 minutes: Aadhaar + PAN for individuals, PAN + GST for companies. Indian rules require it before a number can be rented.' },
-    { title: 'Add balance and buy a number', body: 'In their console, add balance and rent a +91 number with voice turned on.' },
-    { title: 'Copy your keys and paste them below', body: 'Find the Auth ID and Auth Token on the console dashboard. Tip: create a sub-account there and use its keys, so Claritiy only sees that sub-account.', link: { href: CARRIER_CONSOLE_URL, label: 'Open the console' } },
+    { title: `Create your ${carrier.name} account`, body: 'Sign up as an individual or a company. You pay the carrier directly for your number and call charges.', link: { href: carrier.signupUrl, label: `Open ${carrier.name}` } },
+    { title: 'Finish KYC with the carrier', body: carrier.kyc },
+    { title: 'Add balance and buy a number', body: carrier.balance },
+    { title: 'Copy your keys and paste them below', body: carrier.keys, link: { href: carrier.consoleUrl, label: 'Open the console' } },
   ];
   return (
     <ol className="grid gap-3 sm:grid-cols-2" data-testid="carrier-setup-steps">
@@ -114,8 +149,10 @@ export function CarrierConnectPanel({ agents, onNumbersChanged }: { agents: Arra
   const [agentFor, setAgentFor] = useState<Record<string, string>>({});
   const [busyNumber, setBusyNumber] = useState<string | null>(null);
   const [showRotate, setShowRotate] = useState(false);
+  const [choice, setChoice] = useState<CarrierKey>('vobiz');
 
   const active = connection?.status === 'active';
+  const CARRIER_NAME = carrierOf(connection?.provider).name;
 
   const loadNumbers = useCallback(async () => {
     setLoadingNumbers(true);
@@ -216,13 +253,33 @@ export function CarrierConnectPanel({ agents, onNumbersChanged }: { agents: Arra
           <PlugZap className="w-6 h-6 text-[var(--nm-text)] shrink-0 mt-0.5" />
           <div className="min-w-0">
             <h2 className="text-lg font-bold text-[var(--nm-text)] flex items-center gap-2" style={font}>Connect your phone number <HelpMark topic="numbers.connect" /></h2>
-            <p className="text-sm text-ink-muted mt-1 break-words">Use your own number from your {CARRIER_NAME} account. You keep the number and its KYC; Claritiy answers and places calls on it with your AI agents.</p>
+            <p className="text-sm text-ink-muted mt-1 break-words">Use your own number from your own carrier account. You keep the number and its KYC; Claritiy answers and places calls on it with your AI agents.</p>
           </div>
         </div>
-        <SetupSteps />
+        <div role="radiogroup" aria-label="Your carrier" className="grid gap-3 sm:grid-cols-2" data-testid="carrier-choice">
+          {(Object.keys(CARRIERS) as CarrierKey[]).map((key) => {
+            const c = CARRIERS[key];
+            const selected = choice === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => setChoice(key)}
+                className={`text-left rounded-2xl p-4 border-2 transition-all min-w-0 ${selected ? 'border-mint-primary bg-surface-white shadow-level-1' : 'border-border-soft hover:bg-cream-bg'}`}
+                data-testid={`carrier-choice-${key}`}
+              >
+                <p className="text-sm font-bold text-[var(--nm-text)] flex items-center gap-2">{selected && <CheckCircle2 className="w-4 h-4 text-emerald-600" />}{c.name}</p>
+                <p className="text-xs text-ink-muted mt-1 break-words">{c.blurb}</p>
+              </button>
+            );
+          })}
+        </div>
+        <SetupSteps carrier={CARRIERS[choice]} />
         <div className="border-t border-border-soft pt-5">
-          <p className="text-sm font-bold text-[var(--nm-text)] mb-3 flex items-center gap-2"><KeyRound className="w-4 h-4" /> Paste your {CARRIER_NAME} keys</p>
-          <KeysForm mode="connect" onDone={onConnected} />
+          <p className="text-sm font-bold text-[var(--nm-text)] mb-3 flex items-center gap-2"><KeyRound className="w-4 h-4" /> Paste your {CARRIERS[choice].name} keys</p>
+          <KeysForm key={choice} mode="connect" provider={choice} onDone={onConnected} />
         </div>
       </section>
     );
@@ -257,7 +314,7 @@ export function CarrierConnectPanel({ agents, onNumbersChanged }: { agents: Arra
           <p>Calls on your number are paused. Paste the current Auth Token from the carrier console to continue.</p>
         </div>
       )}
-      {(showRotate || !active) && <KeysForm mode="rotate" onDone={onConnected} />}
+      {(showRotate || !active) && <KeysForm mode="rotate" provider={connection.provider === 'plivo' ? 'plivo' : 'vobiz'} onDone={onConnected} />}
 
       {active && (
         <div className="space-y-3">
