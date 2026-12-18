@@ -230,9 +230,9 @@ const corePages = [
     `),
   },
   { path: 'contact', summary: 'Talk to the Claritiy Voice team on WhatsApp (+91 97073 37259) or by email (support@claritiy.com) about your calls, numbers and setup.' },
-  { path: 'privacy', summary: 'How we handle personal data: TLS encryption in transit, encrypted storage of sensitive credentials, optional PII redaction in transcripts, and call recording only when you switch it on, with a spoken notice and a retention period.' },
-  { path: 'terms', summary: 'The terms that govern use of the Claritiy Voice platform, its calling services and the one-time minute plans.' },
-  { path: 'security', summary: 'How call data is protected: TLS encryption in transit, encrypted credentials, team roles and access control, audit logs, PII redaction options and automatic data retention.' },
+  { path: 'privacy', summary: 'How Claritiy Voice handles personal data under India\'s DPDP Act and the GDPR: what we collect, why, the providers we use and where they store data, how long we keep it, your rights, and our Grievance Officer. Recording is off unless you switch it on, and we never train AI on your calls.' },
+  { path: 'terms', summary: 'The terms that govern use of the Claritiy Voice platform under Indian law: one-time minute plans, acceptable use, data processing, and the calling rules for India (TRAI), the United States (TCPA) and the EU (GDPR, AI Act).' },
+  { path: 'security', summary: 'Our security architecture: TLS in transit, AES-256 encryption at rest, workspace isolation, team roles, controlled and audited staff access, signed webhooks, rate limits, PII redaction, where data is hosted, incident response and how to report a vulnerability.' },
   {
     path: 'blog',
     summary: 'Practical guides for Indian businesses on order confirmation calls, clinic scheduling and payment reminders with AI voice agents.',
