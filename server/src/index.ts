@@ -855,6 +855,12 @@ async function bootstrap(): Promise<void> {
       .then(({ startCarrierBalanceWatch }) => startCarrierBalanceWatch())
       .catch((err) => logger.warn('Carrier balance: watch not started', { error: err instanceof Error ? err.message : String(err) }));
 
+    // Free-plan keep-alive: ping our own public /live every 5 minutes so Render never idles the
+    // server (an idle server misses incoming calls). Off with KEEP_ALIVE=off.
+    import('./services/KeepAliveService')
+      .then(({ startKeepAlive }) => startKeepAlive())
+      .catch((err) => logger.warn('KeepAlive: not started', { error: err instanceof Error ? err.message : String(err) }));
+
     // Data retention (DPDP): purge expired calls and recordings every hour. It was never started before.
     DataRetentionJob.startBackgroundWorker();
 
