@@ -55,7 +55,7 @@ export function GlobalConsentModal({ userEmail, userFullName }: GlobalConsentMod
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [userEmail, userFullName]);
 
   const handleAgree = async () => {
     if (!termsAccepted || !termsOfUseAccepted) {

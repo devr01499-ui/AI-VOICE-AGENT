@@ -8,7 +8,6 @@ const __dirname = path.dirname(__filename);
 // Paths
 const topicsFilePath = path.resolve(__dirname, '../src/app/data/voiceAiTopics.ts');
 // The product guide (/guide) is for account holders only (owner 2026-12-18): not in the sitemap.
-const xmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const sitemapOutputPath = path.resolve(__dirname, '../public/sitemap.xml');
 // Industry pages, blog posts and landing pages come from the same files the app and the pre-render read.
 const USE_CASES = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../src/app/data/useCases.json'), 'utf-8')).topics;
