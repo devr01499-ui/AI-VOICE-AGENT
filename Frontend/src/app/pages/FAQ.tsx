@@ -156,7 +156,7 @@ export default function FAQ({ setPage, signedIn = false }: FAQProps) {
             <span>Straight answers</span>
           </div>
           <h1 className="text-4xl lg:text-5xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] tracking-tight font-sans">
-            Frequently Asked Questions
+            Frequently asked questions
           </h1>
           <p className="text-[color:var(--pa-body,#262523)] text-base md:text-lg max-w-xl mx-auto leading-relaxed font-sans">
             What it costs, which languages it speaks, why KYC is needed, how recording and TRAI calling hours work, and how to connect your own systems.

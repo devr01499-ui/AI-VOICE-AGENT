@@ -10,8 +10,8 @@ import type React from "react";
 export const AURORA_VARS = {
   "--pa-ink": "#FFFFFF",
   "--pa-body": "rgba(255,255,255,0.72)",
-  "--pa-mute": "rgba(255,255,255,0.52)",
-  "--pa-faint": "rgba(255,255,255,0.38)",
+  "--pa-mute": "rgba(255,255,255,0.62)",
+  "--pa-faint": "rgba(255,255,255,0.6)",
   "--pa-accent": "#34D399",
   "--pa-card": "rgba(14,18,16,0.94)", // cards are nearly solid: the moving background passes behind them
   "--pa-card2": "rgba(20,24,22,0.95)",
@@ -45,7 +45,7 @@ export const AURORA_VARS = {
 
 /** Headings in the display face (the home page sets its own); typewriter labels become sans (code stays monospace). */
 export const AURORA_CSS = `
-  .cv-aurora h1:not([class*="Clash"]), .cv-aurora h2:not([class*="Clash"]) { font-family: 'Clash Display', Inter, sans-serif; font-weight: 600; letter-spacing: -0.005em; }
+  .cv-aurora h1:not([class*="Clash"]), .cv-aurora h2:not([class*="Clash"]) { font-family: 'Clash Display', Inter, sans-serif; font-weight: 500; letter-spacing: -0.01em; }
   .cv-aurora h1:not([class*="Clash"]) *, .cv-aurora h2:not([class*="Clash"]) * { font-family: inherit; }
   .cv-aurora .font-mono:not(pre):not(code):not(kbd):not(pre *):not(code *) { font-family: Inter, system-ui, sans-serif; }
   .cv-aurora input, .cv-aurora textarea, .cv-aurora select { color-scheme: dark; }

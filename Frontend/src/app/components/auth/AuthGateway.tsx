@@ -1,3 +1,4 @@
+import BrandMark from '../layout/BrandMark';
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { apiClient } from '../../api';
@@ -153,7 +154,7 @@ function LeftPanel() {
       {/* Top: Brand */}
       <div className="relative z-10">
         <div className="flex items-center gap-3 mb-3">
-          <img src="/logo-sm.webp" width={162} height={108} alt="Claritiy Voice" className="h-9 w-auto object-contain" />
+          <BrandMark className="h-9 w-auto" />
           <span className="text-xl font-extrabold tracking-tight">
             Claritiy<span className="text-[#34D399]">Voice</span>
           </span>

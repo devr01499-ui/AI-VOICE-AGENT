@@ -366,11 +366,11 @@ export default function CallScene({ level }: { level: MutableRefObject<number> }
                 <span ref={timer} className="tabular-nums" />
               </p>
               <p className="text-[12px] sm:text-[13px] text-white truncate">{sc.who}</p>
-              <p className="hidden sm:block text-[10px] text-white/40 tabular-nums truncate">{sc.number}</p>
+              <p className="hidden sm:block text-[10px] text-white/60 tabular-nums truncate">{sc.number}</p>
             </div>
           </div>
           <div className="mt-2 flex items-center justify-between gap-2">
-            <span className={`rounded-full px-2 py-0.5 text-[10px] transition-colors ${live ? "bg-[#F97316]/15 text-[#FDBA74]" : "bg-white/[0.06] text-white/40"}`}>{sc.lang}</span>
+            <span className={`rounded-full px-2 py-0.5 text-[10px] transition-colors ${live ? "bg-[#F97316]/15 text-[#FDBA74]" : "bg-white/[0.06] text-white/60"}`}>{sc.lang}</span>
             <span aria-hidden className="flex items-end gap-[2px] h-3">
               {[0, 1, 2, 3, 4].map((i) => (
                 <span key={i} className={`w-[3px] rounded-full bg-[#FB923C] origin-bottom ${speaking === "caller" && !reduced ? "animate-[cvBar_0.6s_ease-in-out_infinite]" : "scale-y-[0.25] opacity-40"}`} style={{ height: "100%", animationDelay: `${i * 90}ms` }} />
@@ -438,12 +438,12 @@ export default function CallScene({ level }: { level: MutableRefObject<number> }
                 <span className="block h-[3px] rounded-full bg-white/10 overflow-hidden">
                   <span className={`block h-full rounded-full transition-all duration-500 ${state === "done" ? "w-full bg-[#34D399]" : state === "now" ? "w-full bg-gradient-to-r from-[#34D399] to-[#FB923C]" : "w-0"}`} />
                 </span>
-                <span className={`mt-1.5 block truncate text-[10px] sm:text-[11px] transition-colors ${state === "now" ? "text-[#FDBA74]" : state === "done" ? "text-white/70" : "text-white/40"}`}>{s}</span>
+                <span className={`mt-1.5 block truncate text-[10px] sm:text-[11px] transition-colors ${state === "now" ? "text-[#FDBA74]" : state === "done" ? "text-white/70" : "text-white/60"}`}>{s}</span>
               </li>
             );
           })}
         </ol>
-        <p className="mt-1 text-right text-[10px] text-white/35">Example call · names and numbers are made up</p>
+        <p className="mt-1 text-right text-[11px] text-white/60">Example call · names and numbers are made up</p>
       </div>
     </div>
   );

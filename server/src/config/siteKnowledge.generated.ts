@@ -3,7 +3,7 @@
 // Do not edit by hand: change the website text, then run `node scripts/gen_site_knowledge.js` in server/.
 import type { SiteKnowledgeChunk } from '../services/siteChat/types';
 
-export const SITE_KNOWLEDGE_VERSION = 'b6947e27ad9c787f';
+export const SITE_KNOWLEDGE_VERSION = 'bbf4dc339da0c358';
 
 export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
  {
@@ -548,7 +548,7 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
  },
  {
   "id": "summary-home",
-  "title": "Human-Like AI Voice Agents for Indian Businesses",
+  "title": "Natural-sounding AI voice agents for Indian businesses",
   "url": "/",
   "text": "AI Voice Agents for Indian Businesses | Claritiy Voice AI voice agents that answer and make your business calls in Hindi, English and 5 more Indian languages. Book appointments, confirm COD orders, send reminders."
  },
@@ -608,25 +608,25 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
  },
  {
   "id": "summary-pricing",
-  "title": "Simple Plans With Everything Included",
+  "title": "Simple plans with everything included",
   "url": "/pricing",
   "text": "Claritiy Voice Pricing — AI Calling Plans from ₹3,799 One-time AI calling plans from ₹3,799 for 750 minutes, on your own +91 number. No subscription, no overage, no separate AI or speech fees."
  },
  {
   "id": "summary-how-it-works",
-  "title": "How Claritiy Voice Keeps Conversations Real-Time",
+  "title": "How Claritiy Voice keeps conversations real-time",
   "url": "/how-it-works",
   "text": "How Claritiy Voice Works — Real-Time AI Phone Calls How an AI phone call works: the call audio streams to a speech-to-speech AI model, the agent follows your instructions, and the results reach your systems."
  },
  {
   "id": "summary-solutions",
-  "title": "Voice AI Engineered For Your Exact Business Operations",
+  "title": "Voice AI engineered for your exact business operations",
   "url": "/solutions",
   "text": "AI Voice Agent Solutions by Industry — Claritiy Voice Ready-made AI calling workflows for COD order confirmation, lead qualification, clinic appointments and EMI reminders in Hindi and English."
  },
  {
   "id": "summary-voices",
-  "title": "30 AI Voices & 7 Indian Languages",
+  "title": "30 AI voices and 7 Indian languages",
   "url": "/voices",
   "text": "30 AI Voices in 7 Indian Languages — Claritiy Voice Hear the AI agent voices before you choose: male and female voices that speak English, Hindi, Bengali, Kannada, Malayalam, Gujarati and Tamil."
  },
@@ -638,13 +638,13 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
  },
  {
   "id": "summary-faq",
-  "title": "Frequently Asked Questions",
+  "title": "Frequently asked questions",
   "url": "/faq",
   "text": "AI Voice Agent FAQ: Pricing, KYC, Languages — Claritiy Voice Straight answers on pricing and minutes, languages, connecting your +91 number, call recording, TRAI calling hours, integrations and getting started."
  },
  {
   "id": "summary-contact",
-  "title": "Speak With an AI Voice Solutions Architect",
+  "title": "Book a demo with our team",
   "url": "/contact",
   "text": "Contact Claritiy Voice — WhatsApp & Email Support Talk to the Claritiy Voice team about AI voice agents for your business on WhatsApp or email. We reply Monday to Saturday, 9 am to 8 pm IST."
  },

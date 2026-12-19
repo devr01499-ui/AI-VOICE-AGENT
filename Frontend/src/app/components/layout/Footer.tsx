@@ -1,3 +1,4 @@
+import BrandMark from "./BrandMark";
 import type React from "react";
 import { ArrowRight, ArrowUpRight, Check, Globe2, Mail, MessageCircle } from "lucide-react";
 import { pathForPage, type Page as RoutePage } from "../../lib/routes";
@@ -98,7 +99,7 @@ const WAVE = (() => {
 function Column({ title, items, render }: { title: string; items: Item[]; render: (i: Item) => React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">{title}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">{title}</p>
       <ul className="mt-4 space-y-2.5 text-sm">{items.map((i) => <li key={i[0] + (i[2] ?? "")}>{render(i)}</li>)}</ul>
     </div>
   );
@@ -177,14 +178,14 @@ export default function Footer({ setPage, hideCta = false, signedIn = false }: F
           {/* Brand, languages and how to reach us. */}
           <div className="lg:col-span-4 space-y-6">
             <a href="/" onClick={(e) => go(e, "home")} className="inline-flex items-center gap-3">
-              <img src="/logo-sm.webp" width={162} height={108} loading="lazy" alt="Claritiy Voice Logo" className="h-9 w-auto object-contain rounded-lg" />
+              <BrandMark className="h-9 w-auto" />
               <span className={`text-xl text-white ${DISPLAY}`}>Claritiy <span className="text-white/55">Voice</span></span>
             </a>
             <p className="text-sm leading-relaxed max-w-sm">
               AI voice agents that answer and place phone calls for Indian businesses: appointment booking, COD order confirmation, payment reminders and customer support, on your own +91 number.
             </p>
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">7 Indian languages, plus Hinglish</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">7 Indian languages, plus Hinglish</p>
               <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Languages">
                 {LANGUAGES.map((l) => <li key={l} className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs text-white/75">{l}</li>)}
               </ul>
@@ -200,7 +201,7 @@ export default function Footer({ setPage, hideCta = false, signedIn = false }: F
                 <Globe2 className="w-3.5 h-3.5 text-[#2DD4BF]" /> LinkedIn Updates
               </a>
             </div>
-            <p className="text-xs text-white/50">Support: Mon – Sat, 9:00 AM – 8:00 PM IST</p>
+            <p className="text-xs text-white/60">Support: Mon – Sat, 9:00 AM – 8:00 PM IST</p>
           </div>
 
           <nav aria-label="Footer" className="lg:col-span-8 grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-10">
@@ -215,7 +216,7 @@ export default function Footer({ setPage, hideCta = false, signedIn = false }: F
         <ul className="mt-14 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/[0.08] pt-6 text-xs text-white/60" aria-label="How calls are protected">
           {TRUST.map((t) => <li key={t} className="inline-flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-[#34D399]" strokeWidth={2.5} />{t}</li>)}
         </ul>
-        <div className="mt-6 flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs text-white/50">
+        <div className="mt-6 flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs text-white/60">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <p>&copy; 2026 Claritiy Voice. All rights reserved.</p>
             <a href={hrefFor("privacy")} onClick={(e) => go(e, "privacy")} className="hover:text-white transition-colors">Privacy Policy</a>
@@ -224,7 +225,7 @@ export default function Footer({ setPage, hideCta = false, signedIn = false }: F
           </div>
           <span className="self-start md:self-auto rounded-full border border-[#FB923C]/30 bg-[#F97316]/10 px-3 py-1 text-[#FDBA74]">Plans from ₹3,799 · 750 minutes</span>
         </div>
-        <p className="mt-5 text-[11px] leading-relaxed text-white/40 max-w-3xl">
+        <p className="mt-5 text-[11px] leading-relaxed text-white/60 max-w-3xl">
           You decide how your agent introduces itself. We recommend that every agent tells callers they are speaking with an AI assistant; for many uses the law requires it.
         </p>
       </div>

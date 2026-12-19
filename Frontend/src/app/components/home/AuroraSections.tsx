@@ -51,7 +51,7 @@ export function UseCases({ setPage }: { setPage: (p: Page) => void }) {
                 <span className={`w-11 h-11 rounded-2xl border flex items-center justify-center ${k % 2 ? "bg-gradient-to-br from-[#F97316]/25 to-[#F97316]/5 border-[#F97316]/25" : "bg-gradient-to-br from-[#34D399]/25 to-[#34D399]/5 border-[#34D399]/20"}`}>
                   <it.icon className={`w-5 h-5 ${k % 2 ? "text-[#FDBA74]" : "text-[#6EE7B7]"}`} />
                 </span>
-                <span className="text-[11px] rounded-full border border-white/10 px-2.5 py-1 text-white/50">{it.tag}</span>
+                <span className="text-[11px] rounded-full border border-white/10 px-2.5 py-1 text-white/60">{it.tag}</span>
               </div>
               <h3 className={`mt-auto pt-8 text-2xl text-white font-medium ${DISPLAY}`}>{it.title}</h3>
               <p className="mt-2 text-sm leading-relaxed text-white/55 max-w-md">{it.body}</p>
@@ -112,7 +112,7 @@ export function Campaigns() {
     return () => clearInterval(id);
   }, [inView, reduced]);
   const rows = Array.from({ length: 5 }, (_, i) => CAMPAIGN_ROWS[(offset + i) % CAMPAIGN_ROWS.length]);
-  const tone = { ok: "text-[#6EE7B7] bg-[#34D399]/10", retry: "text-[#FDBA74] bg-[#F97316]/10", skip: "text-white/50 bg-white/[0.06]", warn: "text-[#FDA4AF] bg-[#FB7185]/10" };
+  const tone = { ok: "text-[#6EE7B7] bg-[#34D399]/10", retry: "text-[#FDBA74] bg-[#F97316]/10", skip: "text-white/60 bg-white/[0.06]", warn: "text-[#FDA4AF] bg-[#FB7185]/10" };
   return (
     <section className="py-16 lg:py-24 px-5 sm:px-6 lg:px-8 max-w-7xl mx-auto">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
@@ -140,7 +140,7 @@ export function Campaigns() {
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm text-white font-medium truncate">COD confirmation · Diwali orders</p>
-                <p className="text-xs text-white/40">Example campaign</p>
+                <p className="text-xs text-white/60">Example campaign</p>
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#34D399]/10 border border-[#34D399]/25 px-3 py-1 text-xs text-[#A7F3D0]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#34D399] animate-pulse" /> Running
@@ -149,7 +149,7 @@ export function Campaigns() {
             <div className="mt-6 grid grid-cols-3 gap-3">
               {[["Contacts", total.toLocaleString("en-IN")], ["Called", called.toLocaleString("en-IN")], ["Confirmed", confirmed.toLocaleString("en-IN")]].map(([l, v]) => (
                 <div key={l} className="rounded-2xl bg-white/[0.04] p-3 sm:p-4">
-                  <p className="text-[11px] text-white/45">{l}</p>
+                  <p className="text-[11px] text-white/60">{l}</p>
                   <p className={`mt-1 text-xl sm:text-3xl text-white tabular-nums ${DISPLAY}`}>{v}</p>
                 </div>
               ))}
@@ -157,7 +157,7 @@ export function Campaigns() {
             <div className="mt-5 h-2 rounded-full bg-white/[0.06] overflow-hidden">
               <div className="h-full rounded-full bg-gradient-to-r from-[#34D399] via-[#2DD4BF] to-[#FB923C] transition-[width] duration-300" style={{ width: `${pct}%` }} />
             </div>
-            <p className="mt-2 text-xs text-white/40">{pct}% called</p>
+            <p className="mt-2 text-xs text-white/60">{pct}% called</p>
             <ul className="mt-5 space-y-1.5 min-h-[230px]">
               <AnimatePresence initial={false} mode="popLayout">
                 {rows.map(([n, s, t]) => (
@@ -197,7 +197,7 @@ export function OneModel({ setPage }: { setPage: (p: Page) => void }) {
       />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <Reveal className={`${GLASS} p-6 sm:p-8`}>
-          <p className="text-sm text-white/45">A typical chained voice bot</p>
+          <p className="text-sm text-white/60">A typical chained voice bot</p>
           <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             {chain.map((c, k) => (
               <div key={c} className="contents">
@@ -210,19 +210,19 @@ export function OneModel({ setPage }: { setPage: (p: Page) => void }) {
               </div>
             ))}
           </div>
-          <p className="mt-8 text-sm text-white/45">Three services, three hand-offs, and the caller's tone turned into plain text on the way.</p>
+          <p className="mt-8 text-sm text-white/60">Three services, three hand-offs, and the caller's tone turned into plain text on the way.</p>
         </Reveal>
         <Reveal delay={0.08} className="relative overflow-hidden rounded-3xl border border-[#34D399]/25 bg-gradient-to-br from-[#34D399]/[0.10] to-transparent p-6 sm:p-8">
           <p className="text-sm text-[#A7F3D0]">Claritiy Voice</p>
           <div className="mt-6 flex items-center justify-center gap-4">
-            <div className="flex flex-col items-center gap-2 text-xs text-white/50"><Mic className="w-5 h-5 text-white/70" />Caller</div>
+            <div className="flex flex-col items-center gap-2 text-xs text-white/60"><Mic className="w-5 h-5 text-white/70" />Caller</div>
             <div className="relative w-32 h-32 flex items-center justify-center">
               <LazyLottie animationData={RINGS} loop autoplay className="absolute -inset-8" />
               <div className="relative w-20 h-20 rounded-full bg-gradient-to-br from-[#34D399] via-[#2DD4BF] to-[#FB923C] shadow-[0_0_60px_rgba(52,211,153,0.55)] flex items-center justify-center">
                 <AudioLines className="w-8 h-8 text-[#04110B]" />
               </div>
             </div>
-            <div className="flex flex-col items-center gap-2 text-xs text-white/50"><Headphones className="w-5 h-5 text-white/70" />Agent</div>
+            <div className="flex flex-col items-center gap-2 text-xs text-white/60"><Headphones className="w-5 h-5 text-white/70" />Agent</div>
           </div>
           <p className="mt-6 text-center text-sm text-white/70">One speech-to-speech model. It hears the pause, the hesitation and the Hinglish, and answers in voice.</p>
         </Reveal>
@@ -263,7 +263,7 @@ export function Developers({ setPage }: { setPage: (p: Page) => void }) {
       ["c", "// Answer 2xx within 8 s. We try up to 3 times."],
     ],
   }[tab];
-  const color = { c: "text-white/35", t: "text-white/80", s: "text-[#6EE7B7]" } as const;
+  const color = { c: "text-white/55", t: "text-white/80", s: "text-[#6EE7B7]" } as const;
   return (
     <section className="py-16 lg:py-24 px-5 sm:px-6 lg:px-8 max-w-7xl mx-auto">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
@@ -295,7 +295,7 @@ export function Developers({ setPage }: { setPage: (p: Page) => void }) {
               <span className="w-2.5 h-2.5 rounded-full bg-white/15" /><span className="w-2.5 h-2.5 rounded-full bg-white/15" /><span className="w-2.5 h-2.5 rounded-full bg-white/15" />
               <div role="tablist" aria-label="Code example" className="ml-3 flex gap-1">
                 {([["call", "Start a call"], ["hook", "Verify a webhook"]] as const).map(([k, l]) => (
-                  <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`rounded-lg px-3 py-1.5 text-xs cursor-pointer transition-colors ${tab === k ? "bg-white/10 text-white" : "text-white/45 hover:text-white/80"}`}>{l}</button>
+                  <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`rounded-lg px-3 py-1.5 text-xs cursor-pointer transition-colors ${tab === k ? "bg-white/10 text-white" : "text-white/60 hover:text-white/80"}`}>{l}</button>
                 ))}
               </div>
             </div>
@@ -365,6 +365,38 @@ export function Privacy({ setPage }: { setPage: (p: Page) => void }) {
           </Reveal>
         ))}
       </div>
+      {/* For legal and IT reviewers: the laws we design for and where data is processed. Same facts as
+          pages/Security.tsx (checked against the code; scanned by server/scripts/test_marketing_claims.js).
+          "Designed around", never "certified" or "compliant": we hold no SOC 2 / ISO 27001 yet. */}
+      <Reveal className="mt-3">
+        <div data-testid="home-trust-strip" className="rounded-3xl border border-white/[0.08] bg-[#070C0A] p-6 sm:p-7 grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">Laws we design for</p>
+            <ul className="mt-3 flex flex-wrap gap-1.5">
+              {["DPDP Act 2023 (India)", "IT Act and CERT-In rules", "TRAI commercial calling rules", "RBI fair practices (lenders)", "GDPR (EU and UK callers)"].map((l) => (
+                <li key={l} className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs text-white/80">{l}</li>
+              ))}
+            </ul>
+            <p className="mt-3 text-xs leading-relaxed text-white/60">We process your callers' data only to run your calls, never sell it and never train AI on it.</p>
+          </div>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">Where your data is processed</p>
+            <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">
+              {[
+                ["Calls and app", "Render, Singapore"],
+                ["Database", "Supabase on AWS, United States"],
+                ["Speech and AI", "Google Gemini API, not used to train models"],
+                ["Phone lines", "Your own licensed carrier account"],
+              ].map(([k, v]) => (
+                <div key={k} className="contents">
+                  <dt className="text-white/60">{k}</dt>
+                  <dd className="text-white/80">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      </Reveal>
       <Reveal className="mt-8">
         <button type="button" onClick={() => setPage("security")} className={BTN_GHOST}>
           How we protect your data <ArrowRight className="w-4 h-4" />
@@ -396,7 +428,7 @@ export function Pricing({ setPage }: { setPage: (p: Page) => void }) {
                   <span className="text-[11px] rounded-full px-2.5 py-1 border border-white/10 text-white/55">{p.tag}</span>
                 </div>
                 <p className={`mt-6 text-5xl tracking-tight ${DISPLAY} ${hi ? ORANGE_TEXT : "text-white"}`}>{formatInr(p.price)}</p>
-                <p className="mt-2 text-sm text-white/50">{p.minutes.toLocaleString("en-IN")} minutes · about ₹{effectiveRate(p)} a minute</p>
+                <p className="mt-2 text-sm text-white/60">{p.minutes.toLocaleString("en-IN")} minutes · about ₹{effectiveRate(p)} a minute</p>
                 <p className="mt-5 text-sm leading-relaxed text-white/60 flex-1">{p.description}</p>
                 <button type="button" onClick={() => setPage("pricing")} className={`mt-7 ${hi ? BTN_PRIMARY : BTN_GHOST}`}>
                   See what's included <ArrowRight className="w-4 h-4" />
@@ -406,7 +438,7 @@ export function Pricing({ setPage }: { setPage: (p: Page) => void }) {
           );
         })}
       </div>
-      <p className="mt-6 text-center text-xs text-white/40">Prices in INR. GST is shown on your invoice.</p>
+      <p className="mt-6 text-center text-xs text-white/60">Prices in INR. GST is shown on your invoice.</p>
     </section>
   );
 }

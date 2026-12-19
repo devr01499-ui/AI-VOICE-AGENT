@@ -247,7 +247,7 @@ export default function Pricing({ setPage, isDashboard }: PricingProps) {
             animate={{ opacity: 1, y: 0 }}
             className="text-4xl md:text-5xl lg:text-6xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] tracking-tight leading-[1.08] font-sans"
           >
-            Simple Plans With Everything Included
+            Simple plans with everything included
           </motion.h1>
 
           <motion.p 
@@ -268,7 +268,7 @@ export default function Pricing({ setPage, isDashboard }: PricingProps) {
             | PLANS & BUNDLED MINUTES
           </span>
           <h2 className="text-3xl md:text-4xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
-            Choose The Capacity That Fits Your Operations
+            Choose the capacity that fits your operations
           </h2>
         </div>
 

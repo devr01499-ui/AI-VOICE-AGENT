@@ -277,7 +277,7 @@ export default function Solutions({ setPage }: SolutionsProps) {
       id: "ecommerce",
       name: "E-Commerce COD & Logistics",
       icon: ShoppingBag,
-      tagline: "Confirm Every COD Order Before It Ships",
+      tagline: "Confirm every COD order before it ships",
       metric: "Confirms order, address and delivery time",
       summary: "Cash-on-delivery orders with a wrong address or a buyer who changed their mind come back as RTO, and you pay shipping both ways. The agent calls each COD buyer before dispatch, in Hindi, English or Hinglish, confirms the order and the landmark, and sends the answer back to your store.",
       triggers: ["New COD order sent through the API", "Daily batch campaign from a CSV"],
@@ -307,7 +307,7 @@ POST https://your-system.example.com/claritiy-webhook
       id: "healthcare",
       name: "Healthcare & Dental Intake",
       icon: HeartPulse,
-      tagline: "A Receptionist That Answers Every Call",
+      tagline: "A receptionist that answers every call",
       metric: "Answers, books and reminds",
       summary: "Clinic receptionists spend the day answering the same questions about timings, fees and preparation. The agent answers every call from your clinic's documents, books appointments on the doctor's Google Calendar, and calls patients the day before as a reminder. It never gives medical advice.",
       triggers: ["Inbound patient call", "Reminder campaign for tomorrow's appointments"],
@@ -337,7 +337,7 @@ POST https://your-system.example.com/claritiy-webhook
       id: "finance",
       name: "Financial Services & EMI Reminders",
       icon: Landmark,
-      tagline: "Polite EMI Reminders With Identity Checks",
+      tagline: "Polite EMI reminders with identity checks",
       metric: "Identity check before any amount",
       summary: "Most missed EMIs are simply forgotten. The agent confirms it is speaking to the borrower, reminds them of the amount and due date, asks when they will pay and records the answer. It stays polite, never threatens, and offers a call-back from your team for anything difficult.",
       triggers: ["3-day pre-due reminder campaign", "Early overdue list (1–30 DPD)"],
@@ -367,7 +367,7 @@ POST https://your-system.example.com/claritiy-webhook
       id: "realestate",
       name: "Real Estate & Lead Qualification",
       icon: HomeIcon,
-      tagline: "Call Every Property Enquiry the Same Day",
+      tagline: "Call every property enquiry the same day",
       metric: "Qualifies and books site visits",
       summary: "Property enquiries go cold when nobody calls back quickly. Send each new enquiry to the agent through the API; it asks about budget, location and timeline, books a site visit on your calendar, and sends the answers to your CRM.",
       triggers: ["Web enquiry sent through the API", "Listing enquiry campaign"],
@@ -398,7 +398,7 @@ POST https://your-system.example.com/claritiy-webhook
       id: "logistics",
       name: "Logistics & Delivery",
       icon: Truck,
-      tagline: "Delivery Calls Before the Driver Arrives",
+      tagline: "Delivery calls before the driver arrives",
       metric: "Fewer failed delivery attempts",
       summary: "Failed deliveries and 'where is my order' calls cost money on both sides. The agent calls the recipient before the attempt, confirms someone will be home or takes drop-off instructions, and sends them to your system for the driver.",
       triggers: ["Out-for-delivery event sent through the API", "Address-unclear flag"],
@@ -427,7 +427,7 @@ POST https://your-system.example.com/claritiy-webhook
       id: "insurance",
       name: "Insurance Renewals & Claims Intake",
       icon: ShieldCheck,
-      tagline: "Renewal Reminders and First Claim Details",
+      tagline: "Renewal reminders and first claim details",
       metric: "Renewal reminders and claim intake",
       summary: "Policies lapse because renewal reminders get missed, and claim callers need a calm first conversation. The agent reminds policyholders before expiry, answers coverage questions from your documents, and collects the first details of a claim for your team.",
       triggers: ["Renewal campaign before expiry", "Inbound claim call"],
@@ -457,7 +457,7 @@ POST https://your-system.example.com/claritiy-webhook
       id: "education",
       name: "Education & Admissions",
       icon: GraduationCap,
-      tagline: "Call Every Applicant Back Quickly",
+      tagline: "Call every applicant back quickly",
       metric: "Answers course questions, books counsellors",
       summary: "Applicants who wait days for a call often join another institute. The agent calls them back, answers course and fee questions from your prospectus, and books a call with a counsellor on your calendar.",
       triggers: ["Application or enquiry sent through the API", "Admissions campaign"],
@@ -486,7 +486,7 @@ POST https://your-system.example.com/claritiy-webhook
       id: "automotive",
       name: "Automotive & Service Centres",
       icon: Car,
-      tagline: "Service Reminders and Test Drive Bookings",
+      tagline: "Service reminders and test drive bookings",
       metric: "Reminds and books service slots",
       summary: "Service centres lose bookings when the phone is busy. The agent calls customers when a service is due, books a slot, confirms test drives and answers common questions from your documents.",
       triggers: ["Service-due list as a campaign", "Test drive enquiry sent through the API"],
@@ -531,7 +531,7 @@ POST https://your-system.example.com/claritiy-webhook
           animate={{ opacity: 1, y: 0 }}
           className="text-4xl md:text-5xl lg:text-6xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] tracking-tight leading-[1.08] font-sans"
         >
-          Voice AI Engineered For Your Exact Business Operations
+          Voice AI engineered for your exact business operations
         </motion.h1>
 
         <motion.p 
@@ -572,7 +572,7 @@ POST https://your-system.example.com/claritiy-webhook
               <Bot className="w-4 h-4" /> READY-TO-DEPLOY PRODUCTION TEMPLATES
             </div>
             <h2 className="text-3xl md:text-4xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
-              Explore Pre-Configured Agent Architectures
+              Explore pre-configured agent architectures
             </h2>
             <p className="text-[color:var(--pa-body,#262523)] text-sm max-w-2xl font-sans">
               Each template contains pre-tested conversational flowgraphs or system prompt guardrails designed for high-stakes business calls.
@@ -731,7 +731,7 @@ POST https://your-system.example.com/claritiy-webhook
             | INDUSTRY ARCHITECTURE & WORKFLOWS
           </span>
           <h2 className="text-3xl md:text-4xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
-            Operational Blueprints Across Verticals
+            Operational blueprints across verticals
           </h2>
           <p className="text-[color:var(--pa-body,#262523)] text-sm font-sans">
             Select an industry below to review how Claritiy Voice handles customer conversations, live event triggers, and backend CRM integration schemas.
@@ -935,7 +935,7 @@ POST https://your-system.example.com/claritiy-webhook
             | ALL COVERED VERTICALS
           </span>
           <h2 className="text-3xl md:text-4xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
-            Pre-Built Agent Templates For 12 Verticals
+            Pre-built agent templates for 12 verticals
           </h2>
         </div>
         <IndustryShowroomGrid setPage={setPage} />
@@ -945,7 +945,7 @@ POST https://your-system.example.com/claritiy-webhook
       <section className="px-6 max-w-5xl mx-auto relative z-10">
         <div className="bg-[color:var(--pa-card,#EBE9E2)] text-[color:var(--pa-ink,#121212)] rounded-[var(--pa-r-card,2px)] p-8 md:p-12 text-center space-y-6 border border-[color:var(--pa-line,#CBC8BE)]">
           <h2 className="text-3xl md:text-4xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
-            Deploy Your First Production Agent in 10 Minutes
+            Deploy your first production agent in 10 minutes
           </h2>
           <p className="text-[color:var(--pa-body,#262523)] max-w-2xl mx-auto text-sm sm:text-base font-sans leading-relaxed">
             Pick a template, adjust it in plain words, connect your +91 number and go live, without an engineering team.

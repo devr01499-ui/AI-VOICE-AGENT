@@ -283,7 +283,7 @@ export default function HowItWorks({ setPage, signedIn = false }: HowItWorksProp
           animate={{ opacity: 1, y: 0 }}
           className="text-4xl md:text-5xl lg:text-6xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] tracking-tight leading-[1.08] font-sans"
         >
-          How Claritiy Voice Keeps Conversations Real-Time
+          How Claritiy Voice keeps conversations real-time
         </motion.h1>
 
         <motion.p 
@@ -309,7 +309,7 @@ export default function HowItWorks({ setPage, signedIn = false }: HowItWorksProp
               | THE CALLER EXPERIENCE
             </span>
             <h2 className="text-3xl font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
-              How a Live Phone Call Flows from Start to Finish
+              How a live phone call flows from start to finish
             </h2>
             <p className="text-[color:var(--pa-body,#262523)] text-sm font-sans">
               No robotic touchtone menus or robotic delay. Here is how your customers experience Claritiy Voice.
@@ -348,7 +348,7 @@ export default function HowItWorks({ setPage, signedIn = false }: HowItWorksProp
               | WHAT HAPPENS DURING A CALL
             </span>
             <h2 className="text-3xl font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
-              The Real-Time Audio Pipeline
+              The real-time audio pipeline
             </h2>
             <p className="text-[color:var(--pa-body,#262523)] text-sm font-sans">
               Each stage streams into the next, so the agent starts answering without waiting for whole sentences to be passed between separate services.
@@ -384,7 +384,7 @@ export default function HowItWorks({ setPage, signedIn = false }: HowItWorksProp
             | FOUR ARCHITECTURAL PILLARS
           </span>
           <h2 className="text-3xl md:text-4xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
-            Engineered for Production Telephony
+            Engineered for production telephony
           </h2>
         </div>
 
@@ -443,7 +443,7 @@ export default function HowItWorks({ setPage, signedIn = false }: HowItWorksProp
       <section className="px-6 max-w-5xl mx-auto relative z-10">
         <div className="bg-[color:var(--pa-card,#EBE9E2)] text-[color:var(--pa-ink,#121212)] rounded-[var(--pa-r-card,2px)] p-8 md:p-12 text-center space-y-6 border border-[color:var(--pa-line,#CBC8BE)]">
           <h2 className="text-3xl md:text-4xl font-medium font-sans tracking-tight text-[color:var(--pa-ink,#121212)]">
-            Try It With Your Own Agent
+            Try it with your own agent
           </h2>
           <p className="text-[color:var(--pa-body,#262523)] max-w-2xl mx-auto text-sm sm:text-base font-sans leading-relaxed">
             Create a free account, start from a template and chat with your agent in Test LLM. Talk to it out loud and place real calls once you pick a plan.

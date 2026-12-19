@@ -3,6 +3,7 @@ import { X, Menu, ArrowRight, ChevronDown, Users, BookOpen, Compass, HelpCircle 
 import { motion, AnimatePresence, useScroll, useMotionValueEvent } from "motion/react";
 
 import { Session } from "@supabase/supabase-js";
+import BrandMark from "./BrandMark";
 
 type Page = any;
 
@@ -48,6 +49,13 @@ export default function Navbar({ page, setPage, session, dark = false }: NavbarP
     navigate("dashboard");
     window.history.replaceState(null, "", "/signup");
   };
+  /** Existing customers: the sign-in tab (the default on /login). */
+  const signIn = () => {
+    navigate("dashboard");
+    window.history.replaceState(null, "", "/login");
+  };
+  /** One main action everywhere on the site (the home hero says the same). */
+  const PRIMARY_LABEL = "Build your AI agent";
 
   return (
     <>
@@ -64,7 +72,7 @@ export default function Navbar({ page, setPage, session, dark = false }: NavbarP
             onClick={() => navigate("home")}
             className="flex items-center gap-2.5 group flex-shrink-0"
           >
-            <img src="/logo-sm.webp" width={162} height={108} alt="Claritiy Voice" className="h-7 w-auto object-contain" />
+            <BrandMark className="h-7 w-auto" />
             <span className={`text-[15px] ${dark ? "tracking-normal " : "tracking-tight "}${dark ? "font-medium text-white font-['Clash_Display',Inter,sans-serif]!" : "font-semibold text-[color:var(--pa-ink,#121212)] font-mono"}`}>
               Claritiy <span className={dark ? "font-['Clash_Display',Inter,sans-serif]! text-white/55" : "text-[color:var(--pa-mute,#5E5D57)]"}>Voice</span>
             </span>
@@ -143,20 +151,28 @@ export default function Navbar({ page, setPage, session, dark = false }: NavbarP
               </button>
             ) : (
               <>
-                <button onClick={() => navigate("how-it-works")}
-                  className={dark ? "rounded-full px-4 py-2 text-[13px] text-white/80 hover:text-white hover:bg-white/[0.06] transition-colors" : "border border-[color:var(--pa-line2,#9C998F)] text-[color:var(--pa-ink,#121212)] bg-transparent hover:border-[color:var(--pa-inkline,#121212)] hover:bg-black/5 rounded-[var(--pa-r-btn,2px)] px-3.5 py-1.5 text-xs font-mono tracking-wider transition-colors"}>
-                  How It Works
+                {/* "How It Works" used to sit here too (it is already in the menu). Corporate visitors look
+                    for "Sign in" and "Book a demo" in this corner. */}
+                <button onClick={signIn}
+                  className={dark ? "rounded-full px-3 py-2 text-[13px] text-white/80 hover:text-white transition-colors" : "px-3 py-1.5 text-xs font-mono tracking-wider text-[color:var(--pa-ink,#121212)] hover:underline transition-colors"}>
+                  Sign in
+                </button>
+                <button onClick={() => navigate("contact")} data-testid="nav-book-demo"
+                  className={`hidden xl:inline-flex ${dark ? "rounded-full border border-white/20 px-4 py-2 text-[13px] text-white hover:border-white/50 hover:bg-white/[0.06] transition-colors" : "border border-[color:var(--pa-line2,#9C998F)] text-[color:var(--pa-ink,#121212)] bg-transparent hover:border-[color:var(--pa-inkline,#121212)] hover:bg-black/5 rounded-[var(--pa-r-btn,2px)] px-3.5 py-1.5 text-xs font-mono tracking-wider transition-colors"}`}>
+                  Book a demo
                 </button>
                 <button onClick={joinNow}
                   className={dark ? "bg-white text-[#04110B] hover:bg-[#ECFDF5] rounded-full px-4 py-2 text-[13px] font-medium flex items-center gap-2 transition-colors" : "bg-[color:var(--pa-solid,#121212)] text-[color:var(--pa-on-solid,#fff)] hover:bg-[color:var(--pa-solid-hover,#262626)] rounded-[var(--pa-r-btn,2px)] px-4 py-1.5 text-xs font-mono tracking-wider flex items-center gap-2 transition-colors"}>
-                  Join Now
+                  {PRIMARY_LABEL}
                 </button>
               </>
             )}
           </div>
 
           {/* Mobile hamburger */}
-          <button aria-label={menuOpen ? "Close menu" : "Open menu"} className={`md:hidden p-2 rounded-xl transition-colors ${dark ? "hover:bg-white/10" : "hover:bg-black/5"}`} onClick={() => setMenuOpen(!menuOpen)}>
+          {/* Shown until the full menu fits (lg): between 768 and 1023 px there used to be no way to
+              reach the menu links at all. */}
+          <button aria-label={menuOpen ? "Close menu" : "Open menu"} className={`lg:hidden p-2 rounded-xl transition-colors ${dark ? "hover:bg-white/10" : "hover:bg-black/5"}`} onClick={() => setMenuOpen(!menuOpen)}>
             <AnimatePresence mode="wait">
               {menuOpen
                 ? <motion.div key="x" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ duration: 0.15 }}><X className={`w-5 h-5 ${dark ? "text-white" : "text-[#0D1117]"}`} /></motion.div>
@@ -174,7 +190,7 @@ export default function Navbar({ page, setPage, session, dark = false }: NavbarP
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[60] md:hidden"
+            className="fixed inset-0 z-[60] lg:hidden"
           >
             {/* Backdrop */}
             <motion.div
@@ -190,8 +206,9 @@ export default function Navbar({ page, setPage, session, dark = false }: NavbarP
               className="absolute top-0 right-0 bottom-0 w-[300px] bg-[color:var(--pa-menu,#EBE9E2)] border-l border-[color:var(--pa-line,#CBC8BE)] flex flex-col"
             >
               <div className="flex items-center justify-between p-5 border-b border-[color:var(--pa-line,#CBC8BE)]">
-                <span className="font-semibold text-[color:var(--pa-ink,#121212)] font-mono text-sm">
-                  Claritiy <span className="text-[color:var(--pa-mute,#5E5D57)]">Voice</span>
+                <span className="flex items-center gap-2 font-semibold text-[color:var(--pa-ink,#121212)] font-mono text-sm">
+                  <BrandMark className="h-6 w-auto" />
+                  <span>Claritiy <span className="text-[color:var(--pa-mute,#5E5D57)]">Voice</span></span>
                 </span>
                 <button onClick={() => setMenuOpen(false)} className="p-2 hover:bg-black/5 rounded-[var(--pa-r-btn,2px)]">
                   <X className="w-5 h-5 text-[color:var(--pa-ink,#121212)]" />
@@ -215,17 +232,22 @@ export default function Navbar({ page, setPage, session, dark = false }: NavbarP
                 ))}
               </div>
               <div className="p-4 space-y-2 border-t border-[color:var(--pa-line,#CBC8BE)]">
-                <button onClick={() => navigate("how-it-works")} className="w-full py-2.5 border border-[color:var(--pa-line2,#9C998F)] rounded-[var(--pa-r-card,2px)] text-xs font-mono text-[color:var(--pa-ink,#121212)] hover:bg-black/5 transition-colors">
-                  How It Works
+                <button onClick={() => navigate("contact")} className="w-full py-2.5 border border-[color:var(--pa-line2,#9C998F)] rounded-[var(--pa-r-card,2px)] text-xs font-mono text-[color:var(--pa-ink,#121212)] hover:bg-black/5 transition-colors">
+                  Book a demo
                 </button>
                 {session ? (
                   <button onClick={() => navigate("dashboard")} className="w-full bg-[color:var(--pa-solid,#121212)] text-[color:var(--pa-on-solid,#fff)] py-2.5 rounded-[var(--pa-r-card,2px)] text-xs font-mono uppercase tracking-wider flex items-center justify-center gap-2">
                     Go to Dashboard <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 ) : (
-                  <button onClick={joinNow} className="w-full bg-[color:var(--pa-solid,#121212)] text-[color:var(--pa-on-solid,#fff)] py-2.5 rounded-[var(--pa-r-card,2px)] text-xs font-mono uppercase tracking-wider flex items-center justify-center gap-2">
-                    Join Now <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+                  <>
+                    <button onClick={joinNow} className="w-full bg-[color:var(--pa-solid,#121212)] text-[color:var(--pa-on-solid,#fff)] py-2.5 rounded-[var(--pa-r-card,2px)] text-xs font-mono tracking-wider flex items-center justify-center gap-2">
+                      {PRIMARY_LABEL} <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                    <button onClick={signIn} className="w-full py-2 text-xs font-mono text-[color:var(--pa-ink,#121212)] hover:underline">
+                      Already a customer? Sign in
+                    </button>
+                  </>
                 )}
               </div>
             </motion.div>

@@ -108,7 +108,7 @@ export default function Security() {
           <span>Security & Compliance</span>
         </div>
         <h1 className="text-4xl md:text-5xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] tracking-tight leading-[1.08] font-sans">
-          Security Architecture & Data Governance
+          Security architecture and data governance
         </h1>
         <p className="text-[color:var(--pa-body,#262523)] text-base md:text-lg max-w-2xl mx-auto leading-relaxed font-sans">
           How we protect call data, where it is stored, what you control, and which responsibilities stay with you under Indian and international law.
@@ -146,7 +146,7 @@ export default function Security() {
             | INFRASTRUCTURE
           </span>
           <h2 className="text-2xl md:text-3xl font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
-            Where Your Data Is Processed
+            Where your data is processed
           </h2>
           <p className="text-[color:var(--pa-body,#262523)] text-xs md:text-sm font-sans leading-relaxed">
             We use established cloud providers, each bound by written data protection terms. The full list of sub-processors is in our <a href="/privacy" className="underline hover:text-black">Privacy Policy</a>.
@@ -169,7 +169,7 @@ export default function Security() {
             | REGULATORY ALIGNMENT
           </span>
           <h2 className="text-2xl md:text-3xl font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
-            Laws We Design For
+            Laws we design for
           </h2>
           <p className="text-[color:var(--pa-body,#262523)] text-xs md:text-sm font-sans leading-relaxed">
             What we do under each law, and what stays with you as the business making the calls. We do not yet hold an independent security certification such as SOC 2 or ISO 27001.
@@ -196,7 +196,7 @@ export default function Security() {
             | SHARED RESPONSIBILITY
           </span>
           <h2 className="text-2xl md:text-3xl font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
-            Who Does What
+            Who does what
           </h2>
         </div>
         <div className="border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] bg-[color:var(--pa-card2,#DFDCD4)] text-xs sm:text-sm">
@@ -217,7 +217,7 @@ export default function Security() {
       <div className="bg-[color:var(--pa-card,#EBE9E2)] border border-[color:var(--pa-line,#CBC8BE)] rounded-[var(--pa-r-card,2px)] p-8 md:p-10 space-y-3 mb-14">
         <div className="flex items-center gap-3">
           <ShieldCheck className="w-5 h-5" />
-          <h2 className="text-xl md:text-2xl font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">Incident Response</h2>
+          <h2 className="text-xl md:text-2xl font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">Incident response</h2>
         </div>
         <p className="text-sm text-[color:var(--pa-body,#262523)] leading-relaxed font-sans">
           If we find a security incident, we contain it first, then investigate what was affected. We tell affected customers without undue delay, with the details they need for their own duties; report to CERT-In within 6 hours where its Directions require; and notify the Data Protection Board of India and the people affected as the DPDP Rules require, and other regulators (such as EU supervisory authorities) where their laws apply. Afterwards we fix the cause and record what we learned.
