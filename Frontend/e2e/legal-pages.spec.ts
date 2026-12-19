@@ -10,7 +10,7 @@ test.setTimeout(60000);
 const PAGES = [
   { path: '/privacy', heading: 'Privacy Policy', text: ['Data Fiduciary', 'Grievance Officer'] },
   { path: '/terms', heading: 'Terms of Service', text: ['governed by the laws of India', 'Calls and messages to Indian numbers'] },
-  { path: '/security', heading: 'Security Architecture & Data Governance', text: ['Where Your Data Is Processed', 'Incident Response'] },
+  { path: '/security', heading: 'Security architecture and data governance', text: ['Where Your Data Is Processed', 'Incident Response'] },
 ];
 
 for (const vp of [{ w: 1440, h: 900 }, { w: 390, h: 844 }]) {
