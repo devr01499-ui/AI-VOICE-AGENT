@@ -690,7 +690,19 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                 <ShieldCheck className="h-4 w-4 text-emerald-600" />
               </h3>
               {/* customer.kyc = the same summary the customer's own KYC page shows (server kycSummary). */}
-              {customer.kyc && (
+              {/* kycNeeded false: no Claritiy-managed number in service (and the managed switch is off), so
+                  Claritiy KYC changes nothing for this customer. Own-carrier customers did KYC with that carrier. */}
+              {customer.kycNeeded === false && (
+                <div className="p-3 bg-white border border-zinc-200 rounded-xl text-xs text-zinc-700" data-testid="kyc-not-needed">
+                  <span className="font-semibold text-black">Claritiy KYC: not needed.</span>{' '}
+                  {(customer.carrierConnections || []).some((c: any) => c.status === 'active')
+                    ? 'They use their own carrier account, which did their KYC. Their calls are not blocked by Claritiy.'
+                    : customer.kyc?.source === 'company'
+                    ? 'Main carrier account (owner): KYC done with the carrier.'
+                    : 'They have no Claritiy-managed number, so there is nothing to verify here.'}
+                </div>
+              )}
+              {customer.kyc && customer.kycNeeded !== false && (
                 <div className="flex items-start justify-between gap-2 text-xs">
                   <span className="min-w-0">
                     Carrier KYC:{' '}
@@ -710,9 +722,11 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
               )}
               <div className="space-y-2.5 text-xs">
                 {(!customer.kycDocuments || customer.kycDocuments.length === 0) ? (
-                  <div className="p-3 bg-zinc-100 border border-zinc-200 rounded-xl text-zinc-600 text-xs">
-                    No KYC documents uploaded yet.
-                  </div>
+                  customer.kycNeeded === false ? null : (
+                    <div className="p-3 bg-zinc-100 border border-zinc-200 rounded-xl text-zinc-600 text-xs">
+                      No KYC documents uploaded yet.
+                    </div>
+                  )
                 ) : (
                   customer.kycDocuments.map((doc: any) => (
                     <div key={doc.id} className="p-2.5 bg-white border border-zinc-200 rounded-xl flex items-center justify-between">

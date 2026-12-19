@@ -85,7 +85,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ currentPath, onNavigat
     { label: 'Overview', path: '/overview', icon: LayoutDashboard },
     { label: 'Control Panel', path: '/control', icon: SlidersHorizontal, perm: 'settings:manage' },
     { label: 'Customers', path: '/customers', icon: Users, perm: 'customers:view' },
-    { label: 'KYC', path: '/kyc', icon: BadgeCheck, perm: 'customers:view' },
+    // Hidden while Claritiy KYC has no outcome: customers on their own carrier account did KYC with
+    // that carrier. It comes back when the managed-number switch is on or such a number is in service.
+    ...(staff?.kycInUse === false ? [] : [{ label: 'KYC', path: '/kyc', icon: BadgeCheck, perm: 'customers:view' }]),
     { label: 'Calls & Telephony', path: '/calls', icon: PhoneCall },
     { label: 'Usage & Telemetry', path: '/usage', icon: BarChart3, perm: 'metrics:view' },
     { label: 'AI Usage', path: '/ai-usage', icon: Sparkles, perm: 'metrics:view' },

@@ -121,3 +121,37 @@ export function kycSummary(sub: StoredKyc | null | undefined, platformAccount: b
     simulated: sub.authId.startsWith('SA_MOCK_'),
   };
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// When does Claritiy KYC matter? (owner 2026-12-19)
+// Customers now bring their own carrier account: they did KYC with that carrier to rent the number,
+// and their calls are never gated by Claritiy KYC (CallService / InboundCallService: own-carrier
+// numbers are stored verified and only need a live connection). Claritiy KYC and its "calls
+// blocked" flag only have an outcome for a Claritiy-managed number that is still in service, or
+// while the admin switch "Claritiy-managed numbers" is on (customers can buy one). The platform
+// owner's numbers sit on the carrier's main account and never need it.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** A Claritiy-managed number still in service (deleted ones waiting for the carrier do not count). */
+export const MANAGED_IN_SERVICE_NUMBER = { source: 'managed', status: { notIn: ['release_pending', 'disconnected'] } };
+
+/** Prisma filter: not the platform owner's account. */
+export function notPlatformAccountWhere() {
+  return { NOT: [{ accountType: 'admin' }, { email: { equals: ADMIN_EMAIL, mode: 'insensitive' as const } }] };
+}
+
+/** Prisma filter on users: customers for whom Claritiy KYC can change anything. */
+export function kycMattersWhere(managedSwitchOn: boolean): Record<string, unknown> {
+  if (managedSwitchOn) return {};
+  return { AND: [notPlatformAccountWhere(), { phoneNumbers: { some: MANAGED_IN_SERVICE_NUMBER } }] };
+}
+
+/** Same rule for one customer already loaded with their numbers. */
+export function kycMattersFor(
+  user: { accountType?: string | null; email?: string | null; phoneNumbers?: Array<{ source?: string | null; status?: string | null }> },
+  managedSwitchOn: boolean,
+): boolean {
+  if (isPlatformAccount(user)) return false;
+  if (managedSwitchOn) return true;
+  return (user.phoneNumbers || []).some((n) => (n.source || 'managed') === 'managed' && !['release_pending', 'disconnected'].includes(String(n.status)));
+}

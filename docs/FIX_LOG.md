@@ -1835,3 +1835,24 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
 - Tests: server/scripts/test_free_test_minutes.js (new, 10 checks, in test:security; fails before: the service does not exist); test_auth_session_resolver.js (the downgraded owner now has a past purchase, as a formerly paying account would); e2e/free-test-minutes.spec.ts (new, 6 tests, 1440 and 390 screenshots in docs/proof/free-test-minutes/).
 - Behaviour changes to know: free accounts that had admin-granted minutes can no longer start campaigns or KYC (both now need a bought plan). Leftover free test minutes add to the first plan's minutes and lapse with it at the 30-day end (existing plan rules).
 - Verified / not verified: see PROGRESS step 83. Not verified here: a real desktop test and a real call on a connected carrier number against production.
+
+## Admin console: KYC and "calls blocked" shown where they change nothing (branch fix/admin-hide-kyc-when-byoc, 2026-12-19)
+- Issue (owner): "in admin panel there is still kyc verification and calls blocked ... users are directly sourcing the numbers from the carrier ... they did kyc, that's why they got the numbers and can make the calls".
+- Root cause: the call path was already right: CallService and InboundCallService skip Claritiy KYC for own-carrier (byoc) numbers, which are stored as kycStatus verified. The admin display was wrong. kycSummary() returns callsBlocked true for any customer without a Claritiy sub-account, and that includes every own-carrier customer. The KYC page counted every sub-account with kycCallsBlocked (true by default), even leftover ones from customers who moved to their own carrier. The KYC menu item, the "KYC verification" column and the "KYC-verified customers with no number" alert were shown no matter whether the managed-number switch was on.
+- Fix: shared rules in server/src/utils/kycStatus.ts. Claritiy KYC matters only for a customer with a Claritiy-managed number in service (not deleted or released), or for everyone while the managedNumbers switch is on. The platform account never counts. The rules are kycMattersWhere for Prisma and kycMattersFor for one row. adminRoutes:
+  - GET /me returns managedNumbers and kycInUse.
+  - The customer profile returns kycNeeded, and callsBlocked only when a managed number is in service.
+  - GET /kyc, with the switch off, lists and counts only customers for whom KYC matters. "Calls blocked" counts and lists only customers with a managed number in service. Each row carries kycNeeded.
+- Admin console:
+  - The KYC menu item is hidden while kycInUse is false.
+  - The customer page shows "Claritiy KYC: not needed" (own carrier, or no managed number) with no "calls blocked", no Re-check and no empty-documents box. Documents still show if any exist.
+  - The phone numbers KYC column shows "own carrier" for own-carrier numbers.
+  - With the switch off, the "KYC-verified customers with no number" list is replaced by a one-line note.
+  - The KYC page note now explains who is listed.
+- Nothing deleted: the managed flow, its KYC page and re-check all come back when the managed-number switch is on or a managed number is in service.
+- Files: server/src/utils/kycStatus.ts, server/src/routes/adminRoutes.ts, Admin/src/types/admin.ts, Admin/src/components/Layout/AdminLayout.tsx, Admin/src/pages/CustomerDetail.tsx, KycList.tsx, NumbersList.tsx.
+- Tests:
+  - server/scripts/test_admin_kyc_relevance.js (new, 5 checks, in test:security): 0/5 before, 5/5 after.
+  - test_admin_panel.js A16 and test_admin_numbers_byoc.js N4 now set the managed switch on for the managed-flow KYC checks they cover. Every earlier assertion is kept, and N4 gained a switch-off check. Results: 17/17 and 6/6.
+  - Frontend/e2e-admin/kyc-relevance.spec.ts (new, 4 tests): 3 of 4 fail on the old console. The fourth is the guard that a managed number still shows "calls blocked". Proof screenshots are in docs/proof/admin-kyc-relevance/.
+- Verified / not verified: verified on the test database and the stubbed console (see PROGRESS step 85). Not verified here: the production console against real customers.

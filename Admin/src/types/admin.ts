@@ -51,6 +51,10 @@ export interface StaffUser {
   permissions?: PermissionName[];
   lastLoginAt?: string | null;
   createdAt?: string;
+  /** From GET /admin/me: the "Claritiy-managed numbers" switch. */
+  managedNumbers?: boolean;
+  /** From GET /admin/me: false when Claritiy KYC has no outcome for anyone (everyone on their own carrier). */
+  kycInUse?: boolean;
 }
 
 export interface CustomerAdminProfile {
