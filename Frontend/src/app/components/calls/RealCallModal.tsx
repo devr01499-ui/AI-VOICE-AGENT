@@ -33,6 +33,8 @@ interface RealCallModalProps {
   onClose: () => void;
   initialAgentId?: string;
   initialFromNumber?: string;
+  /** U7 "Call me": prefill the number last called from the agent editor on this device, and remember it. */
+  rememberToNumber?: boolean;
   onNavigateToLiveMonitoring?: (callId?: string) => void;
 }
 
@@ -42,6 +44,9 @@ interface TranscriptItem {
   text: string;
   timestamp: string;
 }
+
+/** The number "Call me" in the agent editor rings (this device only). */
+const CALL_ME_NUMBER_KEY = 'call_me_number';
 
 const LIVE_STATUSES = new Set(['initiated', 'queued', 'ringing', 'in_progress']);
 const FINAL_LABELS: Record<string, string> = {
@@ -64,6 +69,7 @@ export function RealCallModal({
   initialAgentId,
   initialFromNumber,
   onNavigateToLiveMonitoring,
+  rememberToNumber = false,
 }: RealCallModalProps) {
   // Mode: 'outbound' | 'inbound'
   const [activeTab, setActiveTab] = useState<'outbound' | 'inbound'>('outbound');
@@ -104,6 +110,12 @@ export function RealCallModal({
   // Load active numbers and agents on open
   useEffect(() => {
     if (!open) return;
+    if (rememberToNumber) {
+      try {
+        const saved = localStorage.getItem(CALL_ME_NUMBER_KEY);
+        if (saved) setToPhoneNumber((prev) => prev || saved);
+      } catch { /* private mode */ }
+    }
 
     setLoadingInitial(true);
     setErrorMessage(null);
@@ -293,6 +305,9 @@ export function RealCallModal({
       const returnedCallId = (res as any)?.callId || (res as any)?.id || (res as any)?.data?.callId || (res as any)?.data?.id;
 
       if (returnedCallId) {
+        if (rememberToNumber) {
+          try { localStorage.setItem(CALL_ME_NUMBER_KEY, cleanTo); } catch { /* private mode */ }
+        }
         setActiveCallId(returnedCallId);
         setCallStatus('ringing');
         setInCall(true);

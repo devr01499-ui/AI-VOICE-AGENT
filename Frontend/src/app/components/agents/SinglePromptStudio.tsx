@@ -2,12 +2,28 @@ import { VOICE_CATALOG, normalizeVoiceName } from "../../data/voices";
 import { formatDateTime, formatTime } from '../../lib/dateFormat';
 import { DIRECTION_TEXTS, DIRECTION_HEADER, HANDBOOK_HEADER, stripGeneratedPromptBlocks } from './promptBlocks';
 import { TransferCallFields, AgentTransferFields, WhatsAppFields, transferNumberProblem, type WhatsAppVariableSetting } from './RoutingFunctionFields';
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import { MicStream, PcmPlayer, whenPlaybackDone } from '../../lib/voiceAudio';
 import { HelpMark } from '../common/HelpMark';
 import { CONVERSATION_STYLE_OPTIONS, normalizeConversationStyle, type ConversationStyleId } from '../../lib/conversationStyles';
 import { PaidPlanNotice } from '../common/PaidPlanNotice';
 import { showErrorDialog, confirmDialog, notify } from '../../lib/systemDialog';
+
+/** U7 "Call me": the real-call dialog, loaded only when opened. */
+const RealCallModal = lazy(() => import('../calls/RealCallModal').then((m) => ({ default: m.RealCallModal })));
+
+const SAVED_AGENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** "just now", "4 min ago", "2 h ago", then the date: for the editor footer (U7). */
+function savedAgo(ts: number, now: number): string {
+  const sec = Math.max(0, Math.round((now - ts) / 1000));
+  if (sec < 45) return 'just now';
+  const min = Math.round(sec / 60);
+  if (min < 60) return `${min} min ago`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `${h} h ago`;
+  return `on ${formatDateTime(new Date(ts), { day: 'numeric', month: 'short', showZone: false })}`;
+}
 
 /** 40 ms of 16 kHz audio per message to the voice model (was 8 ms fragments). */
 const TEST_CALL_CHUNK_SAMPLES = 640;
@@ -48,6 +64,7 @@ import {
   Calendar,
   MessageCircle,
   PhoneForwarded,
+  Phone,
 } from 'lucide-react';
 import {
   apiClient,
@@ -350,36 +367,21 @@ export default function SinglePromptStudio({
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
 
+  // Reload the greeting only when the agent's stored greeting changes. The first save of a new agent
+  // only gives it an id (its config here is still the template's): resetting then wiped the greeting
+  // the customer had typed, and the next save stored it empty (found with U7, 2026-12-19).
+  const greetingSourceRef = useRef<string | null>(null);
   useEffect(() => {
+    const source = `${typeof initialAgent?.agentConfig === 'string' ? initialAgent.agentConfig : JSON.stringify(initialAgent?.agentConfig ?? null)}|${initialAgent?.firstMessage ?? ''}`;
+    if (greetingSourceRef.current === source) return;
+    greetingSourceRef.current = source;
     setWelcomeMessageMode(initialGreeting.mode);
     setCustomWelcomeText(initialGreeting.text);
     setSilenceStartEnabled(initialGreeting.silenceStartEnabled);
     setSilenceStartSeconds(initialGreeting.silenceStartSeconds);
   }, [initialGreeting]);
 
-  const isDirty = useMemo(() => {
-    const origName = initialAgent?.name || initialAgentName;
-    const origVoice = initialAgent?.voiceName || initialAgent?.systemVoice || 'Puck';
-    const origLang = normalizeLangCode(initialAgent?.languageMode || undefined);
-    const origDir = initialAgent?.direction === 'inbound' || initialAgent?.direction === 'both' ? initialAgent.direction : 'outbound';
-    const origPrompt = initialAgent?.systemPrompt || 'You are an energetic and friendly outbound sales agent for a dental clinic. Your primary goal is to engage potential new patients, inform them about the clinic\'s services, and schedule a consultation.';
-
-    return (
-      agentName !== origName ||
-      voice !== origVoice ||
-      language !== origLang ||
-      direction !== origDir ||
-      systemPrompt !== origPrompt ||
-      welcomeMessageMode !== initialGreeting.mode ||
-      customWelcomeText !== initialGreeting.text ||
-      silenceStartEnabled !== initialGreeting.silenceStartEnabled ||
-      silenceStartSeconds !== initialGreeting.silenceStartSeconds
-    );
-  }, [
-    agentName, voice, language, direction, systemPrompt,
-    welcomeMessageMode, customWelcomeText, silenceStartEnabled, silenceStartSeconds,
-    initialAgent, initialGreeting, initialAgentName
-  ]);
+  // isDirty (U7) is computed from the whole saved payload, below getStudioPayload.
 
   const [isPlayingPreview, setIsPlayingPreview] = useState(false);
   const audioPreviewRef = useRef<HTMLAudioElement | null>(null);
@@ -1631,11 +1633,42 @@ export default function SinglePromptStudio({
     return null;
   };
 
-  const handleSave = async () => {
+  // U7: "Unsaved changes" covers every section (speech, call settings, webhooks, ...), not only the
+  // name, voice, language, direction, prompt and greeting it used to compare. Baseline: what the
+  // editor showed when it opened, then what was last saved. Knowledge-base links save on their own.
+  const settingsFingerprint = (() => {
+    try {
+      const p: any = getStudioPayload();
+      const { knowledgeBaseIds: _kb, ...cfg } = p.agentConfig || {};
+      return JSON.stringify({ ...p, agentConfig: cfg });
+    } catch {
+      return '';
+    }
+  })();
+  const [savedFingerprint, setSavedFingerprint] = useState<string | null>(null);
+  useEffect(() => {
+    if (savedFingerprint === null) setSavedFingerprint(settingsFingerprint);
+  }, [savedFingerprint, settingsFingerprint]);
+  const isDirty = savedFingerprint !== null && settingsFingerprint !== savedFingerprint;
+
+  // U7 footer: "Saved 2 min ago" (the agent's last save on the server, then this session's saves).
+  const [lastSavedTs, setLastSavedTs] = useState<number | null>(() => {
+    const t = initialAgent?.id && SAVED_AGENT_ID.test(String(initialAgent.id)) && initialAgent?.updatedAt ? new Date(initialAgent.updatedAt as any).getTime() : NaN;
+    return Number.isFinite(t) ? t : null;
+  });
+  const [nowTs, setNowTs] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNowTs(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const [callMeAgentId, setCallMeAgentId] = useState<string | null>(null);
+
+  /** Saves the agent. Resolves to its id when saved, else null (validation or server error shown). */
+  const handleSave = async (): Promise<string | null> => {
     const error = validateStudio();
     if (error) {
       setValidationError(error);
-      return;
+      return null;
     }
     setValidationError(null);
 
@@ -1643,21 +1676,54 @@ export default function SinglePromptStudio({
       setIsSaving(true);
       setPublishError(null);
       const payload = getStudioPayload();
+      const fingerprintAtSave = settingsFingerprint;
+      let savedId: string | null = currentAgentId || null;
       if (onEnsureSaved) {
-        const savedId = await onEnsureSaved(payload);
+        savedId = await onEnsureSaved(payload);
         setCurrentAgentId(savedId);
       } else {
         await onSave(payload);
       }
       setLastSavedAt(formatTime(new Date(), { hour: '2-digit', minute: '2-digit' }));
+      setSavedFingerprint(fingerprintAtSave);
+      setLastSavedTs(Date.now());
+      setNowTs(Date.now());
       setShowSavedToast(true);
       setTimeout(() => setShowSavedToast(false), 2500);
+      return savedId;
     } catch (err: any) {
       console.error('Failed to save agent state:', err);
       setPublishError(err?.message || 'Failed to save agent configuration.');
+      return null;
     } finally {
       setIsSaving(false);
     }
+  };
+
+  // U7: one line per section that says what it is set to, so the settings read without opening each one.
+  const onOff = (v: boolean) => (v ? 'on' : 'off');
+  const assignedKbCount = kbList.filter((k) => (k.agentIds && currentAgentId && k.agentIds.includes(currentAgentId)) || k.agentId === currentAgentId).length;
+  const keywordCount = boostedKeywords.split(',').map((k) => k.trim()).filter(Boolean).length;
+  const PII_LABELS: Record<string, string> = { phone: 'phone numbers', email: 'emails', aadhaar: 'Aadhaar', pan: 'PAN', credit_card: 'card numbers' };
+  const sectionSummary: Record<string, string> = {
+    functions: functions.length ? functions.map((f: any) => f?.name).filter(Boolean).join(', ') : 'None added',
+    kb: assignedKbCount ? `${assignedKbCount} document${assignedKbCount === 1 ? '' : 's'} linked` : 'No documents linked',
+    scheduling: `Hours ${schedulingRule.workingHours?.start || '—'}–${schedulingRule.workingHours?.end || '—'} · ${schedulingRule.appointmentMinutes || 30}-min appointments`,
+    intelligence: `${CONVERSATION_STYLE_OPTIONS.find((o) => o.id === conversationStyle)?.label || 'Auto'} style · ${responseStyle.charAt(0).toUpperCase() + responseStyle.slice(1)} answers · ${intelligenceMode === 'smart' ? 'Smart' : 'Fast'} mode`,
+    speech: `Speed ${speechSpeed.toFixed(1)}x · waits ${(responsivenessMs / 1000).toFixed(1)} s · interruptions ${interruptionSensitivity === 'HIGH' ? 'sensitive' : 'ignore noise'} · backchannel ${onOff(backchannelingEnabled)}`,
+    transcription: keywordCount ? `${keywordCount} boosted keyword${keywordCount === 1 ? '' : 's'}` : 'No boosted keywords',
+    callSettings: `Recording ${onOff(recordingEnabled)} · max ${maxCallDurationMins} min · end on silence ${endOnSilenceEnabled ? `${endCallSilenceSec} s` : 'off'} · voicemail ${voicemailEnabled ? voicemailAction.replace('_', ' ') : 'off'}`,
+    postCall: postCallFields.length ? `${postCallFields.length} field${postCallFields.length === 1 ? '' : 's'}: ${postCallFields.map((f: any) => f?.name || f?.key).filter(Boolean).join(', ')}` : 'Summary only, no fields',
+    security: piiCategories.length ? `Hides ${piiCategories.map((c) => PII_LABELS[c] || c).join(', ')} in transcripts` : 'No redaction',
+    webhooks: webhookUrl.trim() ? `${(() => { try { return new URL(webhookUrl.trim()).host; } catch { return webhookUrl.trim(); } })()} · ${webhookEvents.length} event${webhookEvents.length === 1 ? '' : 's'}` : 'Not set',
+    mcps: mcpServers.length ? mcpServers.map((m: any) => m?.name || m?.label || 'server').join(', ') : 'None added',
+  };
+
+  /** U7 "Call me": a real call to your own phone with this agent (saved first when needed). */
+  const handleCallMe = async () => {
+    let id = currentAgentId && SAVED_AGENT_ID.test(currentAgentId) ? currentAgentId : null;
+    if (!id || isDirty) id = await handleSave();
+    if (id) setCallMeAgentId(id);
   };
 
   const handlePublish = async () => {
@@ -1673,8 +1739,11 @@ export default function SinglePromptStudio({
       setPublishError(null);
       // Publishing makes the agent live; Save keeps its current status (audit #99: Publish left
       // new agents as drafts).
+      const fingerprintAtPublish = settingsFingerprint;
       await onSave({ ...getStudioPayload(), status: 'active' } as any);
       setLastSavedAt(formatTime(new Date(), { hour: '2-digit', minute: '2-digit' }));
+      setSavedFingerprint(fingerprintAtPublish);
+      setLastSavedTs(Date.now());
     } catch (err: any) {
       console.error('Failed to publish agent:', err);
       setPublishError(err?.message || 'Failed to publish agent.');
@@ -1827,36 +1896,7 @@ export default function SinglePromptStudio({
             )}
           </div>
 
-          {isDirty && (
-            <span className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-bold border border-amber-500/20">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-              Unsaved changes
-            </span>
-          )}
-          {lastSavedAt && !isDirty && (
-            <span className="hidden sm:inline text-[11px] text-slate-400 font-medium">
-              Saved at {lastSavedAt}
-            </span>
-          )}
-          {showSavedToast && (
-            <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 rounded-md transition-all animate-pulse">
-              Saved ✓
-            </span>
-          )}
-          <button
-            onClick={handleSave}
-            disabled={isSaving || (!isDirty && Boolean(lastSavedAt))}
-            className="px-4 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            {isSaving ? 'Saving...' : 'Save'}
-          </button>
-          <button
-            onClick={handlePublish}
-            disabled={isPublishing || isSaving}
-            className="px-5 py-1.5 text-xs font-bold text-white bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] rounded-lg shadow-sm transition-all disabled:opacity-50 flex items-center gap-1.5"
-          >
-            {isPublishing ? 'Publishing...' : 'Publish'}
-          </button>
+          {/* U7: Save, Publish and the saved status live in the sticky footer (every screen size). */}
         </div>
       </header>
 
@@ -2315,6 +2355,9 @@ export default function SinglePromptStudio({
               </button>
               <HelpMark topic="prompt.functions" />
             </div>
+            {!accordionState.functions && (
+              <p data-testid="section-summary-functions" className="mt-1 ml-6 text-[11px] text-slate-500 dark:text-slate-400 truncate" title={sectionSummary.functions}>{sectionSummary.functions}</p>
+            )}
             {accordionState.functions && (
               <div className="mt-3 space-y-2 text-xs text-slate-500">
                 <p>Actions the agent can take during a call: send a WhatsApp message, transfer the call, check or book your calendar, or call your own API.</p>
@@ -2408,6 +2451,9 @@ export default function SinglePromptStudio({
               </button>
               <HelpMark topic="prompt.knowledge" />
             </div>
+            {!accordionState.kb && (
+              <p data-testid="section-summary-kb" className="mt-1 ml-6 text-[11px] text-slate-500 dark:text-slate-400 truncate" title={sectionSummary.kb}>{sectionSummary.kb}</p>
+            )}
             {accordionState.kb && (
               <div className="mt-3 space-y-2 text-xs text-slate-500">
                 <p>Select documents or scraped links to provide grounded context.</p>
@@ -2470,6 +2516,9 @@ export default function SinglePromptStudio({
               </button>
               <HelpMark topic="prompt.scheduling" />
             </div>
+            {!accordionState.scheduling && (
+              <p data-testid="section-summary-scheduling" className="mt-1 ml-6 text-[11px] text-slate-500 dark:text-slate-400 truncate" title={sectionSummary.scheduling}>{sectionSummary.scheduling}</p>
+            )}
             {accordionState.scheduling && (
               <div className="mt-3 space-y-3 text-xs text-slate-500">
                 <p>Configure automated appointment booking rules, working hours, and availability buffers.</p>
@@ -2691,6 +2740,9 @@ export default function SinglePromptStudio({
               </button>
               <HelpMark topic="prompt.intelligence" />
             </div>
+            {!accordionState.intelligence && (
+              <p data-testid="section-summary-intelligence" className="mt-1 ml-6 text-[11px] text-slate-500 dark:text-slate-400 truncate" title={sectionSummary.intelligence}>{sectionSummary.intelligence}</p>
+            )}
             {accordionState.intelligence && (
               <div className="mt-3 space-y-4 text-xs text-slate-600 dark:text-slate-400">
                 <div>
@@ -2839,6 +2891,9 @@ export default function SinglePromptStudio({
               </button>
               <HelpMark topic="prompt.speech" />
             </div>
+            {!accordionState.speech && (
+              <p data-testid="section-summary-speech" className="mt-1 ml-6 text-[11px] text-slate-500 dark:text-slate-400 truncate" title={sectionSummary.speech}>{sectionSummary.speech}</p>
+            )}
             {accordionState.speech && (
               <div className="mt-3 space-y-3.5 text-xs text-slate-600 dark:text-slate-400">
                 {/* Speed Rate */}
@@ -2961,6 +3016,9 @@ export default function SinglePromptStudio({
               </button>
               <HelpMark topic="prompt.transcription" />
             </div>
+            {!accordionState.transcription && (
+              <p data-testid="section-summary-transcription" className="mt-1 ml-6 text-[11px] text-slate-500 dark:text-slate-400 truncate" title={sectionSummary.transcription}>{sectionSummary.transcription}</p>
+            )}
             {accordionState.transcription && (
               <div className="mt-3 space-y-3 text-xs text-slate-600 dark:text-slate-400">
                 {/* Active Provider Badge */}
@@ -3008,6 +3066,9 @@ export default function SinglePromptStudio({
               </button>
               <HelpMark topic="prompt.callSettings" />
             </div>
+            {!accordionState.callSettings && (
+              <p data-testid="section-summary-callSettings" className="mt-1 ml-6 text-[11px] text-slate-500 dark:text-slate-400 truncate" title={sectionSummary.callSettings}>{sectionSummary.callSettings}</p>
+            )}
             {accordionState.callSettings && (
               <div className="mt-3 space-y-3.5 text-xs text-slate-600 dark:text-slate-400">
                 {/* AI Hangup / End Call Tool Toggle */}
@@ -3206,6 +3267,9 @@ export default function SinglePromptStudio({
               </button>
               <HelpMark topic="prompt.postCall" />
             </div>
+            {!accordionState.postCall && (
+              <p data-testid="section-summary-postCall" className="mt-1 ml-6 text-[11px] text-slate-500 dark:text-slate-400 truncate" title={sectionSummary.postCall}>{sectionSummary.postCall}</p>
+            )}
             {accordionState.postCall && (
               <div className="mt-3 space-y-3.5 text-xs text-slate-600 dark:text-slate-400">
                 <p className="text-[11px] text-slate-500 leading-relaxed">
@@ -3304,6 +3368,9 @@ export default function SinglePromptStudio({
               </button>
               <HelpMark topic="prompt.security" />
             </div>
+            {!accordionState.security && (
+              <p data-testid="section-summary-security" className="mt-1 ml-6 text-[11px] text-slate-500 dark:text-slate-400 truncate" title={sectionSummary.security}>{sectionSummary.security}</p>
+            )}
             {accordionState.security && (
               <div className="mt-3 space-y-3.5 text-xs text-slate-600 dark:text-slate-400">
                 {/* PII Redaction Categories */}
@@ -3368,6 +3435,9 @@ export default function SinglePromptStudio({
               </button>
               <HelpMark topic="prompt.webhooks" />
             </div>
+            {!accordionState.webhooks && (
+              <p data-testid="section-summary-webhooks" className="mt-1 ml-6 text-[11px] text-slate-500 dark:text-slate-400 truncate" title={sectionSummary.webhooks}>{sectionSummary.webhooks}</p>
+            )}
             {accordionState.webhooks && (
               <div className="mt-3 space-y-3.5 text-xs text-slate-600 dark:text-slate-400">
                 {hasPaidPlan === false && <PaidPlanNotice feature="Webhooks" testId="webhooks-paid-plan-notice" newTab />}
@@ -3514,6 +3584,9 @@ export default function SinglePromptStudio({
               </button>
               <HelpMark topic="prompt.mcp" />
             </div>
+            {!accordionState.mcps && (
+              <p data-testid="section-summary-mcps" className="mt-1 ml-6 text-[11px] text-slate-500 dark:text-slate-400 truncate" title={sectionSummary.mcps}>{sectionSummary.mcps}</p>
+            )}
             {accordionState.mcps && (
               <div className="mt-3 space-y-3.5 text-xs text-slate-600 dark:text-slate-400">
                 {hasPaidPlan === false && <PaidPlanNotice feature="MCP connections" testId="mcp-paid-plan-notice" newTab />}
@@ -3913,27 +3986,39 @@ export default function SinglePromptStudio({
         </div>
       </div>
 
-      {/* ── Mobile Sticky Save & Publish Footer (<1280px) ── */}
-      <div className="xl:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 flex items-center justify-between gap-2 z-20 flex-shrink-0">
-        <div className="flex items-center gap-1.5 min-w-0">
-          {isDirty && (
-            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-bold border border-amber-500/20 truncate">
+      {/* ── U7: Sticky footer on every screen size: saved status, Call me, Save, Publish ── */}
+      <div data-testid="editor-footer" className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2.5 flex items-center justify-between gap-2 z-20 flex-shrink-0">
+        <div className="flex items-center gap-1.5 min-w-0" data-testid="editor-save-status" aria-live="polite">
+          {isDirty ? (
+            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[11px] font-bold border border-amber-500/20 truncate">
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-              Unsaved
+              Unsaved changes
             </span>
-          )}
-          {lastSavedAt && !isDirty && (
-            <span className="text-[10px] text-slate-400 font-medium truncate">
-              Saved {lastSavedAt}
+          ) : showSavedToast ? (
+            <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 truncate">Saved ✓</span>
+          ) : lastSavedTs ? (
+            <span className="text-[11px] text-slate-500 font-medium truncate" title={formatDateTime(new Date(lastSavedTs))}>
+              Saved {savedAgo(lastSavedTs, nowTs)}
             </span>
+          ) : (
+            <span className="text-[11px] text-slate-500 font-medium truncate">Not saved yet</span>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-shrink-0">
           <button
             type="button"
-            onClick={handleSave}
+            onClick={handleCallMe}
+            disabled={isSaving || isPublishing}
+            title="Call your own phone with this agent (saves first if needed)"
+            className="px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg flex items-center gap-1.5 disabled:opacity-40"
+          >
+            <Phone className="w-3.5 h-3.5" /> Call me
+          </button>
+          <button
+            type="button"
+            onClick={() => { void handleSave(); }}
             disabled={isSaving || (!isDirty && Boolean(lastSavedAt))}
-            className="px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg disabled:opacity-40"
+            className="px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {isSaving ? 'Saving...' : 'Save'}
           </button>
@@ -3947,6 +4032,18 @@ export default function SinglePromptStudio({
           </button>
         </div>
       </div>
+
+      {callMeAgentId && (
+        <Suspense fallback={null}>
+          <RealCallModal
+            open
+            onClose={() => setCallMeAgentId(null)}
+            initialAgentId={callMeAgentId}
+            rememberToNumber
+          />
+        </Suspense>
+      )}
+
       {/* ── FUNCTION CONFIGURE MODAL ────────────────────────────────────── */}
       {isFunctionModalOpen && (
         <div className="fixed inset-0 z-[10000] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
