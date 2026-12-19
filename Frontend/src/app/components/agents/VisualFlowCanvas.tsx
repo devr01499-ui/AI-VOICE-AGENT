@@ -772,12 +772,10 @@ export default function VisualFlowCanvas({
             type="text"
             value={agentName}
             onChange={(e) => setAgentName(e.target.value)}
+            aria-label="Agent name"
             className="font-bold text-sm bg-transparent border-b border-transparent hover:border-slate-300 focus:border-indigo-500 focus:outline-none px-1 py-0.5"
           />
 
-          <span className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-[11px] font-semibold px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
-            Environment
-          </span>
           <HelpMark topic="flow.overview" />
         </div>
 

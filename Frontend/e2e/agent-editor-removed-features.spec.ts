@@ -38,6 +38,15 @@ test('a new agent starts on "Other" and offers exactly the selectable industries
   expect(values.sort()).toEqual(['bfsi', 'healthcare', 'other', 'real_estate', 'recruitment', 'sales', 'support']);
 });
 
+test('U2: no meaningless "Environment" chip; the industry picker has a visible label', async ({ page }) => {
+  await openNewPromptAgent(page);
+  await expect(page.getByText('Environment', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Agent name' })).toBeVisible();
+  // Before: the picker showed only "Other", with no word saying what it was.
+  await expect(page.getByLabel('Industry', { exact: true })).toHaveValue('other');
+  await expect(page.getByLabel('Industry', { exact: true })).toBeVisible();
+});
+
 test('the Review QA request is never sent', async ({ page }) => {
   const seen = await openNewPromptAgent(page);
   await page.waitForTimeout(500);
