@@ -1729,11 +1729,9 @@ export default function SinglePromptStudio({
             type="text"
             value={agentName}
             onChange={(e) => setAgentName(e.target.value)}
+            aria-label="Agent name"
             className="font-bold text-sm bg-transparent border-b border-transparent hover:border-slate-300 focus:border-indigo-500 focus:outline-none px-1 py-0.5"
           />
-          <span className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-[11px] font-semibold px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
-            Environment
-          </span>
         </div>
 
         <div className="flex items-center gap-2 relative">
@@ -2014,6 +2012,7 @@ export default function SinglePromptStudio({
                 <select
                   value={language}
                   onChange={(e) => setLanguage(e.target.value)}
+                  aria-label="Language"
                   className="bg-transparent text-xs font-semibold focus:outline-none"
                 >
                   {LANGUAGE_OPTIONS.map((lang) => (
@@ -2032,6 +2031,7 @@ export default function SinglePromptStudio({
                   value={direction}
                   onChange={(e) => setDirection(e.target.value as 'outbound' | 'inbound' | 'both')}
                   className="bg-transparent text-xs font-semibold focus:outline-none"
+                  aria-label="Call direction"
                   title="Call Direction"
                 >
                   <option value="outbound">Outbound Call</option>
@@ -2044,7 +2044,9 @@ export default function SinglePromptStudio({
               {/* Industry Overlay Selector */}
               <div className="flex items-center bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 gap-1">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+                <label htmlFor="sps-industry" className="text-[11px] text-slate-500 dark:text-slate-400">Industry</label>
                 <select
+                  id="sps-industry"
                   value={industry}
                   onChange={(e) => setIndustry(e.target.value)}
                   className="bg-transparent text-xs font-semibold focus:outline-none"

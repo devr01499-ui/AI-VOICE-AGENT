@@ -1790,3 +1790,9 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
 - Root cause: the Analytics subtitle was written when the page had a sentiment chart; the owner had that chart removed (CLAUDE.md 11) but the text stayed: "Real-time telemetry, call volume trends, completion rates, and AI sentiment analysis." The page loads on demand (not real time) and shows no sentiment.
 - Fix (DashAnalytics.tsx): the subtitle lists what the page shows (call volume, completion rate, call length, billed minutes, call direction); "telemetry" wording replaced in the tiles, loading and empty states; two stray monospace lines now match the rest of the card.
 - Test: e2e/analytics.spec.ts checks no "sentiment", "real-time" or "telemetry" text and the new subtitle: fails before (sentiment found), passes after.
+
+## U2: meaningless "Environment" chip; industry picker without a label (branch fix/u2-editor-environment-chip, 2026-12-19)
+- Root cause: the prompt editor and the flow builder showed a fixed grey "Environment" chip next to the agent name (left over from a design mock: it never changed and meant nothing). The industry picker in the prompt editor showed only its value ("Other") with no word saying what it chooses.
+- Fix: chip removed in SinglePromptStudio.tsx and VisualFlowCanvas.tsx; the industry picker has a visible "Industry" label tied to it; the agent name box, language and direction pickers have accessible names. Existing titles kept (other tests and the help marks use them).
+- Test: e2e/agent-editor-removed-features.spec.ts "U2": fails before (Environment found), passes after; flow-builder and help-marks specs still pass.
+- Gotcha: another checkout's Vite server (cv-wt-legal) was listening on 5199, so Playwright reused it and tested the wrong code; run local e2e with PW_PORT=5211 when 5199 is taken.
