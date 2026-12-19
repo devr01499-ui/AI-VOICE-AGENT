@@ -84,6 +84,37 @@ export function formatDateTime(
 }
 
 /**
+ * One-line date and time for dense tables, in the workspace timezone (U5).
+ * Example: "20 Nov, 6:53 pm"; another year adds it: "20 Nov 2025, 6:53 pm".
+ */
+export function formatCompactDateTime(dateInput: Date | string | number | null | undefined, opts: { tz?: string; now?: Date } = {}): string {
+  if (!dateInput) return '—';
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (isNaN(d.getTime())) return '—';
+  const timeZone = opts.tz ? normalizeTimezone(opts.tz) : getWorkspaceTimezone();
+  try {
+    const parts = (x: Date) => Object.fromEntries(
+      new Intl.DateTimeFormat('en-GB', { timeZone, day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })
+        .formatToParts(x).map((p) => [p.type, p.value])
+    ) as Record<string, string>;
+    const p = parts(d);
+    const sameYear = parts(opts.now || new Date()).year === p.year;
+    return `${p.day} ${p.month}${sameYear ? '' : ` ${p.year}`}, ${p.hour}:${p.minute} ${(p.dayPeriod || '').toLowerCase()}`.trim();
+  } catch {
+    return d.toISOString();
+  }
+}
+
+/** Talk time as m:ss, e.g. 95 -> "1:35" (U5). */
+export function formatClock(totalSeconds: number | null | undefined): string {
+  const s = Math.max(0, Math.round(totalSeconds || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+}
+
+/**
  * Format date portion only in workspace timezone.
  * Example: "Nov 2, 2026"
  */
