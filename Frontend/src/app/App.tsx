@@ -6399,8 +6399,9 @@ export default function App() {
     // can stick. isolate: the top glow (-z-10) sits above this background and below the page.
     <div style={AURORA_VARS} className="cv-aurora bg-[#050807] text-white min-h-screen relative isolate overflow-clip font-sans selection:bg-[#34D399] selection:text-[#04110B]">
       <DarkSplashMark />
-      {/* Moving sound-wave ribbons behind every public page (fixed to the screen, below the content). */}
-      <VoiceField className="-z-10" />
+      {/* Moving sound-wave ribbons behind every public page (fixed to the screen, below the content).
+          Still on the Product Guide: people read it step by step and the movement distracted them. */}
+      <VoiceField className="-z-10" still={page === "guide"} />
       {page !== "home" && (
         <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[760px] -z-10 bg-[radial-gradient(50%_60%_at_12%_0%,rgba(16,185,129,0.22),transparent_70%),radial-gradient(42%_55%_at_92%_6%,rgba(249,115,22,0.16),transparent_70%)]" />
       )}

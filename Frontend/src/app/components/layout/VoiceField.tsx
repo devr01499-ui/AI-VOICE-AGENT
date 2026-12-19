@@ -8,6 +8,9 @@ import { useReducedMotion } from "motion/react";
  *
  * Cheap on purpose: low pixel ratio (the lines are soft anyway), fewer lines on phones, stops while the
  * tab is hidden, and draws one still frame with reduced motion. Very low opacity, so text stays readable.
+ *
+ * `still`: one still frame, no movement and no scroll push. Used on the Product Guide, where people
+ * read step by step and the moving waves distracted them (owner 2026-12-19).
  */
 type Ribbon = { y: number; amp: number; width: number; f1: number; f2: number; f3: number; s1: number; s2: number; s3: number; phase: number; hue: [string, string]; alpha: number };
 
@@ -24,9 +27,9 @@ const RIBBONS: Ribbon[] = [
   { y: 0.9, amp: 0.06, width: 0.08, f1: 2.0, f2: 3.6, f3: 1.4, s1: 0.1, s2: -0.14, s3: 0.06, phase: 4.2, hue: ["45,212,191", "251,146,60"], alpha: 0.11 },
 ];
 
-export default function VoiceField({ className = "" }: { className?: string }) {
+export default function VoiceField({ className = "", still = false }: { className?: string; still?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotion() || still;
 
   useEffect(() => {
     const cv = ref.current;
@@ -142,5 +145,5 @@ export default function VoiceField({ className = "" }: { className?: string }) {
     };
   }, [reduced]);
 
-  return <canvas ref={ref} aria-hidden data-testid="voice-field" className={`pointer-events-none fixed inset-0 block w-full h-full ${className}`} />;
+  return <canvas ref={ref} aria-hidden data-testid="voice-field" data-motion={reduced ? "still" : "moving"} className={`pointer-events-none fixed inset-0 block w-full h-full ${className}`} />;
 }

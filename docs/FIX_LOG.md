@@ -1835,3 +1835,10 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
 - Tests: server/scripts/test_free_test_minutes.js (new, 10 checks, in test:security; fails before: the service does not exist); test_auth_session_resolver.js (the downgraded owner now has a past purchase, as a formerly paying account would); e2e/free-test-minutes.spec.ts (new, 6 tests, 1440 and 390 screenshots in docs/proof/free-test-minutes/).
 - Behaviour changes to know: free accounts that had admin-granted minutes can no longer start campaigns or KYC (both now need a bought plan). Leftover free test minutes add to the first plan's minutes and lapse with it at the 30-day end (existing plan rules).
 - Verified / not verified: see PROGRESS step 83. Not verified here: a real desktop test and a real call on a connected carrier number against production.
+
+## Product Guide: the background stands still (branch fix/guide-still-background, 2026-12-19)
+- Issue: owner: on the Product Guide page the moving background distracts readers; stop it there only.
+- Root cause: the public layout in App.tsx draws one VoiceField canvas (drifting sound-wave ribbons, wandering glows, pulses, a push on scroll) behind every public page, and /guide uses that layout. Nothing let a page ask for it to stand still; only the visitor's reduced-motion setting did.
+- Fix: VoiceField takes `still` (one still frame, no animation loop, no scroll push: the same path as reduced motion) and App.tsx passes still={page === "guide"}. Every other public page keeps the movement. The canvas carries data-motion="still" or "moving".
+- Files: Frontend/src/app/components/layout/VoiceField.tsx, Frontend/src/app/App.tsx.
+- Tests: e2e/seo-guide.spec.ts "the guide background stands still; other public pages still move" (canvas pixels unchanged after 1.2 s and a scroll on /guide, changing on /pricing; fails on the old code). Proof: docs/proof/guide-account-only/signed-in-1440.png and -390.png.
