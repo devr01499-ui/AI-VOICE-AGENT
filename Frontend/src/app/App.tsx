@@ -46,6 +46,7 @@ import { AURORA_CSS, AURORA_VARS, DarkSplashMark } from "./components/layout/aur
 import VoiceField from "./components/layout/VoiceField";
 import { csvRow } from "./lib/csv";
 import { RecordingPlayer } from "./components/calls/RecordingPlayer";
+import { CallDetailsPanel } from "./components/calls/CallDetailsPanel";
 import { CallHandoffsPanel } from "./components/calls/CallHandoffsPanel";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { formatDateTime, formatDate, formatTime, formatRelativeTime, normalizeTimezone, formatCompactDateTime, formatClock } from "./lib/dateFormat";
@@ -3242,6 +3243,8 @@ function DashCallLogs() {
               <RecordingPlayer callId={selectedCallRow.id} durationLabel={selectedCallRow.durDisplay} />
             </div>
           )}
+
+          {selectedCallRow?.id && <CallDetailsPanel callId={selectedCallRow.id} />}
 
           {selectedCallRow?.id && <CallHandoffsPanel callId={selectedCallRow.id} />}
 

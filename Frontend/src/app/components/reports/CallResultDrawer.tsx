@@ -1,5 +1,6 @@
 import { RecordingPlayer } from '../calls/RecordingPlayer';
 import { CallHandoffsPanel } from '../calls/CallHandoffsPanel';
+import { CallDetailsPanel } from '../calls/CallDetailsPanel';
 import React, { useState, useEffect } from 'react';
 import {
   X, AlertTriangle, CheckCircle2, ShieldCheck, RefreshCw,
@@ -250,6 +251,13 @@ export function CallResultDrawer({ callId, onClose, onReportUpdated, userRole = 
             {(report.callId || callId) && (
               <div className="px-5">
                 <CallHandoffsPanel callId={report.callId || callId || ''} className="py-3" />
+              </div>
+            )}
+
+            {/* U6: who ended the call and why, webhook sends, the agent settings the call ran with */}
+            {(report.callId || callId) && (
+              <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800">
+                <CallDetailsPanel callId={report.callId || callId || ''} />
               </div>
             )}
 

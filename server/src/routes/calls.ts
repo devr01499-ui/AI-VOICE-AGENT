@@ -288,6 +288,86 @@ router.get('/:id/recording-link', requireAuth, async (req, res) => {
 });
 
 /**
+ * GET /api/v2/calls/:id/details (U6): who ended the call and why, the webhook sends of the call and
+ * the agent settings it ran with (one entry per agent: a hand-off adds the second agent).
+ * Tenant-scoped through the call; versions are read only for agents of the same account.
+ */
+router.get('/:id/details', requireAuth, async (req, res) => {
+  const userId = (req as any).effectiveWorkspaceId || getUserIdFromRequest(req);
+  if (!userId) { res.status(401).json({ success: false, error: 'Unauthorized' }); return; }
+  try {
+    const callId = String(req.params.id);
+    const call = await prisma.call.findFirst({
+      where: { id: callId, userId: String(userId) },
+      select: { id: true, status: true, endReason: true, endedBy: true, endDetail: true, durationSeconds: true },
+    });
+    if (!call) { res.status(404).json({ success: false, error: 'Call not found' }); return; }
+
+    const events = await prisma.callEvent.findMany({
+      where: { callId, eventType: { in: ['webhook_delivery', 'agent_snapshot'] } },
+      orderBy: { timestamp: 'asc' },
+      take: 100,
+    });
+    const parse = (p: string): any => { try { return JSON.parse(p); } catch { return {}; } };
+
+    const webhookDeliveries = events
+      .filter((e) => e.eventType === 'webhook_delivery')
+      .map((e) => {
+        const p = parse(e.payload);
+        return {
+          at: e.timestamp.toISOString(),
+          event: String(p.event || ''),
+          target: p.target === 'account' ? 'account' : 'agent',
+          host: String(p.host || ''),
+          ok: Boolean(p.ok),
+          httpStatus: typeof p.httpStatus === 'number' ? p.httpStatus : null,
+          attempts: typeof p.attempts === 'number' ? p.attempts : 0,
+          durationMs: typeof p.durationMs === 'number' ? p.durationMs : null,
+          error: typeof p.error === 'string' ? p.error : null,
+        };
+      });
+
+    const snapEvents = events.filter((e) => e.eventType === 'agent_snapshot').map((e) => ({ at: e.timestamp, p: parse(e.payload) }));
+    const versionIds = Array.from(new Set(snapEvents.map((s) => String(s.p.agentVersionId || '')).filter(Boolean)));
+    const versions = versionIds.length
+      ? await prisma.agentVersion.findMany({
+          where: { id: { in: versionIds }, agent: { userId: String(userId) } },
+          select: { id: true, version: true, agentConfig: true, createdAt: true, agent: { select: { id: true, name: true, updatedAt: true } } },
+        })
+      : [];
+    const agentSnapshots = snapEvents
+      .map((s) => {
+        const v = versions.find((x) => x.id === s.p.agentVersionId);
+        if (!v) return null;
+        return {
+          at: s.at.toISOString(),
+          handoff: Boolean(s.p.handoff),
+          agentId: v.agent.id,
+          agentName: v.agent.name,
+          version: v.version,
+          savedAt: v.createdAt.toISOString(),
+          // Any save of the agent after this call started (prompt, settings or status).
+          editedSince: v.agent.updatedAt.getTime() > s.at.getTime(),
+          settings: parse(v.agentConfig),
+        };
+      })
+      .filter(Boolean);
+
+    res.json({ success: true, data: {
+      status: call.status,
+      endReason: call.endReason || null,
+      endedBy: call.endedBy || null,
+      endDetail: call.endDetail || null,
+      webhookDeliveries,
+      agentSnapshots,
+    } });
+  } catch (err) {
+    logger.error('Calls: details lookup failed', { error: String(err) });
+    res.status(500).json({ success: false, error: 'Could not load the details of this call.' });
+  }
+});
+
+/**
  * GET /api/v2/calls/:id/handoffs: live transfers (to a person or another agent) and WhatsApp
  * messages of one call, for Call History. Tenant-scoped through the call.
  */
