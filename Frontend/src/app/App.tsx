@@ -51,6 +51,7 @@ import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { formatDateTime, formatDate, formatTime, formatRelativeTime, normalizeTimezone } from "./lib/dateFormat";
 import { ProtectedRoute } from "./components/auth/ProtectedRoute";
 import BrandSplash from "./components/common/BrandSplash";
+import { MinutesBalance } from "./components/common/MinutesBalance";
 import { resolveRoute, pathForPage, type Page } from "./lib/routes";
 import { initialAuthRedirect } from "./lib/authRedirect";
 import SiteChatMount from "./components/siteChat/SiteChatMount";
@@ -5533,6 +5534,26 @@ function DashboardPage({ session }: { session: Session }) {
     } catch {}
     return null;
   });
+  // U4: the top bar shows minutes left, so the balance is re-read (at most every 15 s) when the user
+  // moves to another page or comes back to the tab, and every minute while the tab is visible.
+  // Errors are ignored here: the first load below handles suspended / paused accounts.
+  const lastProfileFetch = useRef(Date.now());
+  const refreshProfile = useCallback(() => {
+    if (document.visibilityState !== 'visible' || Date.now() - lastProfileFetch.current < 15_000) return;
+    lastProfileFetch.current = Date.now();
+    fetchProfile().then((p) => {
+      if (!p) return;
+      setProfile(p);
+      localStorage.setItem('cache_user_profile', JSON.stringify(p));
+    }).catch(() => {});
+  }, []);
+  useEffect(() => {
+    const onVisible = () => refreshProfile();
+    document.addEventListener('visibilitychange', onVisible);
+    const timer = window.setInterval(onVisible, 60_000);
+    return () => { document.removeEventListener('visibilitychange', onVisible); window.clearInterval(timer); };
+  }, [refreshProfile]);
+  useEffect(() => { refreshProfile(); }, [section, refreshProfile]);
   const [apiAgents, setApiAgents] = useState<ApiAgent[]>(() => {
     try {
       const cached = localStorage.getItem('cache_api_agents');
@@ -5881,6 +5902,7 @@ function DashboardPage({ session }: { session: Session }) {
             </p>
           </div>
           <div className="flex items-center gap-2 md:gap-4 flex-shrink-0">
+            <MinutesBalance minutes={profile?.callingBalanceMinutes} onAddMinutes={() => setSection("billing")} />
             <button
               onClick={() => setTourOpen(true)}
               data-testid="tour-launch"
