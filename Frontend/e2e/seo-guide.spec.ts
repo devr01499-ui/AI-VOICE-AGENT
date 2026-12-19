@@ -118,3 +118,29 @@ test('proof screenshots: guide signed out and signed in, at 1440 and 390', async
     await page.screenshot({ path: path.join(PROOF, `signed-in-${vp.name}.png`) });
   }
 });
+
+/**
+ * Owner 2026-12-19: on the Product Guide the moving sound-wave background distracted readers. There it
+ * is one still frame; every other public page keeps the movement.
+ */
+const fieldPixels = (page: Page) => page.getByTestId('voice-field').evaluate((c: HTMLCanvasElement) => c.toDataURL());
+
+test('signed in: the guide background stands still; other public pages still move', async ({ page }) => {
+  await loginAsTestUser(page);
+  await stubBackend(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/guide');
+  await expect(page.getByRole('heading', { level: 1, name: GUIDE.title })).toBeVisible({ timeout: 30_000 });
+  const field = page.getByTestId('voice-field');
+  await expect(field).toHaveAttribute('data-motion', 'still');
+  const first = await fieldPixels(page);
+  await page.mouse.wheel(0, 900); // scrolling used to push the waves too
+  await page.waitForTimeout(1200);
+  expect(await fieldPixels(page)).toBe(first);
+
+  await page.goto('/pricing');
+  await expect(field).toHaveAttribute('data-motion', 'moving');
+  const a = await fieldPixels(page);
+  await page.waitForTimeout(800);
+  expect(await fieldPixels(page)).not.toBe(a);
+});

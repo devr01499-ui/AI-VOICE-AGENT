@@ -1856,3 +1856,10 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
   - test_admin_panel.js A16 and test_admin_numbers_byoc.js N4 now set the managed switch on for the managed-flow KYC checks they cover. Every earlier assertion is kept, and N4 gained a switch-off check. Results: 17/17 and 6/6.
   - Frontend/e2e-admin/kyc-relevance.spec.ts (new, 4 tests): 3 of 4 fail on the old console. The fourth is the guard that a managed number still shows "calls blocked". Proof screenshots are in docs/proof/admin-kyc-relevance/.
 - Verified / not verified: verified on the test database and the stubbed console (see PROGRESS step 85). Not verified here: the production console against real customers.
+
+## Product Guide: the background stands still (branch fix/guide-still-background, 2026-12-19)
+- Issue: owner: on the Product Guide page the moving background distracts readers; stop it there only.
+- Root cause: the public layout in App.tsx draws one VoiceField canvas (drifting sound-wave ribbons, wandering glows, pulses, a push on scroll) behind every public page, and /guide uses that layout. Nothing let a page ask for it to stand still; only the visitor's reduced-motion setting did.
+- Fix: VoiceField takes `still` (one still frame, no animation loop, no scroll push: the same path as reduced motion) and App.tsx passes still={page === "guide"}. Every other public page keeps the movement. The canvas carries data-motion="still" or "moving".
+- Files: Frontend/src/app/components/layout/VoiceField.tsx, Frontend/src/app/App.tsx.
+- Tests: e2e/seo-guide.spec.ts "the guide background stands still; other public pages still move" (canvas pixels unchanged after 1.2 s and a scroll on /guide, changing on /pricing; fails on the old code). Proof: docs/proof/guide-account-only/signed-in-1440.png and -390.png.
