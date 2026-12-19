@@ -136,9 +136,28 @@ router.get(
 
       const [totalCount, calls, durationGroups] = await Promise.all([
         prisma.call.count({ where }),
+        // Only the columns the list sends. Full transcripts are NOT read here: they were loaded for up to
+        // 100 calls on every Call History / Agents page open, only to answer "has a transcript".
         prisma.call.findMany({
           where,
-          include: {
+          select: {
+            id: true,
+            batchId: true,
+            agentId: true,
+            callDirection: true,
+            fromPhoneNumber: true,
+            recipientPhoneNumber: true,
+            status: true,
+            startTime: true,
+            endTime: true,
+            durationSeconds: true,
+            recordingUrl: true,
+            summary: true,
+            sentiment: true,
+            endReason: true,
+            endDetail: true,
+            endedBy: true,
+            createdAt: true,
             agent: {
               select: {
                 name: true,
@@ -162,7 +181,7 @@ router.get(
               take: 1,
             },
             execution: {
-              select: { transcript: true, recordingUrl: true },
+              select: { recordingUrl: true },
             },
           },
           orderBy: { createdAt: 'desc' },
@@ -171,6 +190,17 @@ router.get(
         }),
         summaryPromise,
       ]);
+
+      // Which of these calls have a stored transcript: the database compares, only ids come back.
+      const withExecTranscript = new Set<string>();
+      const needCheck = calls.filter((c) => !(c.transcriptSegments && c.transcriptSegments.length > 0)).map((c) => c.id);
+      if (needCheck.length > 0) {
+        const rows = await prisma.execution.findMany({
+          where: { callId: { in: needCheck }, transcript: { notIn: ['', '[]'] } },
+          select: { callId: true },
+        });
+        for (const r of rows) withExecTranscript.add(r.callId);
+      }
 
       let summary: { calls: number; connected: number; connectRatePct: number; billedMinutes: number; talkSeconds: number; averageSeconds: number } | undefined;
       if (durationGroups) {
@@ -204,8 +234,7 @@ router.get(
         // Inbound rows store the caller in fromPhoneNumber and our number in recipientPhoneNumber.
         const contact = (inbound ? c.fromPhoneNumber : c.recipientPhoneNumber) || null;
         const business = (inbound ? c.recipientPhoneNumber : c.fromPhoneNumber) || null;
-        const hasTrans = (c.transcriptSegments && c.transcriptSegments.length > 0) ||
-          Boolean(c.execution && c.execution.transcript && c.execution.transcript !== '[]' && c.execution.transcript !== '');
+        const hasTrans = (c.transcriptSegments && c.transcriptSegments.length > 0) || withExecTranscript.has(c.id);
         const recUrl = c.recordingUrl || c.execution?.recordingUrl || null;
         const recipientRecord = c.batchRecipients?.[0];
 

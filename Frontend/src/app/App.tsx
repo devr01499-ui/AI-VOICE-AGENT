@@ -1035,7 +1035,6 @@ function DashAgents({ session, profile, setApiAgents, setStudioAgent, setSingleP
   });
   const [agentsLoading, setAgentsLoading] = useState(agents.length === 0);
   const [agentsError, setAgentsError] = useState<string | null>(null);
-  const [allCalls, setAllCalls] = useState<ApiCall[]>([]);
   const [kbList, setKbList] = useState<ApiKnowledgeBase[]>(() => {
     try {
       const cached = localStorage.getItem('cache_kb_list');
@@ -1044,33 +1043,38 @@ function DashAgents({ session, profile, setApiAgents, setStudioAgent, setSingleP
     return [];
   });
 
+  // Read through a ref: depending on agents.length re-created loadAgents when the first list arrived
+  // (0 -> n agents), so the effect below loaded every request a second time.
+  const agentCountRef = useRef(agents.length);
+  agentCountRef.current = agents.length;
   const loadAgents = useCallback(() => {
     setAgentsError(null);
-    if (agents.length === 0) setAgentsLoading(true);
+    if (agentCountRef.current === 0) setAgentsLoading(true);
     
-    fetchKBList().then(kbListResult => {
+    // All four requests start at once (the knowledge-base list used to be fetched first, adding a full
+    // server round trip). Call counts come from the server (exact), not from the last 100 calls.
+    const kbPromise = fetchKBList().then(kbListResult => {
       setKbList(kbListResult);
       localStorage.setItem('cache_kb_list', JSON.stringify(kbListResult));
       return kbListResult;
-    }).catch(() => []).then(kbListResult => {
+    }).catch(() => [] as ApiKnowledgeBase[]);
+    {
       Promise.all([
         fetchAgents(),
-        fetchCalls({ limit: 100 }).catch(() => []),
+        kbPromise,
         apiClient.get('/api/v2/numbers').then(r => r.data?.data || []).catch(() => [])
-      ]).then(([data, callsData, numbersData]) => {
-          setAllCalls(callsData || []);
+      ]).then(([data, kbListResult, numbersData]) => {
           const newAgents = (data || []).map(a => {
             const assignedKbIds = (kbListResult || [])
               .filter(k => k.agentIds && k.agentIds.includes(a.id))
               .map(k => k.id);
-            const agentCalls = (callsData || []).filter(c => c.agentId === a.id || c.agent?.name === a.name);
             const agentNumbers = (numbersData || []).filter((n: any) => n.assignedAgentId === a.id).map((n: any) => n.phoneNumber);
             return {
               id: a.id,
               name: a.name,
               type: (a.agentType === 'prompt' ? 'prompt' : 'conversational') as 'prompt' | 'conversational',
               status: (a.status as 'active' | 'paused' | 'draft') ?? 'draft',
-              calls: agentCalls.length,
+              calls: a.callCount ?? 0,
               csat: null,
               lang: 'EN',
               voice: normalizeVoiceName(a.systemVoice || a.voiceName),
@@ -1096,8 +1100,8 @@ function DashAgents({ session, profile, setApiAgents, setStudioAgent, setSingleP
           }
         })
         .finally(() => setAgentsLoading(false));
-    });
-  }, [agents.length, setApiAgents]);
+    }
+  }, [setApiAgents]);
 
   useEffect(() => { loadAgents(); }, [loadAgents]);
   const [view, setView] = useState<AgentView>("list");

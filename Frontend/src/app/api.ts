@@ -66,6 +66,8 @@ export interface ApiAgent {
   industry?: string | null;
   firstMessage?: string | null;
   tags?: string[];
+  /** GET /agents list only: every call this agent has made or taken (counted by the server). */
+  callCount?: number;
   qaEvaluation?: {
     overallScore: number;
     passed: boolean;
@@ -442,8 +444,16 @@ export async function fetchAgents(filters?: {
   if (filters?.limit !== undefined) params.set("limit", String(filters.limit));
   if (filters?.offset !== undefined) params.set("offset", String(filters.offset));
   const qs = params.toString();
-  return apiFetch<ApiAgent[]>(`/api/v2/agents${qs ? `?${qs}` : ""}`);
+  // Parts of the dashboard that ask for the same list at the same moment share one request (the
+  // Agents page and the dashboard shell both load it on open). Nothing is kept after it answers.
+  const key = `/api/v2/agents${qs ? `?${qs}` : ""}`;
+  const pending = agentListsInFlight.get(key);
+  if (pending) return pending;
+  const request = apiFetch<ApiAgent[]>(key).finally(() => agentListsInFlight.delete(key));
+  agentListsInFlight.set(key, request);
+  return request;
 }
+const agentListsInFlight = new Map<string, Promise<ApiAgent[]>>();
 
 /** GET /api/v2/agents/:agentId — Get a single agent */
 export async function fetchAgent(agentId: string): Promise<ApiAgent> {

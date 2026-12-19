@@ -303,13 +303,14 @@ router.get(
         const parsedOffset = parseInt(String(offset ?? ''), 10);
         const off = Number.isFinite(parsedOffset) ? Math.max(0, parsedOffset) : 0;
         
-        // Fetch paginated agents from the database directly
-        agents = await prisma.agent.findMany({
-          where: {
-            userId,
-            // Deleted (archived) agents are hidden; their call history is kept (audit #67).
-            ...(status && status !== 'archived' ? { status } : { status: { not: 'archived' } }),
-          },
+        const listWhere = {
+          userId,
+          // Deleted (archived) agents are hidden; their call history is kept (audit #67).
+          ...(status && status !== 'archived' ? { status } : { status: { not: 'archived' } }),
+        };
+        // The page and the total in one database round trip (they used to run one after the other).
+        const [rows, total] = await Promise.all([prisma.agent.findMany({
+          where: listWhere,
           orderBy: { createdAt: 'desc' },
           take: lim,
           skip: off,
@@ -331,16 +332,18 @@ router.get(
             createdAt: true,
             updatedAt: true,
           }
-        });
-        
-        // Also fetch total count for pagination metadata if needed
-        totalCount = await prisma.agent.count({
-          where: {
-            userId,
-            // Deleted (archived) agents are hidden; their call history is kept (audit #67).
-            ...(status && status !== 'archived' ? { status } : { status: { not: 'archived' } }),
-          }
-        });
+        }), prisma.agent.count({ where: listWhere })]);
+        agents = rows;
+        totalCount = total;
+
+        // Exact calls per agent, counted by the database. The Agents page used to download the last 100
+        // calls to count them in the browser (slow, and wrong for an agent with more than 100 calls).
+        // The ids come from the tenant-scoped query above.
+        const callCounts = new Map<string, number>();
+        if (rows.length > 0) {
+          const groups = await prisma.call.groupBy({ by: ['agentId'], where: { agentId: { in: rows.map((a) => a.id) } }, _count: { _all: true } });
+          for (const g of groups) callCounts.set(g.agentId, g._count._all);
+        }
 
         // Parse dates for response
         const formatted = agents.map((agent: any) => ({
@@ -359,6 +362,7 @@ router.get(
           temperature: agent?.temperature,
           industry: agent?.industry || 'auto',
           detectedIndustry: detectIndustry(agent?.systemPrompt, agent?.name, agent?.flowGraph),
+          callCount: callCounts.get(agent?.id) ?? 0,
           createdAt: agent?.createdAt instanceof Date ? agent.createdAt.toISOString() : (agent?.createdAt ? new Date(agent.createdAt).toISOString() : new Date().toISOString()),
           updatedAt: agent?.updatedAt instanceof Date ? agent.updatedAt.toISOString() : (agent?.updatedAt ? new Date(agent.updatedAt).toISOString() : new Date().toISOString()),
         }));

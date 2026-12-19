@@ -78,6 +78,7 @@
 86. Product Guide background (merged to main 555da22, live on www.claritiy.com; full Playwright 345 passed; FIX_LOG "Product Guide: the background stands still", 2026-12-19): after deploy, sign in and open www.claritiy.com/guide: the wave background no longer moves, also while scrolling. Open /pricing or the home page: the waves still move there.
 
 85. Admin console KYC (FIX_LOG "KYC and calls blocked shown where they change nothing", 2026-12-19), after deploy: (a) with Claritiy-managed numbers OFF and no customer on a Claritiy-managed number, the KYC menu item is gone; (b) a customer on their own carrier account: the KYC card says "Claritiy KYC: not needed" with no "calls blocked" and no Re-check; (c) Phone Numbers: their numbers say "own carrier" in the KYC column; (d) turn managed numbers ON in the Control Panel: the KYC page and the full KYC card come back; turn it OFF again.
+87. Dashboard speed (FIX_LOG "Dashboard load speed", 2026-12-19), after deploy: sign in on a new browser profile (no cache): the Agents page fills in about one server round trip; in DevTools > Network the Agents page shows no /api/v2/calls request and one /api/v2/agents request; Call History opens as before with the same "Transcript" buttons.
 ## Decisions
 - When another checkout's Vite already holds 5199, run local e2e with `PW_PORT=5211` (Playwright otherwise reuses the wrong server and tests other code).
 - Playwright runs its own dev server on port 5199 with the API at `https://api.e2e.invalid` (never production); free port 5199 or set `PW_PORT` (fix/e2e-no-production).
