@@ -1863,3 +1863,30 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
 - Fix: VoiceField takes `still` (one still frame, no animation loop, no scroll push: the same path as reduced motion) and App.tsx passes still={page === "guide"}. Every other public page keeps the movement. The canvas carries data-motion="still" or "moving".
 - Files: Frontend/src/app/components/layout/VoiceField.tsx, Frontend/src/app/App.tsx.
 - Tests: e2e/seo-guide.spec.ts "the guide background stands still; other public pages still move" (canvas pixels unchanged after 1.2 s and a scroll on /guide, changing on /pricing; fails on the old code). Proof: docs/proof/guide-account-only/signed-in-1440.png and -390.png.
+
+## Dashboard load speed: Agents page waves, calls list database read (branch perf/dashboard-load-speed, 2026-12-19)
+- Issue (owner): "can you make the pages load fast, it's taking some time to load".
+- Measured first:
+  - Live site on a throttled mobile profile (1.6 Mbps, 150 ms latency, 4x CPU, cache off). Home: load 3.4 s, first paint 2.1 s, 1.7 s of blocked main thread. Pricing, login, voices and dashboard shell: 2.5 s each.
+  - Every production API call takes about 0.3 s before any work: the round trip from this machine to the Render server (/live first byte 0.31-0.35 s).
+  - Dashboard pages were measured locally with every request delayed by a realistic 0.4-0.5 s. Every page answers in one wave except the Agents page, the first page after sign-in.
+- Root causes:
+  1. The Agents page fetched the knowledge-base list first and only then started its other three requests: a whole extra round trip.
+  2. loadAgents depended on agents.length. When the first list arrived (0 to n agents) it was re-created, and its effect loaded everything a second time. This hits every visit without a cached list (a new browser or a first sign-in).
+  3. The page downloaded the last 100 calls only to count calls per agent. That count is never displayed, and it was wrong past 100 calls.
+  4. GET /calls read every column of up to 100 calls plus each call's full transcript from the database, only to answer "has a transcript". This runs on every Call History and Agents open.
+  5. GET /agents ran its list and count queries one after the other.
+- Fix:
+  - Agents page: all requests start together; loadAgents reads the count through a ref (no re-run); no calls download. The agents list returns an exact callCount per agent (one grouped query over the tenant's own agent ids).
+  - fetchAgents: callers asking for the same list at the same moment share one request (nothing is kept after it answers).
+  - GET /calls: selects only the columns it sends. Whether a transcript exists is checked by the database, which returns only ids. The response is unchanged.
+  - GET /agents: list and count run in parallel.
+- Result (same simulated delay, 0.4 s per request): Agents page went from 13 requests in 4 waves (all answered 1.9 s after the first started) to 7 requests in 1 wave (0.59 s).
+- Not changed:
+  - The home page's animated design (owner: keep the design the same). Its canvases already pause off-screen and in hidden tabs.
+  - The per-request sign-in check with the auth provider (a security choice). App.tsx's own code is still one 194 KB (gzipped) chunk; splitting it is a larger refactor already logged.
+- Files: Frontend/src/app/App.tsx (DashAgents loadAgents), Frontend/src/app/api.ts (fetchAgents, ApiAgent.callCount), server/src/routes/agents.ts, server/src/routes/calls.ts.
+- Tests:
+  - server/scripts/test_dashboard_load_speed.js (new, 3 checks, in test:security): 1/3 before, 3/3 after. L2 guards that the transcript flags are unchanged and passes on both.
+  - Frontend/e2e/agents-load-speed.spec.ts (new): fails on the old code (13 requests, 4 waves), passes after.
+- Not verifiable here: production timings after the deploy. Each production request's own server time (sign-in check plus database) can only be read from Render. Owner step 87.
