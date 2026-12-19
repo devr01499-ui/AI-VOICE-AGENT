@@ -5542,6 +5542,18 @@ function DashboardPage({ session }: { session: Session }) {
     return [];
   });
   
+  // After a desktop test on the free test minutes: the server books the time when the test closes,
+  // so read the balance again a moment later.
+  const refreshProfileSoon = useCallback(() => {
+    window.setTimeout(() => {
+      fetchProfile().then((p) => {
+        if (!p) return;
+        setProfile(p);
+        try { localStorage.setItem('cache_user_profile', JSON.stringify(p)); } catch { /* private mode */ }
+      }).catch(() => {});
+    }, 1500);
+  }, []);
+
   useEffect(() => { 
     fetchProfile().then(p => {
       setProfile(p);
@@ -5666,6 +5678,8 @@ function DashboardPage({ session }: { session: Session }) {
         }}
         onBack={() => setSinglePromptStudioAgent(null)}
         hasPaidPlan={profile?.hasPaidPlan}
+        freeTest={profile?.freeTest}
+        onTestEnded={refreshProfileSoon}
       />
     );
   }

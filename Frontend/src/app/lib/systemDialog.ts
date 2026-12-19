@@ -201,7 +201,7 @@ const close: DialogAction = { label: 'Close', value: 'close', kind: 'secondary' 
 const CODE_GROUPS: Record<Exclude<ErrorView['category'], 'unknown'>, RegExp> = {
   session: /^(UNAUTHORIZED_ACCESS|SESSION_REVOKED|SUPPORT_SESSION_ENDED|EMAIL_NOT_VERIFIED)$/,
   account: /^(ACCOUNT_SUSPENDED|WORKSPACE_SUSPENDED|ACCOUNT_RESTRICTED)$/,
-  plan: /^(PAID_PLAN_REQUIRED|ACTIVE_PLAN_REQUIRED|PLAN_OR_KEY_REQUIRED)$/,
+  plan: /^(PAID_PLAN_REQUIRED|ACTIVE_PLAN_REQUIRED|PLAN_OR_KEY_REQUIRED|FREE_TEST_MINUTES_USED)$/,
   minutes: /^(INSUFFICIENT_CALLING_MINUTES)$/,
   kyc: /^(BUSINESS_VERIFICATION_REQUIRED|KYC_REQUIRED)$/,
   // Numbers come from the customer's own carrier account (managed purchase/KYC switched off).
