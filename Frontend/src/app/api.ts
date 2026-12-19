@@ -283,7 +283,7 @@ export interface ApiPagination {
 async function apiFetchWithMeta<T>(
   path: string,
   options: RequestInit = {}
-): Promise<{ data: T; pagination?: ApiPagination }> {
+): Promise<{ data: T; pagination?: ApiPagination; summary?: unknown }> {
   const url = `${API_BASE}${path}`;
 
   let token: string | null = getAuthToken();
@@ -417,7 +417,7 @@ async function apiFetchWithMeta<T>(
     return { data: (Object.keys(rest).length > 0 ? rest : json) as T, pagination: (json as any).pagination };
   }
 
-  return { data: json.data, pagination: (json as any).pagination };
+  return { data: json.data, pagination: (json as any).pagination, summary: (json as any).summary };
 }
 
 async function apiFetch<T>(
@@ -615,7 +615,17 @@ export async function fetchCalls(filters?: {
 }
 
 /** Same as fetchCalls, plus the real total so the page can say how many calls exist (audit #110). */
-export async function fetchCallsPage(filters: Parameters<typeof fetchCalls>[0] = {}): Promise<{ items: ApiCall[]; total: number; hasMore: boolean }> {
+/** Totals for the whole filtered call list (server-computed; U5 KPI strip). */
+export interface CallsSummary {
+  calls: number;
+  connected: number;
+  connectRatePct: number;
+  billedMinutes: number;
+  talkSeconds: number;
+  averageSeconds: number;
+}
+
+export async function fetchCallsPage(filters: Parameters<typeof fetchCalls>[0] & { summary?: boolean } = {}): Promise<{ items: ApiCall[]; total: number; hasMore: boolean; summary: CallsSummary | null }> {
   const params = new URLSearchParams();
   if (filters?.status && filters.status !== 'all') params.set("status", filters.status);
   if (filters?.direction && filters.direction !== 'all') params.set("direction", filters.direction);
@@ -627,11 +637,12 @@ export async function fetchCallsPage(filters: Parameters<typeof fetchCalls>[0] =
   if (filters?.endDate) params.set("endDate", filters.endDate);
   if (filters?.limit !== undefined) params.set("limit", String(filters.limit));
   if (filters?.offset !== undefined) params.set("offset", String(filters.offset));
+  if (filters?.summary) params.set("summary", "1");
   const qs = params.toString();
-  const { data, pagination } = await apiFetchWithMeta<ApiCall[]>(`/api/v2/calls${qs ? `?${qs}` : ""}`);
+  const { data, pagination, summary } = await apiFetchWithMeta<ApiCall[]>(`/api/v2/calls${qs ? `?${qs}` : ""}`);
   const items = Array.isArray(data) ? data : [];
   const total = pagination?.total ?? items.length;
-  return { items, total, hasMore: pagination?.hasMore ?? false };
+  return { items, total, hasMore: pagination?.hasMore ?? false, summary: summary && typeof summary === 'object' ? summary as CallsSummary : null };
 }
 
 /** Contacts, one page at a time with server-side search (audit #75, #103: only the first 50 were

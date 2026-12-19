@@ -126,7 +126,15 @@ router.get(
         if (range.end) where.createdAt.lte = range.end;
       }
 
-      const [totalCount, calls] = await Promise.all([
+      // U5 KPI strip: totals for the WHOLE filtered list (not just the page loaded), first page only.
+      // Grouped by duration so billed minutes follow the billing rule exactly (every started minute of
+      // a connected call, at least 1; never-connected calls cost nothing) without reading every row.
+      const wantSummary = req.query.summary === '1' && safeOffset === 0;
+      const summaryPromise = wantSummary
+        ? prisma.call.groupBy({ by: ['durationSeconds'], where, _count: { _all: true } })
+        : Promise.resolve(null);
+
+      const [totalCount, calls, durationGroups] = await Promise.all([
         prisma.call.count({ where }),
         prisma.call.findMany({
           where,
@@ -161,7 +169,32 @@ router.get(
           take: safeLimit,
           skip: safeOffset,
         }),
+        summaryPromise,
       ]);
+
+      let summary: { calls: number; connected: number; connectRatePct: number; billedMinutes: number; talkSeconds: number; averageSeconds: number } | undefined;
+      if (durationGroups) {
+        let connected = 0;
+        let billedMinutes = 0;
+        let talkSeconds = 0;
+        for (const g of durationGroups) {
+          const sec = g.durationSeconds ?? 0;
+          const n = g._count._all;
+          if (sec > 0) {
+            connected += n;
+            talkSeconds += sec * n;
+            billedMinutes += Math.max(1, Math.ceil(sec / 60)) * n;
+          }
+        }
+        summary = {
+          calls: totalCount,
+          connected,
+          connectRatePct: totalCount ? Math.round((connected / totalCount) * 1000) / 10 : 0,
+          billedMinutes,
+          talkSeconds,
+          averageSeconds: connected ? Math.round(talkSeconds / connected) : 0,
+        };
+      }
 
       const normalizedCalls = calls.map((c) => {
         const durationSec = c.durationSeconds ?? 0;
@@ -222,6 +255,7 @@ router.get(
           offset: safeOffset,
           hasMore: safeOffset + normalizedCalls.length < totalCount,
         },
+        ...(summary ? { summary } : {}),
       });
     } catch (err: any) {
       logger.error('calls route: GET / failure', { error: err?.message || String(err) });

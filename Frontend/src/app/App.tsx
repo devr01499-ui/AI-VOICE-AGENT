@@ -24,7 +24,7 @@ import {
   apiClient,
   API_BASE,
   sessionEndedRecently,
-  type ApiAgent, type ApiCall, type ApiProfile, type ApiKnowledgeBase, type KBTestQueryResult,
+  type ApiAgent, type ApiCall, type ApiProfile, type ApiKnowledgeBase, type KBTestQueryResult, type CallsSummary,
 } from "./api";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -37,7 +37,7 @@ import {
   Eye, RefreshCw, Trash2,
   Edit3, Download, Send, PlayCircle, PauseCircle, StopCircle,
   CheckCircle2, AlertCircle, Info, 
-  Users, Key, Sliders, CreditCard, Sparkles, ShieldCheck, HelpCircle,
+  Users, Key, Sliders, CreditCard, Sparkles, ShieldCheck, HelpCircle, Copy,
 } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from "./components/ui/popover";
 import Navbar from "./components/layout/Navbar";
@@ -48,7 +48,7 @@ import { csvRow } from "./lib/csv";
 import { RecordingPlayer } from "./components/calls/RecordingPlayer";
 import { CallHandoffsPanel } from "./components/calls/CallHandoffsPanel";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
-import { formatDateTime, formatDate, formatTime, formatRelativeTime, normalizeTimezone } from "./lib/dateFormat";
+import { formatDateTime, formatDate, formatTime, formatRelativeTime, normalizeTimezone, formatCompactDateTime, formatClock } from "./lib/dateFormat";
 import { ProtectedRoute } from "./components/auth/ProtectedRoute";
 import BrandSplash from "./components/common/BrandSplash";
 import { MinutesBalance } from "./components/common/MinutesBalance";
@@ -2558,6 +2558,7 @@ function DashCallLogs() {
     return [];
   });
 
+  const [callsSummary, setCallsSummary] = useState<CallsSummary | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [directionFilter, setDirectionFilter] = useState<'all' | 'inbound' | 'outbound'>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -2575,8 +2576,9 @@ function DashCallLogs() {
     try {
       setCallsLoading(true);
       setCallsError(null);
-      const { items: data, total } = await fetchCallsPage({
+      const { items: data, total, summary } = await fetchCallsPage({
         limit: 100,
+        summary: true, // U5 KPI strip: totals for the whole filtered list, computed by the server
         status: statusFilter !== 'all' ? statusFilter : undefined,
         direction: directionFilter !== 'all' ? directionFilter : undefined,
         search: searchQuery.trim() ? searchQuery.trim() : undefined,
@@ -2586,6 +2588,7 @@ function DashCallLogs() {
       });
       setLiveCalls(data);
       setCallsTotal(total);
+      setCallsSummary(summary);
       setLastUpdated(new Date());
       localStorage.setItem('cache_live_calls', JSON.stringify(data));
     } catch (err: any) {
@@ -2731,14 +2734,23 @@ function DashCallLogs() {
   const [loadingMoreCalls, setLoadingMoreCalls] = useState(false);
   // A new search or filter starts at page 1 (audit #87).
   useEffect(() => { setCurrentPage(1); }, [searchQuery, directionFilter, statusFilter, agentFilter, dateRangeFilter, batchFilter]);
-  const pageSize = 10;
+  // U5: rows per page, remembered on this device (10 stays the default).
+  const PAGE_SIZES = [10, 25, 50, 100];
+  const [pageSize, setPageSizeState] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('calls_page_size'));
+      return PAGE_SIZES.includes(saved) ? saved : 10;
+    } catch { return 10; }
+  });
+  const setPageSize = (n: number) => {
+    setPageSizeState(n);
+    setCurrentPage(1);
+    try { localStorage.setItem('calls_page_size', String(n)); } catch { /* private mode */ }
+  };
 
   const normalizedRows = liveCalls.map(c => {
     const durSec = c.durationSeconds ?? c.duration ?? 0;
     const billedMins = c.billedMinutes ?? Math.ceil(durSec / 60);
-    const mins = Math.floor(durSec / 60);
-    const secs = durSec % 60;
-    const durStr = durSec > 0 ? `${mins}m ${secs}s` : '0s';
     const contact = c.contactNumber || c.recipientPhoneNumber || c.phoneNumber || '—';
     const business = c.businessNumber || c.fromPhoneNumber || '—';
     const dir = c.direction || (c.callDirection === 'inbound' ? 'inbound' : 'outbound');
@@ -2759,10 +2771,13 @@ function DashCallLogs() {
       agent: c.agentName || c.agent?.name || 'Voice Agent',
       durSec,
       billedMins,
-      durDisplay: `${durStr} (${billedMins}m billed)`,
+      // U5: one line each: talk time m:ss · billed minutes ("1:35 · 2 min"); time "20 Nov, 6:53 pm"
+      // (the full date with time zone stays in the tooltip, the transcript header and the CSV).
+      durDisplay: `${formatClock(durSec)} · ${billedMins} min`,
       status: c.status || 'unknown',
       sent: c.sentiment ?? 'N/A',
       date: formatDateTime(c.startedAt || c.createdAt, { showZone: true }),
+      timeShort: formatCompactDateTime(c.startedAt || c.createdAt),
       rec: !!(c.recordingUrl || c.hasRecording),
       recordingUrl: c.recordingUrl,
       summary: c.summary,
@@ -2943,21 +2958,53 @@ function DashCallLogs() {
         </div>
       )}
 
-      <div className="nm-raised rounded-2xl overflow-hidden mt-6">
+      {/* U5 KPI strip: totals for every call matching the filters (server-computed), not just this page. */}
+      {callsSummary && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" data-testid="calls-kpis">
+          {[
+            { label: 'Calls', value: callsSummary.calls.toLocaleString('en-IN'), hint: `${callsSummary.connected.toLocaleString('en-IN')} connected` },
+            { label: 'Billed minutes', value: callsSummary.billedMinutes.toLocaleString('en-IN'), hint: 'Every started minute of a connected call' },
+            { label: 'Average call', value: formatClock(callsSummary.averageSeconds), hint: 'Connected calls only' },
+            { label: 'Connect rate', value: `${callsSummary.connectRatePct}%`, hint: 'Calls that were answered' },
+          ].map((k) => (
+            <div key={k.label} className="nm-raised rounded-2xl px-4 py-3" data-testid={`calls-kpi-${k.label.toLowerCase().replace(/ /g, '-')}`}>
+              <p className="text-[11px] font-semibold text-slate-500">{k.label}</p>
+              <p className="text-xl font-bold text-[var(--nm-text)] tabular-nums" style={{ fontFamily: "'Outfit', sans-serif" }}>{k.value}</p>
+              <p className="text-[10px] text-slate-400">{k.hint}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="nm-raised rounded-2xl overflow-hidden mt-4">
         {/* Desktop / Tablet Table View (>= 768px) */}
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full">
             <thead>
               <tr className="border-b border-transparent text-[var(--nm-text)]">
-                {["Direction", "Contact", "Campaign", "Agent", "Duration (Billed)", "Status", "End Reason", "Recording", "Time", "Actions"].map(h=>(
-                  <th key={h} className="text-left px-5 py-4 text-xs font-bold" style={{fontFamily:"'Outfit', sans-serif"}}>{h.toUpperCase()}</th>
+                {["Call ID", "Direction", "Contact", "Campaign", "Agent", "Talk · Billed", "Status", "End Reason", "Recording", "Time", "Actions"].map(h=>(
+                  <th key={h} className="text-left px-3 py-4 text-xs font-bold" style={{fontFamily:"'Outfit', sans-serif"}}>{h.toUpperCase()}</th>
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-transparent">
               {paginatedCalls.map(c=>(
                 <tr key={c.id} className="hover:nm-pressed transition-all">
-                  <td className="px-5 py-4">
+                  <td className="px-3 py-4">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(c.id).then(() => notify('Call ID copied.', 'success')).catch(() => notify(`Call ID: ${c.id}`, 'info'));
+                      }}
+                      className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500 hover:text-[var(--nm-text)] whitespace-nowrap"
+                      title={`Copy the full call ID (${c.id})`}
+                      aria-label={`Copy call ID ${c.id}`}
+                      data-testid="copy-call-id"
+                    >
+                      {c.id.slice(0, 8)}<Copy className="w-3 h-3" />
+                    </button>
+                  </td>
+                  <td className="px-3 py-4">
                     {c.direction === 'inbound' ? (
                       <DBadge v="info">
                         <span className="flex items-center gap-1 font-bold whitespace-nowrap">Inbound ↓</span>
@@ -2968,13 +3015,13 @@ function DashCallLogs() {
                       </DBadge>
                     )}
                   </td>
-                  <td className="px-5 py-4">
+                  <td className="px-3 py-4">
                     <p className="text-base font-bold text-[var(--nm-text)]" style={{fontFamily:"'Outfit', sans-serif"}}>{c.contact}</p>
                     {c.business !== '—' && (
                       <p className="text-xs font-bold opacity-60 text-[var(--nm-text)]" style={{fontFamily:"'Outfit', sans-serif"}}>via {c.business}</p>
                     )}
                   </td>
-                  <td className="px-5 py-4 text-xs font-bold text-[var(--nm-text)]">
+                  <td className="px-3 py-4 text-xs font-bold text-[var(--nm-text)]">
                     {c.batchName ? (
                       <span className="px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 truncate max-w-[140px] block" title={c.batchName}>
                         {c.batchName}
@@ -2983,9 +3030,9 @@ function DashCallLogs() {
                       <span className="opacity-40">—</span>
                     )}
                   </td>
-                  <td className="px-5 py-4 text-sm font-bold text-[var(--nm-text)]" style={{fontFamily:"'Outfit', sans-serif"}}>{c.agent}</td>
-                  <td className="px-5 py-4 text-sm font-bold text-[var(--nm-text)]" style={{fontFamily:"'Outfit', sans-serif"}}>{c.durDisplay}</td>
-                  <td className="px-5 py-4">
+                  <td className="px-3 py-4 text-sm font-bold text-[var(--nm-text)]" style={{fontFamily:"'Outfit', sans-serif"}}>{c.agent}</td>
+                  <td className="px-3 py-4 text-sm font-bold text-[var(--nm-text)] whitespace-nowrap tabular-nums" style={{fontFamily:"'Outfit', sans-serif"}} title={`${c.durSec} seconds of talk, ${c.billedMins} minute(s) billed`}>{c.durDisplay}</td>
+                  <td className="px-3 py-4">
                     <DBadge v={
                       c.status === "completed" ? "success" : 
                       c.status === "in_progress" || c.status === "active" ? "info" : 
@@ -2995,7 +3042,7 @@ function DashCallLogs() {
                       {codeLabel(c.status)}
                     </DBadge>
                   </td>
-                  <td className="px-5 py-4">
+                  <td className="px-3 py-4">
                     {c.endReason ? (
                       <span 
                         className={`text-xs px-2 py-0.5 rounded font-mono font-medium inline-block max-w-[130px] truncate ${
@@ -3013,7 +3060,7 @@ function DashCallLogs() {
                       <span className="text-xs opacity-40">—</span>
                     )}
                   </td>
-                  <td className="px-5 py-4">
+                  <td className="px-3 py-4">
                     {c.rec ? (
                       <DBtn size="sm" variant="ghost" onClick={() => openTranscript(c.id)}>
                         <Play className="w-4 h-4"/>
@@ -3022,25 +3069,26 @@ function DashCallLogs() {
                       <span className="text-sm font-bold text-[var(--nm-text)] opacity-40">—</span>
                     )}
                   </td>
-                  <td className="px-5 py-4 text-xs font-bold text-[var(--nm-text)]" style={{fontFamily:"'Outfit', sans-serif"}}>{c.date}</td>
-                  <td className="px-5 py-4">
+                  <td className="px-3 py-4 text-xs font-bold text-[var(--nm-text)] whitespace-nowrap" style={{fontFamily:"'Outfit', sans-serif"}} title={c.date}>{c.timeShort}</td>
+                  <td className="px-3 py-4">
                     <div className="flex gap-2">
-                      <DBtn size="sm" variant="ghost" onClick={()=>openTranscript(c.id)}><Eye className="w-4 h-4"/> Transcript</DBtn>
-                      <DBtn size="sm" variant="ghost" onClick={() => setDeleteModal({ open: true, id: c.id })}><Trash2 className="w-4 h-4 text-red-400"/></DBtn>
+                      {/* U5: icon only until 2xl so all columns fit; the word stays for screen readers. */}
+                      <DBtn size="sm" variant="ghost" title="View transcript" onClick={()=>openTranscript(c.id)}><Eye className="w-4 h-4"/> <span className="sr-only 2xl:not-sr-only">Transcript</span></DBtn>
+                      <DBtn size="sm" variant="ghost" title="Delete call" onClick={() => setDeleteModal({ open: true, id: c.id })}><Trash2 className="w-4 h-4 text-red-400"/><span className="sr-only">Delete call</span></DBtn>
                     </div>
                   </td>
                 </tr>
               ))}
               {paginatedCalls.length === 0 && !callsLoading && (
                 <tr>
-                  <td colSpan={10} className="text-center py-12 text-sm text-[var(--nm-text)] font-bold">
+                  <td colSpan={11} className="text-center py-12 text-sm text-[var(--nm-text)] font-bold">
                     No call logs match the selected filters.
                   </td>
                 </tr>
               )}
               {callsLoading && paginatedCalls.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="text-center py-12 text-sm text-[var(--nm-text)] font-bold">
+                  <td colSpan={11} className="text-center py-12 text-sm text-[var(--nm-text)] font-bold">
                     Loading call history…
                   </td>
                 </tr>
@@ -3069,7 +3117,7 @@ function DashCallLogs() {
                     {codeLabel(c.status)}
                   </DBadge>
                 </div>
-                <span className="text-[11px] font-bold text-[var(--nm-text)] opacity-70">{c.date}</span>
+                <span className="text-[11px] font-bold text-[var(--nm-text)] opacity-70 whitespace-nowrap" title={c.date}>{c.timeShort}</span>
               </div>
 
               <div>
@@ -3093,7 +3141,7 @@ function DashCallLogs() {
                   </span>
                 </div>
                 <div>
-                  <span className="block text-[10px] uppercase font-bold text-slate-400">Duration (Billed)</span>
+                  <span className="block text-[10px] uppercase font-bold text-slate-400">Talk · Billed</span>
                   <span className="font-semibold text-[var(--nm-text)]">{c.durDisplay}</span>
                 </div>
                 <div>
@@ -3134,11 +3182,24 @@ function DashCallLogs() {
             </div>
           )}
         </div>
-        {(normalizedRows.length > pageSize || (callsTotal ?? 0) > normalizedRows.length) && (
-          <div className="flex items-center justify-between px-6 py-4 border-t border-transparent nm-pressed">
-            <span className="text-xs font-bold text-[var(--nm-text)]" data-testid="calls-paging">
-              Showing Page {shownPage} of {totalPages} ({normalizedRows.length} loaded of {(callsTotal ?? normalizedRows.length).toLocaleString('en-IN')} calls)
-            </span>
+        {(normalizedRows.length > PAGE_SIZES[0] || (callsTotal ?? 0) > normalizedRows.length) && (
+          <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-transparent nm-pressed">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-xs font-bold text-[var(--nm-text)]" data-testid="calls-paging">
+                Showing Page {shownPage} of {totalPages} ({normalizedRows.length} loaded of {(callsTotal ?? normalizedRows.length).toLocaleString('en-IN')} calls)
+              </span>
+              <label className="flex items-center gap-2 text-xs font-bold text-[var(--nm-text)]">
+                Rows per page
+                <select
+                  data-testid="calls-page-size"
+                  value={pageSize}
+                  onChange={(e) => setPageSize(Number(e.target.value))}
+                  className="nm-pressed rounded-lg px-2 py-1 text-xs font-bold text-[var(--nm-text)] bg-transparent"
+                >
+                  {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+            </div>
             <div className="flex gap-2">
               {(callsTotal ?? 0) > liveCalls.length && (
                 <DBtn size="sm" variant="secondary" disabled={loadingMoreCalls} onClick={loadMoreCalls}>
