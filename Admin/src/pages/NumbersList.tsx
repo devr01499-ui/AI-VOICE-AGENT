@@ -3,19 +3,94 @@ import { adminFetch } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { fmtDate, fmtDateTime } from '../lib/format';
 import { Dialog, ErrorNote, ReasonField, reasonOk, fieldClass, labelClass, primaryBtn, secondaryBtn } from '../components/Dialog';
-import { Hash, CheckCircle2, AlertCircle, Clock, AlertTriangle, RefreshCw, ShieldAlert, ArrowRight } from 'lucide-react';
+import { Hash, CheckCircle2, AlertCircle, Clock, AlertTriangle, RefreshCw, ShieldAlert, ArrowRight, Link2, Info } from 'lucide-react';
 
 interface NumbersListProps {
   onSelectCustomer?: (customerId: string) => void;
 }
 
+interface NumberRow {
+  id: string;
+  phoneNumber: string;
+  telephonyProvider: string;
+  status: string;
+  kycStatus: string;
+  purchasedAt: string;
+  region: string | null;
+  /** 'managed' = Claritiy rents it on its carrier account; 'byoc' = the customer's own carrier account. */
+  source: 'managed' | 'byoc' | string;
+  inboundLinkedAt: string | null;
+  userId: string;
+  user: { id: string; email: string; fullName: string | null } | null;
+  agent: { id: string; name: string } | null;
+  connection: { id: string; provider: string; status: string } | null;
+  releasePending: { since: string | null; reason: string | null; retryAfter: string | null } | null;
+}
+
+interface ConnectionRow {
+  id: string;
+  provider: string;
+  status: string;
+  authIdMasked: string | null;
+  inboundApplicationReady: boolean;
+  lastHealthAt: string | null;
+  lastHealthError: string | null;
+  lastBalance: number | null;
+  balanceCurrency: string | null;
+  lowBalanceAt: string | null;
+  connectedAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+  user: { id: string; email: string; fullName: string | null } | null;
+  numbers: number;
+  numbersInboundReady: number;
+}
+
+const carrierName = (p: string | null | undefined) => (p === 'vobiz' ? 'Vobiz' : p === 'plivo' ? 'Plivo' : (p || '').toUpperCase());
+
+/** Plain words for every number state (CallService.NUMBER_OUT_OF_SERVICE: release_pending and disconnected never call). */
+const NUMBER_STATUS: Record<string, { label: string; cls: string }> = {
+  active: { label: 'Active', cls: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' },
+  activation_pending: { label: 'Activating', cls: 'bg-amber-500/10 text-amber-700 border-amber-500/20' },
+  inactive: { label: 'Inactive', cls: 'bg-slate-200 text-slate-600 border-slate-300' },
+  release_pending: { label: 'Deleted · carrier still holds it', cls: 'bg-orange-500/10 text-orange-700 border-orange-500/30' },
+  disconnected: { label: 'Carrier account disconnected', cls: 'bg-red-500/10 text-red-700 border-red-500/20' },
+};
+const statusOf = (s: string) => NUMBER_STATUS[s] || { label: s, cls: 'bg-slate-200 text-slate-600 border-slate-300' };
+
+const CONNECTION_STATUS: Record<string, { label: string; cls: string }> = {
+  active: { label: 'Connected', cls: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' },
+  pending_validation: { label: 'Checking keys', cls: 'bg-amber-500/10 text-amber-700 border-amber-500/20' },
+  invalid_credentials: { label: 'Keys no longer work', cls: 'bg-red-500/10 text-red-700 border-red-500/20' },
+  revoked: { label: 'Disconnected', cls: 'bg-slate-200 text-slate-600 border-slate-300' },
+};
+const connStatusOf = (s: string) => CONNECTION_STATUS[s] || { label: s, cls: 'bg-slate-200 text-slate-600 border-slate-300' };
+
+const NUMBER_FILTERS: Array<[string, string, (n: NumberRow) => boolean]> = [
+  ['all', 'All', () => true],
+  ['in_use', 'In use', (n) => n.status === 'active' || n.status === 'activation_pending'],
+  ['release_pending', 'Deleted, carrier still holds', (n) => n.status === 'release_pending'],
+  ['disconnected', 'Carrier disconnected', (n) => n.status === 'disconnected'],
+  ['byoc', 'Own carrier account', (n) => n.source === 'byoc'],
+  ['managed', 'Claritiy managed', (n) => n.source !== 'byoc'],
+];
+
 export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) => {
-  const [activeTab, setActiveTab] = useState<'numbers' | 'alerts'>('numbers');
-  const [numbers, setNumbers] = useState<any[]>([]);
+  const [activeTab, setActiveTab] = useState<'numbers' | 'connections' | 'alerts'>('numbers');
+  const [numbers, setNumbers] = useState<NumberRow[]>([]);
+  const [numberFilter, setNumberFilter] = useState('all');
+  const [connections, setConnections] = useState<ConnectionRow[]>([]);
+  const [managedNumbers, setManagedNumbers] = useState<boolean | null>(null);
+  // Release again: a deleted Claritiy number the carrier would not release yet.
+  const [releaseTarget, setReleaseTarget] = useState<NumberRow | null>(null);
+  const [releaseReason, setReleaseReason] = useState('');
+  const [releaseBusy, setReleaseBusy] = useState(false);
+  const [releaseError, setReleaseError] = useState<string | null>(null);
   const [alertsData, setAlertsData] = useState<{
     failedOrders: any[];
     verifiedUsersWithoutNumber: any[];
     systemAlerts: any[];
+    managedNumbers?: boolean;
   }>({
     failedOrders: [],
     verifiedUsersWithoutNumber: [],
@@ -37,12 +112,47 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
     try {
       setLoading(true);
       setLoadError(null);
-      const res = await adminFetch<{ success: boolean; data: any[] }>('/api/v2/admin/numbers');
+      const res = await adminFetch<{ success: boolean; data: NumberRow[] }>('/api/v2/admin/numbers');
       if (res.success) setNumbers(res.data);
     } catch (err: any) {
       setLoadError(err?.message || 'Failed to load phone numbers');
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function loadConnections(showSpinner: boolean) {
+    try {
+      if (showSpinner) setLoading(true);
+      setLoadError(null);
+      const res = await adminFetch<{ success: boolean; data: ConnectionRow[]; summary: { managedNumbers: boolean } }>('/api/v2/admin/carrier-connections');
+      if (res.success) {
+        setConnections(res.data);
+        setManagedNumbers(res.summary?.managedNumbers ?? null);
+      }
+    } catch (err: any) {
+      if (showSpinner) setLoadError(err?.message || 'Failed to load carrier accounts');
+    } finally {
+      if (showSpinner) setLoading(false);
+    }
+  }
+
+  async function submitRelease(e: React.FormEvent) {
+    e.preventDefault();
+    if (!releaseTarget || !reasonOk(releaseReason)) return;
+    setReleaseBusy(true);
+    setReleaseError(null);
+    try {
+      const res = await adminFetch<{ data: { released: boolean; retryAfter: string | null } }>(`/api/v2/admin/numbers/${releaseTarget.id}/retry-release`, { method: 'POST', body: JSON.stringify({ reason: releaseReason.trim() }) });
+      setRetryMessage(res.data.released
+        ? `${releaseTarget.phoneNumber}: the carrier released it, and it is removed.`
+        : `${releaseTarget.phoneNumber}: the carrier still holds it${res.data.retryAfter ? ` until ${fmtDate(res.data.retryAfter)}` : ''}. The daily job keeps trying.`);
+      setReleaseTarget(null);
+      loadNumbers();
+    } catch (err: any) {
+      setReleaseError(err?.message || 'Could not release the number');
+    } finally {
+      setReleaseBusy(false);
     }
   }
 
@@ -85,10 +195,17 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
   useEffect(() => {
     if (activeTab === 'numbers') {
       loadNumbers();
+      loadConnections(false); // tab count and the managed-numbers switch note
+    } else if (activeTab === 'connections') {
+      loadConnections(true);
     } else {
       loadAlerts();
     }
-  }, [activeTab]);
+  }, [activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const filterFn = (NUMBER_FILTERS.find(([k]) => k === numberFilter) || NUMBER_FILTERS[0])[2];
+  const shownNumbers = numbers.filter(filterFn);
+  const pendingCount = numbers.filter((n) => n.status === 'release_pending').length;
 
   return (
     <div className="space-y-6">
@@ -99,19 +216,28 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
             <span>Phone Numbers & Provisioning</span>
           </h1>
           <p className="text-xs text-slate-600 mt-1">
-            Carrier inventory, provisioning oversight, and failure alerting
+            Every number on the platform: customers' own carrier accounts and Claritiy-managed numbers
           </p>
         </div>
 
         {/* Tab switch buttons */}
-        <div className="flex items-center gap-2 bg-slate-100 border border-slate-200 p-1 rounded-xl">
+        <div className="flex flex-wrap items-center gap-2 bg-slate-100 border border-slate-200 p-1 rounded-xl">
           <button
             onClick={() => setActiveTab('numbers')}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
               activeTab === 'numbers' ? 'bg-black text-slate-100 shadow-sm' : 'text-slate-600 hover:text-black'
             }`}
           >
-            Active Numbers ({numbers.length})
+            Numbers ({numbers.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('connections')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              activeTab === 'connections' ? 'bg-black text-slate-100 shadow-sm' : 'text-slate-600 hover:text-black'
+            }`}
+          >
+            <Link2 className="w-3.5 h-3.5" />
+            Own carrier accounts ({connections.length})
           </button>
           <button
             onClick={() => setActiveTab('alerts')}
@@ -138,19 +264,47 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
       )}
       <ErrorNote message={loadError} />
 
+      {managedNumbers !== null && activeTab !== 'alerts' && (
+        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-700 flex items-start gap-2" data-testid="managed-numbers-note">
+          <Info className="w-4 h-4 shrink-0 text-slate-500" />
+          <span>
+            {managedNumbers
+              ? 'Claritiy-managed numbers are ON: customers can buy a number on Claritiy\'s carrier account (KYC on the KYC page) or connect their own carrier account.'
+              : 'Claritiy-managed numbers are OFF (Control Panel): customers connect their own carrier account, rent numbers there and do KYC with that carrier. Older Claritiy numbers keep working until they are deleted.'}
+          </span>
+        </div>
+      )}
+
       {activeTab === 'numbers' ? (
+        <div className="space-y-3">
+        <div className="flex flex-wrap gap-2">
+          {NUMBER_FILTERS.map(([key, label, fn]) => (
+            <button
+              key={key}
+              onClick={() => setNumberFilter(key)}
+              className={`px-3 py-1.5 rounded-xl text-xs border cursor-pointer ${numberFilter === key ? 'bg-black text-white border-black font-semibold' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'}`}
+            >
+              {label} ({numbers.filter(fn).length})
+            </button>
+          ))}
+        </div>
+        {pendingCount > 0 && (
+          <p className="text-[11px] text-orange-800 bg-orange-50 border border-orange-200 rounded-xl p-3">
+            {pendingCount} deleted {pendingCount === 1 ? 'number is' : 'numbers are'} still held by the carrier (it keeps a number up to 15 days after its last call). They place and take no calls and are hidden from the customer; the daily job releases them as soon as the carrier allows.
+          </p>
+        )}
         <div className="bg-slate-100/60 border border-slate-200 rounded-2xl overflow-hidden shadow-xl">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-700">
               <thead className="bg-slate-50/80 text-[11px] uppercase tracking-wider text-slate-600 font-mono border-b border-slate-200">
                 <tr>
                   <th className="px-5 py-3.5 font-semibold">Phone Number</th>
-                  <th className="px-4 py-3.5 font-semibold">Provider</th>
+                  <th className="px-4 py-3.5 font-semibold">Source</th>
                   <th className="px-4 py-3.5 font-semibold">Status</th>
                   <th className="px-4 py-3.5 font-semibold">KYC Verification</th>
                   <th className="px-4 py-3.5 font-semibold">Assigned Customer</th>
                   <th className="px-4 py-3.5 font-semibold">Assigned Agent</th>
-                  <th className="px-4 py-3.5 font-semibold">Purchased</th>
+                  <th className="px-4 py-3.5 font-semibold">Added</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/60">
@@ -161,31 +315,55 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
                       <span>Loading phone numbers...</span>
                     </td>
                   </tr>
-                ) : numbers.length === 0 ? (
+                ) : shownNumbers.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="text-center py-12 text-slate-500">
-                      No phone numbers provisioned on the platform.
+                      {numbers.length === 0 ? 'No phone numbers on the platform.' : 'No numbers match this filter.'}
                     </td>
                   </tr>
                 ) : (
-                  numbers.map((n) => (
-                    <tr key={n.id} className="hover:bg-slate-200/40 transition-colors">
+                  shownNumbers.map((n) => (
+                    <tr key={n.id} className="hover:bg-slate-200/40 transition-colors align-top" data-testid={`admin-number-${n.id}`}>
                       <td className="px-5 py-3.5 font-mono text-black font-semibold">
                         {n.phoneNumber}
+                        {n.region && <div className="text-[10px] text-slate-500 font-sans font-normal">{n.region}</div>}
                       </td>
-                      <td className="px-4 py-3.5 font-mono uppercase text-slate-600">
-                        {n.telephonyProvider}
+                      <td className="px-4 py-3.5 text-slate-700">
+                        {n.source === 'byoc' ? (
+                          <>
+                            <span className="font-semibold">Own carrier account</span>
+                            <div className="text-[10px] text-slate-500">
+                              {carrierName(n.connection?.provider || n.telephonyProvider)}
+                              {n.connection && ` · ${connStatusOf(n.connection.status).label}`}
+                              {' · '}{n.inboundLinkedAt ? 'incoming calls linked' : 'incoming calls not linked yet'}
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-semibold">Claritiy managed</span>
+                            <div className="text-[10px] text-slate-500">{carrierName(n.telephonyProvider)} (Claritiy account)</div>
+                          </>
+                        )}
                       </td>
-                      <td className="px-4 py-3.5">
-                        <span
-                          className={`text-[10px] px-2 py-0.5 rounded font-mono uppercase font-semibold ${
-                            n.status === 'active'
-                              ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20'
-                              : 'bg-slate-200 text-slate-600 border border-slate-300'
-                          }`}
-                        >
-                          {n.status}
+                      <td className="px-4 py-3.5 max-w-[260px]">
+                        <span className={`text-[10px] px-2 py-0.5 rounded font-semibold border inline-block ${statusOf(n.status).cls}`}>
+                          {statusOf(n.status).label}
                         </span>
+                        {n.releasePending && (
+                          <div className="text-[10px] text-slate-600 mt-1 space-y-0.5 break-words">
+                            {n.releasePending.since && <div>Deleted {fmtDateTime(n.releasePending.since)}</div>}
+                            {n.releasePending.reason && <div>Carrier: {n.releasePending.reason}</div>}
+                            {n.releasePending.retryAfter && <div>Carrier allows release after {fmtDate(n.releasePending.retryAfter)}</div>}
+                            {canResolve && n.source !== 'byoc' && (
+                              <button
+                                onClick={() => { setReleaseTarget(n); setReleaseReason(''); setReleaseError(null); }}
+                                className="mt-1 px-2 py-0.5 bg-zinc-200 hover:bg-zinc-300 text-black rounded-md text-[10px] font-bold inline-flex items-center gap-1"
+                              >
+                                <RefreshCw className="w-3 h-3" /> Release again now
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3.5">
                         <span
@@ -220,6 +398,73 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
                       </td>
                       <td className="px-4 py-3.5 font-mono text-[11px] text-slate-600">
                         {fmtDate(n.purchasedAt)}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        </div>
+      ) : activeTab === 'connections' ? (
+        <div className="bg-slate-100/60 border border-slate-200 rounded-2xl overflow-hidden shadow-xl">
+          <div className="p-4 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-bold text-black">Customers' own carrier accounts</h2>
+              <p className="text-[11px] text-slate-600 mt-0.5">The customer's carrier bills them for numbers and call minutes. Health and balance are checked every few minutes by the server; keys stay encrypted and are never shown.</p>
+            </div>
+            <button onClick={() => loadConnections(true)} className="text-xs text-slate-600 hover:text-black flex items-center gap-1 font-mono shrink-0">
+              <RefreshCw className="h-3 w-3" /> Refresh
+            </button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs text-slate-700">
+              <thead className="bg-slate-50/40 text-[11px] uppercase tracking-wider text-slate-600 font-mono border-b border-slate-200">
+                <tr>
+                  <th className="px-5 py-3 font-semibold">Customer</th>
+                  <th className="px-4 py-3 font-semibold">Carrier</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 font-semibold">Last health check</th>
+                  <th className="px-4 py-3 font-semibold">Balance</th>
+                  <th className="px-4 py-3 font-semibold">Numbers</th>
+                  <th className="px-4 py-3 font-semibold">Connected</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200/60">
+                {loading ? (
+                  <tr><td colSpan={7} className="text-center py-12 text-slate-500">Loading carrier accounts...</td></tr>
+                ) : connections.length === 0 ? (
+                  <tr><td colSpan={7} className="text-center py-10 text-slate-500">No customer has connected their own carrier account yet.</td></tr>
+                ) : (
+                  connections.map((c) => (
+                    <tr key={c.id} className="hover:bg-slate-200/40 transition-colors align-top" data-testid={`admin-connection-${c.id}`}>
+                      <td className="px-5 py-3">
+                        <button type="button" onClick={() => c.user && onSelectCustomer?.(c.user.id)} className="text-black font-medium hover:underline text-left block">
+                          {c.user?.fullName || 'User'}
+                        </button>
+                        <span className="text-[11px] text-slate-600 font-mono">{c.user?.email}</span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="font-semibold">{carrierName(c.provider)}</span>
+                        <div className="text-[10px] text-slate-500 font-mono">Auth ID {c.authIdMasked}</div>
+                      </td>
+                      <td className="px-4 py-3 max-w-[240px]">
+                        <span className={`text-[10px] px-2 py-0.5 rounded font-semibold border inline-block ${connStatusOf(c.status).cls}`}>{connStatusOf(c.status).label}</span>
+                        {!c.inboundApplicationReady && c.status === 'active' && <div className="text-[10px] text-amber-700 mt-1">Incoming-call setup not finished on their account</div>}
+                        {c.lastHealthError && <div className="text-[10px] text-red-700 mt-1 break-words">{c.lastHealthError}</div>}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[11px] text-slate-600">{c.lastHealthAt ? fmtDateTime(c.lastHealthAt) : 'Not yet'}</td>
+                      <td className="px-4 py-3 font-mono text-[11px]">
+                        {c.lastBalance !== null ? `${c.lastBalance.toFixed(2)} ${c.balanceCurrency || ''}` : '—'}
+                        {c.lowBalanceAt && <div className="text-[10px] text-amber-700 font-sans">Low balance since {fmtDate(c.lowBalanceAt)}</div>}
+                      </td>
+                      <td className="px-4 py-3 text-[11px]">
+                        {c.numbers}
+                        {c.numbers > 0 && <div className="text-[10px] text-slate-500">{c.numbersInboundReady} with incoming calls linked</div>}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[11px] text-slate-600">
+                        {c.revokedAt ? `Disconnected ${fmtDate(c.revokedAt)}` : fmtDate(c.connectedAt || c.createdAt)}
                       </td>
                     </tr>
                   ))
@@ -356,6 +601,11 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
                 <span>KYC-Verified Customers With No Phone Number (&gt;15 min) ({alertsData.verifiedUsersWithoutNumber.length})</span>
               </h2>
             </div>
+            {alertsData.managedNumbers === false && (
+              <p className="px-4 pt-3 text-[11px] text-slate-600">
+                Claritiy-managed numbers are OFF, so these customers cannot buy a Claritiy number: they get numbers by connecting their own carrier account. Only act if one of them asks for help.
+              </p>
+            )}
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs text-slate-700">
                 <thead className="bg-slate-50/40 text-[11px] uppercase tracking-wider text-slate-600 font-mono border-b border-slate-200">
@@ -428,6 +678,22 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
           <div className="flex justify-end gap-2">
             <button type="button" className={secondaryBtn} onClick={() => setResolveTarget(null)} disabled={resolveBusy}>Cancel</button>
             <button type="submit" className={primaryBtn} disabled={resolveBusy || !reasonOk(resolveReason)}>{resolveBusy ? 'Saving…' : 'Confirm'}</button>
+          </div>
+        </form>
+      </Dialog>
+
+      <Dialog
+        open={releaseTarget !== null}
+        onClose={() => { if (!releaseBusy) setReleaseTarget(null); }}
+        title={`Release ${releaseTarget?.phoneNumber || 'this number'} again now`}
+        description="Asks the carrier to release this deleted number right away (the daily job also keeps trying). If the carrier releases it, it is removed for good and cannot be recovered. The action is recorded in the audit log."
+      >
+        <ErrorNote message={releaseError} />
+        <form onSubmit={submitRelease} className="space-y-4">
+          <ReasonField value={releaseReason} onChange={setReleaseReason} placeholder="e.g. carrier cool-off date has passed" />
+          <div className="flex justify-end gap-2">
+            <button type="button" className={secondaryBtn} onClick={() => setReleaseTarget(null)} disabled={releaseBusy}>Cancel</button>
+            <button type="submit" className={primaryBtn} disabled={releaseBusy || !reasonOk(releaseReason)}>{releaseBusy ? 'Asking the carrier…' : 'Release now'}</button>
           </div>
         </form>
       </Dialog>

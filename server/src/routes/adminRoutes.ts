@@ -1004,7 +1004,11 @@ adminRouter.get('/customers/:id', requireStaff('customers:view'), async (req: St
           select: { authId: true, kycMode: true, kycStatus: true, businessType: true, kycCallsBlocked: true, kycVerifiedAt: true, kycCheckedAt: true, kycVerifications: true, createdAt: true },
         },
         phoneNumbers: {
-          select: { id: true, phoneNumber: true, status: true, kycStatus: true, telephonyProvider: true, purchasedAt: true },
+          select: { id: true, phoneNumber: true, status: true, kycStatus: true, telephonyProvider: true, purchasedAt: true, source: true },
+        },
+        // The customer's own carrier account (bring your own carrier). No token, no full Auth ID.
+        carrierConnections: {
+          select: { id: true, provider: true, status: true, lastHealthAt: true, lastHealthError: true, lastBalance: true, balanceCurrency: true, connectedAt: true, revokedAt: true },
         },
         kycDocuments: {
           select: {
@@ -1942,6 +1946,7 @@ adminRouter.get('/numbers', requireStaff('customers:view'), async (_req: StaffAu
   try {
     const numbers = await prisma.phoneNumber.findMany({
       orderBy: { purchasedAt: 'desc' },
+      take: 2000,
       select: {
         id: true,
         phoneNumber: true,
@@ -1949,19 +1954,135 @@ adminRouter.get('/numbers', requireStaff('customers:view'), async (_req: StaffAu
         status: true,
         kycStatus: true,
         purchasedAt: true,
+        region: true,
+        // 'managed' = Claritiy rents it on its carrier account; 'byoc' = the customer's own carrier account.
+        source: true,
+        inboundLinkedAt: true,
+        userId: true,
         user: {
           select: { id: true, email: true, fullName: true },
         },
         agent: {
           select: { id: true, name: true },
         },
+        connection: {
+          select: { id: true, provider: true, status: true },
+        },
       },
     });
 
-    res.status(200).json({ success: true, data: numbers });
+    // A number the customer deleted that the carrier has not released yet ('release_pending', up to
+    // 15 days after its last call): since when, and why, from the audit entry the delete wrote.
+    const pendingIds = numbers.filter((n) => n.status === 'release_pending').map((n) => n.id);
+    const pendingLogs = pendingIds.length
+      ? await prisma.auditLog.findMany({
+          where: { action: 'number.release_pending', targetId: { in: pendingIds } },
+          orderBy: { createdAt: 'asc' },
+          select: { targetId: true, metadata: true, createdAt: true },
+        })
+      : [];
+    const pendingInfo = new Map<string, { since: Date; reason: string | null; retryAfter: string | null }>();
+    for (const log of pendingLogs) {
+      const meta = (log.metadata || {}) as { reason?: string; retryAfter?: string | null };
+      const first = pendingInfo.get(log.targetId as string);
+      // 'since' = the first time it was deleted; reason and retry date = the latest attempt.
+      pendingInfo.set(log.targetId as string, { since: first?.since || log.createdAt, reason: meta.reason || null, retryAfter: meta.retryAfter || null });
+    }
+
+    res.status(200).json({
+      success: true,
+      data: numbers.map((n) => ({
+        ...n,
+        releasePending: n.status === 'release_pending' ? (pendingInfo.get(n.id) || { since: null, reason: null, retryAfter: null }) : null,
+      })),
+    });
   } catch (err: any) {
     logger.error('[ADMIN_API] Failed to list phone numbers', { error: err.message });
     res.status(500).json({ error: 'Failed to retrieve phone numbers' });
+  }
+});
+
+/**
+ * GET /api/v2/admin/carrier-connections
+ * Every customer's own carrier account (bring your own carrier): status, last health check, balance
+ * and numbers. Never sends the carrier token (encrypted or not) or the full Auth ID.
+ */
+adminRouter.get('/carrier-connections', requireStaff('customers:view'), async (_req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const [rows, byStatus] = await Promise.all([
+      prisma.carrierConnection.findMany({
+        orderBy: { createdAt: 'desc' },
+        take: 1000,
+        select: {
+          id: true, provider: true, status: true, authId: true, applicationId: true,
+          lastHealthAt: true, lastHealthError: true, lastBalance: true, balanceCurrency: true, lowBalanceAt: true,
+          connectedAt: true, revokedAt: true, createdAt: true,
+          user: { select: { id: true, email: true, fullName: true } },
+          numbers: { select: { status: true, inboundLinkedAt: true } },
+        },
+      }),
+      prisma.carrierConnection.groupBy({ by: ['status'], _count: { _all: true } }),
+    ]);
+    res.status(200).json({
+      success: true,
+      data: rows.map(({ authId, applicationId, numbers, ...c }) => ({
+        ...c,
+        authIdMasked: maskTail(authId),
+        inboundApplicationReady: Boolean(applicationId),
+        numbers: numbers.length,
+        numbersInboundReady: numbers.filter((n) => n.inboundLinkedAt).length,
+      })),
+      summary: {
+        managedNumbers: PlatformConfigService.getSwitches().managedNumbers,
+        byStatus: Object.fromEntries(byStatus.map((s) => [s.status, s._count._all])),
+      },
+    });
+  } catch (err: any) {
+    logger.error('[ADMIN_API] Failed to list carrier connections', { error: err.message });
+    res.status(500).json({ success: false, error: 'INTERNAL_ERROR', message: 'Failed to load carrier connections' });
+  }
+});
+
+/**
+ * POST /api/v2/admin/numbers/:id/retry-release   { reason }
+ * A number the customer deleted that the carrier would not release yet (cool-off up to 15 days after
+ * its last call) is retried by the daily job. This asks the carrier again right now, e.g. after the
+ * cool-off date. Only Claritiy-rented numbers: a customer's own number is never released by us.
+ */
+adminRouter.post('/numbers/:id/retry-release', requireStaff('numbers:activate'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
+  const id = paramOf(req);
+  const reason = reasonOf(req.body);
+  if (!reason) {
+    sendValidation(res, ['A reason (3 to 500 characters) is required.']);
+    return;
+  }
+  try {
+    const number = await prisma.phoneNumber.findUnique({ where: { id }, select: { id: true, userId: true, phoneNumber: true, status: true, source: true } });
+    if (!number) {
+      res.status(404).json({ success: false, error: 'NOT_FOUND', message: 'Number not found' });
+      return;
+    }
+    if (number.status !== 'release_pending' || number.source !== 'managed') {
+      res.status(409).json({ success: false, error: 'NOT_RELEASE_PENDING', message: 'Only a deleted Claritiy number that is waiting for the carrier can be released again.' });
+      return;
+    }
+    // The carrier call runs outside the audit transaction (it uses its own connection and can take seconds).
+    const { UsageSyncService } = await import('../services/UsageSyncService');
+    const result = await UsageSyncService.releaseNumber(number.id, number.userId);
+    const retryAfter = result.released ? null : (result.retryAfter ? new Date(result.retryAfter).toISOString() : null);
+    const carrierReason = result.released ? null : result.reason;
+    await withAudit(
+      { ...auditBase(req), action: 'numbers:retry_release', targetType: 'PhoneNumber', targetId: number.id, customerId: number.userId, reason },
+      async () => ({ result: null, before: { status: 'release_pending', phoneNumber: number.phoneNumber }, after: { released: result.released, retryAfter, carrier: carrierReason } })
+    );
+    res.status(200).json({
+      success: true,
+      data: { released: result.released, retryAfter, reason: carrierReason },
+      message: result.released ? 'The carrier released the number; it is removed.' : 'The carrier still holds the number. The daily job keeps trying.',
+    });
+  } catch (err: any) {
+    logger.error('[ADMIN_API] Failed to retry number release', { id, error: err.message });
+    res.status(500).json({ success: false, error: 'INTERNAL_ERROR', message: 'Failed to retry the release.' });
   }
 });
 
@@ -2662,6 +2783,8 @@ adminRouter.get('/provisioning-alerts', requireStaff('customers:view'), async (r
           verifiedAt: u.kycDocuments[0]?.updatedAt || u.createdAt,
         })),
         systemAlerts,
+        // Off (the default): customers cannot buy a Claritiy number, so "verified, no number" is expected.
+        managedNumbers: PlatformConfigService.getSwitches().managedNumbers,
       },
     });
   } catch (err: any) {
@@ -3279,8 +3402,9 @@ const KYC_FILTERS: Record<string, any> = {
   verified: { vobizSubAccount: { is: { kycStatus: 'verified' } } },
   failed: { vobizSubAccount: { is: { kycStatus: 'failed' } } },
   blocked: { vobizSubAccount: { is: { kycCallsBlocked: true } } },
-  // Paying customers who have not started KYC with either carrier yet.
-  not_started: { vobizSubAccount: { is: null }, plivoCompliance: { is: null }, accountType: { notIn: ['free', 'admin'] } },
+  // Paying customers who have not started KYC with either carrier yet. A customer on their own carrier
+  // account (bring your own carrier) did KYC with that carrier, so they are not listed here.
+  not_started: { vobizSubAccount: { is: null }, plivoCompliance: { is: null }, accountType: { notIn: ['free', 'admin'] }, carrierConnections: { none: { status: 'active' } } },
 };
 
 /**
@@ -3317,6 +3441,7 @@ adminRouter.get('/kyc', requireStaff('customers:view'), async (req: StaffAuthent
           plivoCompliance: { select: { status: true, businessName: true, rejectionReason: true, updatedAt: true } },
           kycDocuments: { select: { documentType: true, status: true, failureReason: true, updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 10 },
           phoneNumbers: { select: { status: true, kycStatus: true } },
+          carrierConnections: { select: { provider: true, status: true }, orderBy: { createdAt: 'desc' }, take: 1 },
         },
       }),
       prisma.vobizSubAccount.groupBy({ by: ['kycStatus'], _count: { _all: true } }),
@@ -3335,13 +3460,18 @@ adminRouter.get('/kyc', requireStaff('customers:view'), async (req: StaffAuthent
         carrierKyc: u.vobizSubAccount || isPlatformAccount(u) ? kycSummary(u.vobizSubAccount, isPlatformAccount(u)) : null,
         businessKyc: u.plivoCompliance,
         documents: u.kycDocuments,
-        numbersWaitingOnKyc: u.phoneNumbers.filter((n) => n.kycStatus !== 'verified').length,
-        numbersTotal: u.phoneNumbers.length,
+        // Deleted numbers waiting for the carrier (release_pending) no longer count.
+        numbersWaitingOnKyc: u.phoneNumbers.filter((n) => n.kycStatus !== 'verified' && n.status !== 'release_pending').length,
+        numbersTotal: u.phoneNumbers.filter((n) => n.status !== 'release_pending').length,
+        // On their own carrier account the customer did KYC with that carrier, not with Claritiy.
+        ownCarrier: u.carrierConnections[0] ? { provider: u.carrierConnections[0].provider, status: u.carrierConnections[0].status } : null,
       })),
       summary: {
         byStatus: Object.fromEntries(byStatus.map((g) => [g.kycStatus, g._count._all])),
         callsBlocked: blocked,
         notStarted,
+        // Off (the default): customers connect their own carrier account; Claritiy KYC is only for the old managed flow.
+        managedNumbers: PlatformConfigService.getSwitches().managedNumbers,
       },
       pagination: { page: pageNum, limit: take, total, totalPages: Math.max(1, Math.ceil(total / take)) },
     });
