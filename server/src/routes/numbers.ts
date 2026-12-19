@@ -77,7 +77,10 @@ router.get('/', requireAuth, async (req, res, next) => {
     }
 
     const numbers = await prisma.phoneNumber.findMany({
-      where: { userId },
+      // A number the customer deleted that the carrier has not released yet ('release_pending', up to
+      // 15 days after its last call) is no longer theirs to use: it must not come back in their list
+      // (owner report 2026-12-19). The release job and the admin console still track it.
+      where: { userId, status: { not: 'release_pending' } },
       select: {
         id: true,
         phoneNumber: true,
@@ -930,7 +933,7 @@ router.get('/calling-config', requireAuth, async (req, res, next) => {
     syncKycInBackground(userId);
 
     const numbers = await prisma.phoneNumber.findMany({
-      where: { userId },
+      where: { userId, status: { not: 'release_pending' } }, // deleted numbers stay out (see GET /)
       include: {
         agent: { select: { id: true, name: true } },
         inboundConfigs: {
