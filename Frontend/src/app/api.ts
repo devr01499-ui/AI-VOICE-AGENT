@@ -1452,6 +1452,45 @@ export async function fetchCallHandoffs(callId: string): Promise<{ transfers: Ca
   return apiFetch(`/api/v2/calls/${encodeURIComponent(callId)}/handoffs`);
 }
 
+export interface CallWebhookDelivery {
+  at: string;
+  event: string;
+  target: 'agent' | 'account';
+  host: string;
+  ok: boolean;
+  httpStatus: number | null;
+  attempts: number;
+  durationMs: number | null;
+  error: string | null;
+}
+export interface CallAgentSnapshot {
+  at: string;
+  handoff: boolean;
+  agentId: string;
+  agentName: string;
+  version: number;
+  savedAt: string;
+  editedSince: boolean;
+  settings: {
+    name?: string; agentType?: string; systemPrompt?: string; firstMessage?: string | null; voice?: string | null;
+    model?: string | null; temperature?: number | null; languageMode?: string | null; functions?: string[];
+    knowledgeBaseDocs?: number; flowSteps?: number | null;
+  };
+}
+export interface CallDetails {
+  status: string;
+  endReason: string | null;
+  endedBy: string | null;
+  endDetail: string | null;
+  webhookDeliveries: CallWebhookDelivery[];
+  agentSnapshots: CallAgentSnapshot[];
+}
+
+/** Who ended the call and why, webhook sends and the agent settings the call ran with (U6). */
+export async function fetchCallDetails(callId: string): Promise<CallDetails> {
+  return apiFetch(`/api/v2/calls/${encodeURIComponent(callId)}/details`);
+}
+
 /** Supervisor: hand a live call to a person (Live Monitoring). */
 export async function transferLiveCall(callId: string, targetNumber: string): Promise<{ transferId: string; status: string }> {
   return apiFetch(`/api/v2/calls/${encodeURIComponent(callId)}/transfer`, { method: 'POST', body: JSON.stringify({ targetNumber }) });

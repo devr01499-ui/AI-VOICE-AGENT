@@ -31,6 +31,7 @@ import { resolveCallRouting, buildRoutingTools, buildRoutingPrompt, type Resolve
 import { CallTransferService, type HumanTransferResult } from '../../services/CallTransferService';
 import { WhatsAppService } from '../../services/whatsapp/WhatsAppService';
 import { resolveVoiceName } from '../../config/geminiVoices';
+import { AgentSnapshotService } from '../../services/AgentSnapshotService';
 
 /** Context given to an AI specialist that takes over a live call (agent_transfer). */
 export interface HandoffContext { fromAgentName: string; summary: string; transcript: string }
@@ -519,6 +520,18 @@ export class CallOrchestrator extends EventEmitter {
           isTranscriptionEnabled,
         },
       };
+
+      // U6: remember which agent settings this call runs with (Call History "Agent snapshot").
+      // Fire and forget: never delays or fails the call. A reconnect runs the same agent: skipped.
+      if (!opts.isReconnect) {
+        void AgentSnapshotService.recordForCall(callId, {
+          agent,
+          rawConfig,
+          voice: agentConfig.voice,
+          model: agentConfig.llm.model,
+          temperature: agentConfig.llm.temperature ?? null,
+        }, { handoff: Boolean(opts.handoff) });
+      }
 
     } catch (err) {
       // The call must run as ITS agent and ITS account, or not at all. (It used to fall back to a

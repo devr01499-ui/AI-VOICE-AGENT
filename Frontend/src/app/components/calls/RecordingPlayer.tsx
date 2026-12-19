@@ -43,16 +43,30 @@ export function RecordingPlayer({ callId, durationLabel }: { callId: string; dur
         <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
           Call recording{durationLabel ? ` · ${durationLabel}` : ''}
         </span>
-        {!src && (
-          <button
-            type="button"
-            onClick={open}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] text-white text-xs font-semibold disabled:opacity-60"
-          >
-            {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />} Play recording
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {/* U6: speed is offered before Play too; the choice is applied when the audio loads. */}
+          <label className="text-xs text-slate-500 flex items-center gap-1">
+            Speed
+            <select
+              value={speed}
+              onChange={(e) => changeSpeed(Number(e.target.value))}
+              className="px-1.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+              aria-label="Playback speed"
+            >
+              {[0.75, 1, 1.25, 1.5, 2].map((v) => <option key={v} value={v}>{v}x</option>)}
+            </select>
+          </label>
+          {!src && (
+            <button
+              type="button"
+              onClick={open}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] text-white text-xs font-semibold disabled:opacity-60"
+            >
+              {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />} Play recording
+            </button>
+          )}
+        </div>
       </div>
       {error && <p className="text-xs text-rose-600" role="alert">{error}</p>}
       {src && (
@@ -66,17 +80,6 @@ export function RecordingPlayer({ callId, durationLabel }: { callId: string; dur
             onLoadedMetadata={() => { if (audioRef.current) audioRef.current.playbackRate = speed; }}
             onError={() => setError('The recording could not be played. It may have expired — open it again.')}
           />
-          <label className="text-xs text-slate-500 flex items-center gap-1">
-            Speed
-            <select
-              value={speed}
-              onChange={(e) => changeSpeed(Number(e.target.value))}
-              className="px-1.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
-              aria-label="Playback speed"
-            >
-              {[0.75, 1, 1.25, 1.5, 2].map((v) => <option key={v} value={v}>{v}x</option>)}
-            </select>
-          </label>
           {downloadHref && (
             <a href={downloadHref} className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline" download>
               <Download className="w-3.5 h-3.5" /> Download
