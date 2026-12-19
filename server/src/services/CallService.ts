@@ -44,6 +44,16 @@ interface CreateCallInput {
   batchId?: string;
 }
 
+// A number in one of these states never places a call: 'release_pending' was deleted by its owner and
+// waits for the carrier to release it; 'disconnected' sits on a carrier account that was disconnected.
+export const NUMBER_OUT_OF_SERVICE: string[] = ['release_pending', 'disconnected'];
+function numberOutOfService(status: string): ValidationError {
+  const message = status === 'release_pending'
+    ? 'This number was deleted and no longer places calls. Choose another number.'
+    : 'This number belongs to a carrier account that is disconnected. Reconnect the account in Phone Numbers, or choose another number.';
+  return new ValidationError('Number out of service', [{ field: 'fromPhoneNumber', message }]);
+}
+
 // ─── Service Implementation ───────────────────────
 
 export class CallService {
@@ -367,6 +377,9 @@ export class CallService {
           ]
         }
       });
+      // A deleted number (being released) or one on a disconnected carrier account never calls out,
+      // not even from the platform account (owner report 2026-12-19: a deleted number kept working).
+      if (numberRecord && NUMBER_OUT_OF_SERVICE.includes(numberRecord.status)) throw numberOutOfService(numberRecord.status);
       return { effectiveFromNumber: numberRecord?.phoneNumber || effectiveFromNumber, numberRecord };
     }
 
@@ -400,6 +413,7 @@ export class CallService {
       ]);
     }
 
+    if (NUMBER_OUT_OF_SERVICE.includes(numberRecord.status)) throw numberOutOfService(numberRecord.status);
     if (numberRecord.status !== 'active') {
       throw new ValidationError('Your number is awaiting activation', [
         { field: 'fromPhoneNumber', message: 'Your number is awaiting activation. It becomes active once its KYC is verified.' }

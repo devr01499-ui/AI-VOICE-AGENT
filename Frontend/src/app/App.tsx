@@ -10,7 +10,7 @@ import { takeGuideReturn } from "./lib/signInIntent";
 import { readPendingPlan, clearPendingPlan } from "./lib/pendingPlan";
 import { planDisplayName } from "./lib/planNames";
 import SEO_PAGES_FILE from "./data/seoPages.json";
-import { showErrorDialog, confirmDialog, notify } from './lib/systemDialog';
+import { showErrorDialog, confirmDialog, notify, showDialog } from './lib/systemDialog';
 import { useNumberSourcing } from './lib/numberSourcing';
 const SEO_PAGES = SEO_PAGES_FILE.pages;
 import { Session } from "@supabase/supabase-js";
@@ -3283,6 +3283,18 @@ function DashNumbers({ profile, onNavigateToBilling, onNavigateToKyc }: { profil
           localStorage.setItem('cache_user_numbers', JSON.stringify(updated));
           return updated;
         });
+        // The carrier holds a number for up to 15 days after its last call. The server then keeps it
+        // out of service and out of this list, and finishes the release by itself: say so, so the
+        // customer knows it is done on their side.
+        if ((response.data as any)?.data?.pending) {
+          void showDialog({
+            tone: 'info',
+            title: 'Number removed',
+            message: 'This number has stopped answering and calling, and it is gone from your account. Our carrier holds a number for up to 15 days after its last call; we finish releasing it automatically, nothing more to do.',
+            actions: [{ label: 'OK', value: 'ok', kind: 'primary' }],
+            testId: 'number-release-pending-dialog',
+          });
+        }
       } else {
         showErrorDialog(new Error((response.data as any)?.error || ''), 'remove the phone number');
       }

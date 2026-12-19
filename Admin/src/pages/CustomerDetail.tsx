@@ -738,8 +738,23 @@ export const CustomerDetail: React.FC<CustomerDetailProps> = ({ customerId, onBa
                     </div>
                   ))
                 )}
+                {(customer.carrierConnections || []).map((c: any) => (
+                  <div key={c.id} className="p-2.5 bg-white border border-zinc-200 rounded-xl" data-testid="customer-own-carrier">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-black">Own carrier account · {c.provider === 'vobiz' ? 'Vobiz' : c.provider === 'plivo' ? 'Plivo' : c.provider}</span>
+                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono uppercase font-semibold border ${c.status === 'active' ? 'bg-emerald-50/60 text-emerald-600 border-emerald-200/60' : c.status === 'revoked' ? 'bg-zinc-100 text-zinc-600 border-zinc-200' : 'bg-red-50/60 text-red-600 border-red-200/60'}`}>
+                        {c.status === 'active' ? 'connected' : c.status === 'revoked' ? 'disconnected' : c.status.replace('_', ' ')}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-zinc-500 mt-1">
+                      KYC done with that carrier. Last health check: {c.lastHealthAt ? new Date(c.lastHealthAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'not yet'}
+                      {c.lastBalance !== null && c.lastBalance !== undefined && ` · balance ${Number(c.lastBalance).toFixed(2)} ${c.balanceCurrency || ''}`}
+                    </div>
+                    {c.lastHealthError && <div className="text-[10px] text-red-700 mt-0.5 break-words">{c.lastHealthError}</div>}
+                  </div>
+                ))}
                 <div className="pt-2 text-[11px] text-zinc-500">
-                  Telephony phone numbers require verified KYC prior to outbound live traffic in India.
+                  A Claritiy-managed number needs verified KYC before live calls in India. On their own carrier account the customer's carrier did KYC.
                 </div>
               </div>
             </div>

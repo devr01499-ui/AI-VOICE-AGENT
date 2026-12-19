@@ -17,8 +17,12 @@ interface KycRow {
   documents: Array<{ documentType: string; status: string; failureReason: string | null; updatedAt: string }>;
   numbersWaitingOnKyc: number;
   numbersTotal: number;
+  /** The customer's own carrier account (bring your own carrier): KYC was done with that carrier. */
+  ownCarrier: { provider: string; status: string } | null;
 }
-interface Summary { byStatus: Record<string, number>; callsBlocked: number; notStarted: number }
+interface Summary { byStatus: Record<string, number>; callsBlocked: number; notStarted: number; managedNumbers?: boolean }
+
+const carrierName = (p: string) => (p === 'vobiz' ? 'Vobiz' : p === 'plivo' ? 'Plivo' : p.toUpperCase());
 
 const FILTERS: Array<[string, string]> = [
   ['pending', 'Waiting for the carrier'],
@@ -99,6 +103,11 @@ export const KycList: React.FC<{ onSelectCustomer?: (id: string) => void }> = ({
           <span>KYC</span>
         </h1>
         <p className="text-xs text-zinc-600 mt-1">The carrier verifies each customer's own KYC; the server picks up results every 5 minutes (and instantly when the carrier notifies us). Approval cannot be given by hand here. "Re-check now" asks the carrier at once.</p>
+        {summary?.managedNumbers === false && (
+          <p className="mt-2 p-3 bg-zinc-50 border border-zinc-200 rounded-xl text-[11px] text-zinc-700" data-testid="kyc-managed-off-note">
+            Claritiy-managed numbers are OFF (Control Panel): new customers connect their own carrier account and do KYC with that carrier, so it does not appear here. This page tracks KYC for Claritiy-managed numbers (customers who started before, or if the switch is turned on again).
+          </p>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -163,7 +172,12 @@ export const KycList: React.FC<{ onSelectCustomer?: (id: string) => void }> = ({
                         {r.carrierKyc.simulated && <div className="text-[10px] text-zinc-500">Simulated (test)</div>}
                         {r.carrierKyc.verifiedAt && <div className="text-[10px] text-zinc-500">Verified {fmtDateTime(r.carrierKyc.verifiedAt)}</div>}
                       </div>
-                    ) : <span className="text-zinc-500">Not started</span>}
+                    ) : r.ownCarrier ? null : <span className="text-zinc-500">Not started</span>}
+                    {r.ownCarrier && (
+                      <div className="text-[10px] text-zinc-700 mt-1" data-testid="kyc-own-carrier">
+                        <span className="font-semibold">Own carrier account</span> ({carrierName(r.ownCarrier.provider)}, {r.ownCarrier.status === 'active' ? 'connected' : r.ownCarrier.status.replace('_', ' ')}): KYC done with that carrier
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     {r.documents.length === 0 ? <span className="text-zinc-500">None</span> : (
