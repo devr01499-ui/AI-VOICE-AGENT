@@ -65,7 +65,7 @@ interface CarrierNumber {
 
 const font = { fontFamily: "'Plus Jakarta Sans', sans-serif" };
 const btn = 'inline-flex items-center justify-center gap-2 font-semibold rounded-pill transition-all disabled:opacity-50 text-xs px-4 py-2';
-const primary = `${btn} bg-mint-primary text-white shadow-level-1 hover:bg-[#2A2825]`;
+const primary = `${btn} bg-[var(--cv-primary)] text-white shadow-level-1 hover:bg-[var(--cv-primary-hover)]`;
 const secondary = `${btn} border border-border-soft text-ink hover:bg-cream-bg shadow-sm`;
 const input = 'w-full bg-surface-white border border-border-soft rounded-pill px-4 py-3 text-ink text-sm focus:outline-none focus:ring-2 focus:ring-mint-primary placeholder:text-ink-muted';
 

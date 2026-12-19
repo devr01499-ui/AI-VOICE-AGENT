@@ -191,7 +191,7 @@ export function CallResultDrawer({ callId, onClose, onReportUpdated, userRole = 
             <p className="text-sm font-medium">{error || 'Report not found for this call.'}</p>
             <button
               onClick={() => handleReanalyze()}
-              className="mt-4 px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-semibold hover:bg-indigo-700"
+              className="mt-4 px-4 py-2 bg-[var(--cv-primary)] text-white rounded-xl text-xs font-semibold hover:bg-[var(--cv-primary-hover)]"
             >
               Queue Initial Analysis
             </button>
@@ -535,7 +535,7 @@ export function CallResultDrawer({ callId, onClose, onReportUpdated, userRole = 
                       <button
                         type="submit"
                         disabled={submittingCorrection}
-                        className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
+                        className="w-full py-2.5 px-4 bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] text-white text-xs font-bold rounded-xl shadow transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
                       >
                         {submittingCorrection ? (
                           <>

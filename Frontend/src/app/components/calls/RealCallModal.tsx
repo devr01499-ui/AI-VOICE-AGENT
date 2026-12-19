@@ -531,7 +531,7 @@ export function RealCallModal({
                 ) : (
                   <button
                     onClick={handleReset}
-                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md transition-all flex items-center gap-2 cursor-pointer active:scale-95"
+                    className="px-5 py-2.5 rounded-xl bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] text-white text-xs font-bold shadow-md transition-all flex items-center gap-2 cursor-pointer active:scale-95"
                   >
                     <RotateCcw className="w-4 h-4" />
                     <span>Place Another Call</span>
@@ -644,7 +644,7 @@ export function RealCallModal({
                 <button
                   type="submit"
                   disabled={connecting || cannotCall}
-                  className="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-xs font-extrabold shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="w-full py-3.5 px-4 rounded-xl bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] active:scale-[0.99] text-white text-xs font-extrabold shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <PhoneCall className="w-4 h-4" />
                   <span>{connecting ? 'Dialing Real Phone...' : 'Initiate Outbound Call Now'}</span>

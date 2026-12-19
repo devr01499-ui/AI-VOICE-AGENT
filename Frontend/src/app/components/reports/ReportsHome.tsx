@@ -280,7 +280,7 @@ function ReportsHomeInner({ userRole = 'owner' }: ReportsHomeProps) {
           <button
             onClick={handleExportCsv}
             disabled={exportingCsv}
-            className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold shadow-sm transition-colors flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-xl bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] disabled:opacity-50 text-white text-xs font-bold shadow-sm transition-colors flex items-center gap-1.5"
           >
             <Download className={`w-4 h-4 ${exportingCsv ? 'animate-bounce' : ''}`} />
             {exportingCsv ? 'Exporting...' : 'Export CSV'}

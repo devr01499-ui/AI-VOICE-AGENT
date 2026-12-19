@@ -113,7 +113,7 @@ export function WhatsAppIntegrationCard() {
             Let your agents send approved WhatsApp messages (booking confirmations, brochures, payment or location links) to callers who agree on the call. Messages come from your own verified WhatsApp Business number; Meta bills your business directly for them.
           </p>
           {!showForm ? (
-            <button type="button" onClick={() => setShowForm(true)} className="self-start px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold">Connect WhatsApp</button>
+            <button type="button" onClick={() => setShowForm(true)} className="self-start px-4 py-2 bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] text-white rounded-xl text-xs font-bold">Connect WhatsApp</button>
           ) : (
             <div className="space-y-3">
               <details className="text-[11px] text-slate-500 bg-slate-50 dark:bg-slate-800/60 rounded-xl p-3 border border-slate-200 dark:border-slate-700">
@@ -140,7 +140,7 @@ export function WhatsAppIntegrationCard() {
               </label>
               <p className="text-[10px] text-slate-400 flex items-center gap-1"><ShieldCheck className="w-3 h-3" /> Checked with Meta before saving. Stored encrypted; never shown again.</p>
               <div className="flex gap-2">
-                <button type="button" onClick={connect} disabled={busy === 'connect'} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold disabled:opacity-50">{busy === 'connect' ? 'Checking with Meta…' : 'Save and connect'}</button>
+                <button type="button" onClick={connect} disabled={busy === 'connect'} className="px-4 py-2 bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] text-white rounded-xl text-xs font-bold disabled:opacity-50">{busy === 'connect' ? 'Checking with Meta…' : 'Save and connect'}</button>
                 <button type="button" onClick={() => { setShowForm(false); setError(null); }} className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold">Cancel</button>
               </div>
             </div>

@@ -822,7 +822,7 @@ export default function VisualFlowCanvas({
           <button
             onClick={handlePublish}
             disabled={isPublishing || isSaving}
-            className="px-4 py-1.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition-all flex items-center gap-1.5 disabled:opacity-50"
+            className="px-4 py-1.5 text-xs font-bold text-white bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] rounded-lg shadow-sm transition-all flex items-center gap-1.5 disabled:opacity-50"
           >
             {isPublishing ? 'Publishing...' : 'Publish'}
           </button>

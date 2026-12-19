@@ -282,7 +282,7 @@ export function DashIntegrations() {
                 <button
                   onClick={handleConnect}
                   disabled={connecting}
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                  className="px-4 py-2 bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] text-white rounded-xl text-xs font-bold shadow-xs transition-colors flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <LogIn className="w-3.5 h-3.5" />
                   {connecting ? 'Redirecting…' : isNeedsReauth ? 'Reconnect Calendar' : 'Connect Google Calendar'}

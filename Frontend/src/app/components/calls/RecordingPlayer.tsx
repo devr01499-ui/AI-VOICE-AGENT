@@ -48,7 +48,7 @@ export function RecordingPlayer({ callId, durationLabel }: { callId: string; dur
             type="button"
             onClick={open}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] text-white text-xs font-semibold disabled:opacity-60"
           >
             {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />} Play recording
           </button>

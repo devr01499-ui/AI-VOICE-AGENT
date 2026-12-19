@@ -75,7 +75,7 @@ export function CrashScreen({
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="flex-1 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-md transition-colors flex items-center justify-center gap-2"
+            className="flex-1 px-4 py-2.5 bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] text-white font-bold text-sm rounded-xl shadow-md transition-colors flex items-center justify-center gap-2"
           >
             <RefreshCw className="w-4 h-4" aria-hidden="true" /> Reload page
           </button>
