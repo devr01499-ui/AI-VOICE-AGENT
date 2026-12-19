@@ -65,7 +65,7 @@ function Screen({ step }: { step: number }) {
               <PhoneIncoming className="w-7 h-7 text-[#04110B]" />
             </div>
           </div>
-          <p className="text-center text-xs text-white/50">Incoming call · answered by your agent</p>
+          <p className="text-center text-xs text-white/60">Incoming call · answered by your agent</p>
           <Bubble who="agent" delay={0.3}>Namaste, Lotus Dental Clinic. Main Meera bol rahi hoon, kaise madad karun?</Bubble>
         </div>
       );
@@ -90,7 +90,7 @@ function Screen({ step }: { step: number }) {
             <div className="w-9 h-11 rounded-md bg-gradient-to-b from-white/20 to-white/5 flex items-center justify-center"><FileText className="w-4 h-4 text-white/70" /></div>
             <div className="min-w-0">
               <p className="text-xs text-white/80">price-list.pdf</p>
-              <p className="text-[11px] text-white/45">Scaling and cleaning · ₹800</p>
+              <p className="text-[11px] text-white/60">Scaling and cleaning · ₹800</p>
             </div>
           </motion.div>
           <Bubble who="agent" delay={0.5}>Scaling aur cleaning ₹800 ka hai. Kal ke liye book kar doon?</Bubble>
@@ -103,7 +103,7 @@ function Screen({ step }: { step: number }) {
           <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3.5">
             <div className="flex items-center justify-between">
               <p className="text-xs text-white/80">Tomorrow</p>
-              <p className="text-[11px] text-white/45">Clinic calendar</p>
+              <p className="text-[11px] text-white/60">Clinic calendar</p>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2">
               {[["10:00", "busy"], ["11:00", "pick"], ["12:30", "free"], ["15:00", "busy"]].map(([t, s], k) => (
@@ -151,14 +151,14 @@ function Screen({ step }: { step: number }) {
             <LazyLottie animationData={CHECK} loop={false} autoplay className="w-8 h-8" />
             <div>
               <p className="text-sm text-white font-medium">Appointment booked</p>
-              <p className="text-[11px] text-white/45">Outcome, set by the agent</p>
+              <p className="text-[11px] text-white/60">Outcome, set by the agent</p>
             </div>
           </div>
           <p className="mt-3 text-[12.5px] leading-relaxed text-white/70">Caller asked for a cleaning. Told the price from the price list, booked tomorrow 11:00, sent the WhatsApp confirmation after the caller agreed.</p>
           <dl className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
             {[["Language", "Hinglish"], ["Duration", "1 min 12 s"], ["Minutes used", "2"], ["Transcript", "Saved"]].map(([k, v]) => (
               <div key={k} className="rounded-lg bg-white/[0.04] px-2.5 py-1.5">
-                <dt className="text-white/40">{k}</dt>
+                <dt className="text-white/60">{k}</dt>
                 <dd className="text-white/85">{v}</dd>
               </div>
             ))}
@@ -179,7 +179,7 @@ function Phone({ step }: { step: number }) {
             <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#34D399] via-[#2DD4BF] to-[#FB923C]" />
             <div className="flex-1 min-w-0">
               <p className="text-sm text-white font-medium">Lotus Dental Clinic</p>
-              <p className="text-[11px] text-white/45">Example call</p>
+              <p className="text-[11px] text-white/60">Example call</p>
             </div>
             <LazyLottie animationData={BARS} loop autoplay className="w-8 h-5" />
           </div>
@@ -228,12 +228,12 @@ export default function CallStory() {
           {STEPS.map((s, k) => (
             <li key={s.title} ref={(el) => { refs.current[k] = el; }} data-step={k} className="relative lg:min-h-[62vh] flex lg:items-center pb-12 lg:pb-0">
               <div className="flex gap-5 w-full">
-                <span className={`relative z-10 mt-1 w-8 h-8 flex-shrink-0 rounded-full flex items-center justify-center text-xs transition-colors duration-500 ${k === step ? "bg-[#F97316] text-white shadow-[0_0_24px_rgba(249,115,22,0.6)]" : k < step ? "bg-[#34D399] text-[#04110B]" : "bg-[#0B1410] border border-white/15 text-white/50"}`}>{k + 1}</span>
+                <span className={`relative z-10 mt-1 w-8 h-8 flex-shrink-0 rounded-full flex items-center justify-center text-xs transition-colors duration-500 ${k === step ? "bg-[#F97316] text-white shadow-[0_0_24px_rgba(249,115,22,0.6)]" : k < step ? "bg-[#34D399] text-[#04110B]" : "bg-[#0B1410] border border-white/15 text-white/60"}`}>{k + 1}</span>
                 <div className="flex-1 min-w-0">
                   <h3 className={`text-2xl sm:text-[2rem] leading-tight font-medium transition-colors duration-500 ${DISPLAY} ${k === step ? "text-white" : "text-white lg:text-white/45"}`}>{s.title}</h3>
-                  <p className={`mt-3 text-base leading-relaxed max-w-md transition-colors duration-500 ${k === step ? "text-white/65" : "text-white/65 lg:text-white/45"}`}>{s.body}</p>
+                  <p className={`mt-3 text-base leading-relaxed max-w-md transition-colors duration-500 ${k === step ? "text-white/65" : "text-white/65 lg:text-white/55"}`}>{s.body}</p>
                   <Reveal className="lg:hidden mt-6 rounded-3xl border border-white/10 bg-[#060B09] p-4">
-                    <p className="text-[11px] text-white/40 mb-3">Example call · Lotus Dental Clinic</p>
+                    <p className="text-[11px] text-white/60 mb-3">Example call · Lotus Dental Clinic</p>
                     <Screen step={k} />
                   </Reveal>
                 </div>

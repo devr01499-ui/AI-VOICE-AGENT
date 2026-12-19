@@ -71,7 +71,7 @@ export default function Voices({ setPage }: VoicesProps) {
           animate={{ opacity: 1, y: 0 }}
           className="text-4xl md:text-5xl lg:text-6xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] tracking-tight leading-[1.08] font-sans"
         >
-          30 AI Voices & 7 Indian Languages
+          30 AI voices and 7 Indian languages
         </motion.h1>
 
         <motion.p
@@ -96,7 +96,7 @@ export default function Voices({ setPage }: VoicesProps) {
             | TONAL DYNAMICS & PERSONAS
           </span>
           <h2 className="text-3xl md:text-4xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
-            Emotionally Tuned For Each Business Scenario
+            Emotionally tuned for each business scenario
           </h2>
           <p className="text-[color:var(--pa-body,#262523)] text-sm font-sans">
             A reminder call and a sales call should not sound the same. Pick a voice and describe the tone in the agent's instructions to match the call.
@@ -136,7 +136,7 @@ export default function Voices({ setPage }: VoicesProps) {
             | REGIONAL PHONEMIC AUTHENTICITY
           </span>
           <h2 className="text-3xl md:text-4xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
-            Spoken Directly, Not Translated
+            Spoken directly, not translated
           </h2>
           <p className="text-[color:var(--pa-body,#262523)] text-sm font-sans">
             The speech model hears and speaks each language itself, so there is no translation step in the middle of the call. Choose one language per agent, or let it follow the caller.
@@ -167,7 +167,7 @@ export default function Voices({ setPage }: VoicesProps) {
               | ACOUSTIC TIMBRE & HARDWARE SPECS
             </span>
             <h2 className="text-3xl md:text-4xl font-normal md:font-medium text-[color:var(--pa-ink,#121212)] font-sans tracking-tight">
-              Acoustic DSP Specifications
+              Acoustic DSP specifications
             </h2>
             <p className="text-[color:var(--pa-body,#262523)] text-sm font-sans">
               Full technical breakdown of packet format, jitter buffering, and speech interruption thresholds.

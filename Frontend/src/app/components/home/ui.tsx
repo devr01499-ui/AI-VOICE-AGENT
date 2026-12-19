@@ -39,7 +39,8 @@ export function Eyebrow({ children }: { children: ReactNode }) {
   );
 }
 
-/** Fades, lifts and unblurs its content once, when it first scrolls into view. */
+/** Fades and lifts its content once, when it first scrolls into view. (It used to animate a blur
+ *  filter too: costly on phones, with dozens of cards on the home page.) */
 export function Reveal({ children, className = "", delay = 0, id }: { children: ReactNode; className?: string; delay?: number; id?: string }) {
   const reduced = useReducedMotion();
   if (reduced) return <div id={id} className={className}>{children}</div>;
@@ -47,8 +48,8 @@ export function Reveal({ children, className = "", delay = 0, id }: { children: 
     <motion.div
       id={id}
       className={className}
-      initial={{ opacity: 0, y: 28, filter: "blur(8px)" }}
-      whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+      initial={{ opacity: 0, y: 28 }}
+      whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "0px 0px -80px 0px" }}
       transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1], delay }}
     >

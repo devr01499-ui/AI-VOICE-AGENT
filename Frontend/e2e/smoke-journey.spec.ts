@@ -194,7 +194,7 @@ test('smoke: sign up → agent → plan → number → call → history + record
   await page.locator('div.absolute.inset-0.backdrop-blur-md').first().click({ position: { x: 5, y: 5 } });
   await expect(player).toBeHidden();
   await page.getByTitle('Sign Out').click();
-  await expect(page.getByRole('link', { name: /Join Now/ }).or(page.getByRole('button', { name: /Join Now/ })).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('navigation').getByRole('button', { name: 'Build your AI agent' })).toBeVisible({ timeout: 15_000 });
   expect(await page.evaluate(() => localStorage.getItem('claritiy_voice_supabase_auth_token'))).toBeNull();
 
   // White-label: no carrier name ever reached the screen.

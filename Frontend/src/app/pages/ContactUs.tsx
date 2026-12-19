@@ -64,8 +64,8 @@ export default function ContactUs() {
           <span className="w-1.5 h-1.5 rounded-full bg-[color:var(--pa-panel,#121212)]" />
           ENTERPRISE PILOT & CONSULTATION
         </span>
-        <h1 className="text-4xl lg:text-5xl font-extrabold text-[color:var(--pa-ink,#121212)] tracking-tight">
-          Speak With an AI Voice Solutions Architect
+        <h1 className="text-4xl lg:text-5xl font-medium text-[color:var(--pa-ink,#121212)] tracking-tight">
+          Book a demo with our team
         </h1>
         <p className="text-[color:var(--pa-body,#262523)] text-base md:text-lg leading-relaxed max-w-xl mx-auto">
           Want fewer COD returns, a receptionist that never misses a call, or polite EMI reminders? Tell us about your calls and a person from our team will help you plan the setup.
@@ -92,7 +92,7 @@ export default function ContactUs() {
                 Request Received!
               </h3>
               <p className="text-[color:var(--pa-body,#262523)] max-w-md text-sm leading-relaxed">
-                Thank you for detailing your voice automation requirements. A Claritiy Voice solutions architect will review your stack and contact you within 1 business day.
+                Thank you. Someone from our team will read your request and contact you within 1 business day to set up your demo.
               </p>
               <button 
                 onClick={() => setStatus("idle")}

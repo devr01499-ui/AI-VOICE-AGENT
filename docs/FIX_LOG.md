@@ -1890,3 +1890,25 @@ Branches fix/admin-console-sweep → feat/admin-account-edit → feat/admin-paym
   - server/scripts/test_dashboard_load_speed.js (new, 3 checks, in test:security): 1/3 before, 3/3 after. L2 guards that the transcript flags are unchanged and passes on both.
   - Frontend/e2e/agents-load-speed.spec.ts (new): fails on the old code (13 requests, 4 waves), passes after.
 - Not verifiable here: production timings after the deploy. Each production request's own server time (sign-in check plus database) can only be read from Render. Owner step 87.
+
+## Public website layout: the review's cons (branch fix/website-layout-cons, 2026-12-19)
+- Issue (owner): "fix the cons of our website layout", after a corporate-grade review of the public site. The owner had said earlier to keep the home design, so only the cons were fixed.
+- Root causes and fixes, one per con:
+  1. Logo: the navbar, footer and sign-in page showed logo-sm.webp, a small raster image in a white box whose wordmark spells "Clarity Voice" (wrong). Replaced by BrandMark.tsx, a sharp SVG mark (C plus sound-wave bars) with the name written as text beside it. logo.png, the favicon and the apple-touch icon were not changed (owner step 88).
+  2. Navbar: "How It Works" was both a menu link and a right-side button. The duplicate button is gone. The right side is now "Sign in", "Book a demo" (opens /contact) and the main button. Between 768 and 1023 px the menu links were hidden with no menu button; the menu button now shows below 1024 px.
+  3. Buttons: the navbar said "Join Now" and the home page said "Build your AI agent"; both say "Build your AI agent" now. The contact page H1 is "Book a demo with our team", and its thank-you text promises contact within 1 business day.
+  4. Trust: the home page's privacy section now lists the laws the product is designed around (DPDP Act 2023, IT Act and CERT-In rules, TRAI commercial calling rules, RBI fair practices for lenders, GDPR for EU/UK callers) and where data is processed (Render Singapore, Supabase on AWS US, Google Gemini API, the customer's own carrier). The facts come from /security. The text says "designed around", not "certified" (there is no SOC 2 / ISO 27001).
+  5. Headings: inner pages used Title Case at weight 600 while the home page used sentence case at weight 500. All public H1/H2 now use sentence case at weight 500 (auroraTheme.ts plus Pricing, How It Works, Solutions, Voices, FAQ, Security, Contact). seoPages.json h1 values match, so the crawler copy equals the visible headings.
+  6. Contrast: small grey text at 40-50% white on the dark background is now 55-60% (home sections, footer, --pa-mute 0.62, --pa-faint 0.6). Faded words inside large headings stay faded on purpose.
+  7. Phones: measured, not assumed.
+     - Removing the blur from the entrance animations did NOT change load time: the old and new builds both load in 2.47 s with 1.3 s of blocked main thread in a local preview (3 runs each).
+     - A trace showed the real problem: on a slow phone the main thread is busy almost all the time, even with the page idle. Part of it was three looping Lottie animations that kept redrawing while far off screen and with "reduce motion" on (1,050 changes in 1.5 s). LazyLottie now loads the player only near the screen, plays only while visible and shows one still frame with reduce motion: 0 changes off screen.
+     - The rest is the hero's live call scene and the site-wide wave background, which already stop off screen. They are the design the owner kept, so they were not changed (owner step 88).
+  8. Claim: the headline said "Human-Like"; it now says "Natural-sounding AI voice agents for Indian businesses" until latency and voice are measured on real calls (owner step 19).
+- Files: Frontend/src/app/components/layout/{BrandMark.tsx (new), Navbar.tsx, Footer.tsx, auroraTheme.ts}, components/auth/AuthGateway.tsx, components/animation/LazyLottie.tsx, components/home/{AuroraHero, AuroraSections, CallScene, CallStory, VoiceGallery, ui}.tsx, pages/{Pricing, HowItWorks, Solutions, Voices, FAQ, Security, ContactUs}.tsx, data/seoPages.json, server/src/config/siteKnowledge.generated.ts (regenerated).
+- Tests:
+  - Frontend/e2e/website-layout-cons.spec.ts (new, 6 tests): 0/5 passed on the old site code; the Lottie test failed on the old LazyLottie (1,050 off-screen redraws) and passes after; 6/6 pass after.
+  - Updated for the new labels: audit-batch11 #128, smoke-journey, home-hero.
+  - 114 passed / 1 skipped across the related public-site specs. Marketing claims 42/42, website chat 14/14, build gates (SEO output, first paint, bundle budget 293 KB) pass.
+- Proof screenshots: docs/proof/website-cons/ (home-1440, home-390, menu-390, pricing-1440, trust-strip-1440).
+- Not verifiable here: how the new mark looks to customers (a taste call), and real-phone smoothness on the live site (owner step 88).

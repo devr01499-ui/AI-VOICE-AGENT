@@ -20,7 +20,7 @@ import path from 'path';
  *    repeated on the home page (other pages keep it)
  */
 const PROOF = path.resolve(process.cwd(), '../docs/proof/home-redesign');
-const H1 = 'Human-Like AI Voice Agents for Indian Businesses';
+const H1 = 'Natural-sounding AI voice agents for Indian businesses';
 
 test.beforeEach(async ({ page }) => { await stubBackend(page); });
 

@@ -32,7 +32,7 @@ function VoiceCard({ v, lang, k }: { v: VoiceSample; lang: string; k: number }) 
         </div>
         <div className="min-w-0 flex-1">
           <h3 className={`text-xl text-white font-medium ${DISPLAY}`}>{v.name}</h3>
-          <p className="text-xs text-white/45">{v.gender} · {lang} · {v.seconds.toFixed(1)} s</p>
+          <p className="text-xs text-white/60">{v.gender} · {lang} · {v.seconds.toFixed(1)} s</p>
         </div>
         <button
           type="button"
@@ -76,7 +76,7 @@ export default function VoiceGallery({ setPage }: { setPage: (p: Page) => void }
               className="relative rounded-full px-4 py-2 text-sm cursor-pointer"
             >
               {tab === k && <motion.span layoutId="voice-tab" className="absolute inset-0 rounded-full bg-white" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
-              <span className={`relative ${tab === k ? "text-[#04110B] font-medium" : "text-white/60 hover:text-white"}`}>{l.lang} <span className={`ml-1 ${tab === k ? "text-[#04110B]/60" : "text-white/35"}`}>{l.native}</span></span>
+              <span className={`relative ${tab === k ? "text-[#04110B] font-medium" : "text-white/60 hover:text-white"}`}>{l.lang} <span className={`ml-1 ${tab === k ? "text-[#04110B]/60" : "text-white/55"}`}>{l.native}</span></span>
             </button>
           ))}
         </div>
@@ -85,7 +85,7 @@ export default function VoiceGallery({ setPage }: { setPage: (p: Page) => void }
         {lang.voices.map((v, k) => <VoiceCard key={v.file} v={v} lang={lang.lang} k={k} />)}
       </div>
       <Reveal className="mt-8 flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
-        <p className="text-sm text-white/50">30 voices in the app, male and female.</p>
+        <p className="text-sm text-white/60">30 voices in the app, male and female.</p>
         <button type="button" onClick={() => setPage("voices")} className={BTN_GHOST}>
           Explore all voices <ArrowRight className="w-4 h-4" />
         </button>

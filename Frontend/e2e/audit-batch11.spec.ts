@@ -70,9 +70,9 @@ test('#135 the dashboard and sign-in pages are noindex', async ({ page }) => {
   }
 });
 
-test('#128 "Join Now" opens the sign-up form', async ({ page }) => {
+test('#128 the navbar main button ("Build your AI agent", was "Join Now") opens the sign-up form', async ({ page }) => {
   await page.goto('/pricing');
-  await page.getByRole('button', { name: 'Join Now' }).first().click({ timeout: 30_000 });
+  await page.getByRole('navigation').getByRole('button', { name: 'Build your AI agent' }).click({ timeout: 30_000 });
   await expect(page.getByText('Create Workspace')).toBeVisible({ timeout: 30_000 });
   await expect(page).toHaveURL(/\/signup$/);
 });

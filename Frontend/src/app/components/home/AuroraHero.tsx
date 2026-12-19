@@ -68,7 +68,7 @@ function VoiceDock() {
           <p className="text-sm font-medium text-white truncate">
             {isPlaying ? `${cur.voice.name} is speaking ${cur.lang}` : `Hear ${cur.voice.name} speak ${cur.lang}`}
           </p>
-          <p className="text-xs text-white/50 truncate">A real preview from the voice library · {cur.voice.seconds.toFixed(0)} s</p>
+          <p className="text-xs text-white/60 truncate">A real preview from the voice library · {cur.voice.seconds.toFixed(0)} s</p>
         </div>
       </div>
       <div role="radiogroup" aria-label="Choose a voice" className="mt-2.5 grid grid-cols-4 gap-1.5">
@@ -82,7 +82,7 @@ function VoiceDock() {
             className={`rounded-2xl px-2 py-2 text-center transition-colors cursor-pointer ${sel === k ? "bg-white/[0.12] text-white" : "text-white/55 hover:bg-white/[0.05] hover:text-white/80"}`}
           >
             <span className="block text-[13px] leading-tight">{f.native}</span>
-            <span className="block text-[11px] text-white/45 mt-0.5">{f.voice.name}</span>
+            <span className="block text-[11px] text-white/60 mt-0.5">{f.voice.name}</span>
           </button>
         ))}
       </div>
@@ -95,8 +95,9 @@ export default function AuroraHero({ setPage }: { setPage: (p: Page) => void }) 
   const reduced = useReducedMotion();
   const lowest = lowestPricePlan(usePublicPlans());
   const rise = (d: number) => (reduced ? {} : {
-    initial: { opacity: 0, y: 24, filter: "blur(10px)" },
-    animate: { opacity: 1, y: 0, filter: "blur(0px)" },
+    // No blur in the entrance: animating a blur filter on large text is costly on phones.
+    initial: { opacity: 0, y: 24 },
+    animate: { opacity: 1, y: 0 },
     transition: { duration: 0.9, delay: d, ease: [0.16, 1, 0.3, 1] as const },
   });
   return (
@@ -109,8 +110,8 @@ export default function AuroraHero({ setPage }: { setPage: (p: Page) => void }) 
             Talks the way your callers talk
           </motion.p>
           <motion.h1 {...rise(0.08)} className={`mt-6 text-white text-[2.7rem] leading-[1] sm:text-7xl lg:text-[4.9rem] font-medium tracking-[-0.02em] ${DISPLAY}`}>
-            Human-Like AI Voice Agents{" "}
-            <span className={`${DISPLAY} ${ACCENT_TEXT}`}>for Indian Businesses</span>
+            Natural-sounding AI voice agents{" "}
+            <span className={`${DISPLAY} ${ACCENT_TEXT}`}>for Indian businesses</span>
           </motion.h1>
           <motion.p {...rise(0.16)} className="mt-6 text-base sm:text-lg leading-relaxed text-white/65 max-w-xl mx-auto lg:mx-0">
             An agent that answers your phone and calls your customers in seven Indian languages. It answers from your documents, books on your calendar and writes up every call, on your own +91 number.
@@ -132,7 +133,7 @@ export default function AuroraHero({ setPage }: { setPage: (p: Page) => void }) 
               <div key={l} className="border-l border-white/10 pl-4">
                 <dt className="sr-only">{l}</dt>
                 <dd className={`text-xl sm:text-2xl text-white ${DISPLAY}`}>{v}</dd>
-                <dd className="text-xs text-white/50 mt-0.5">{l}</dd>
+                <dd className="text-xs text-white/60 mt-0.5">{l}</dd>
               </div>
             ))}
           </motion.dl>
