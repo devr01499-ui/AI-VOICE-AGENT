@@ -69,6 +69,7 @@ import {
   compilePromptWithHandbook,
 } from './SinglePromptStudio';
 import { fetchKBList, assignKBAgent, unassignKBAgent, ApiKnowledgeBase, getSandboxTestWsUrl, getValidAuthToken } from '../../api';
+import { sandboxErrorText, sandboxCloseText } from '../../lib/sandboxMessages';
 
 interface VisualFlowCanvasProps {
   initialGraph?: FlowGraph | string | null;
@@ -580,19 +581,19 @@ export default function VisualFlowCanvas({
             micRef.current?.stop();
             micRef.current = null;
             void whenPlaybackDone(playerRef.current).then(() => { if (wsRef.current === ws) stopTestCall(); });
-          } else if (msg.event === 'error' && msg.message) {
-            const rawMsg: string = msg.message;
-            const friendlyMsg = rawMsg === 'INSUFFICIENT_FUNDS_OR_MISSING_KEY' || rawMsg === 'INSUFFICIENT_BALANCE'
-              ? "You're out of calling minutes. Add minutes or your own Gemini API key in Settings."
-              : rawMsg;
-            setTestError(friendlyMsg);
+          } else if (msg.event === 'error' && (msg.message || msg.error)) {
+            // The entitlement refusal arrives as `error`, the other failures as `message`.
+            setTestError(sandboxErrorText(String(msg.message || msg.error)));
             setTestStatus('error');
           }
         } catch { /* ignore parse errors */ }
       };
 
       ws.onerror = () => { setTestStatus('error'); setTestError('WebSocket connection error.'); };
-      ws.onclose = () => {
+      ws.onclose = (ev: CloseEvent) => {
+        // A refusal that arrives only as the close code still tells the user why.
+        const closeText = sandboxCloseText(ev?.code);
+        if (closeText) setTestError((prev) => prev || closeText);
         // Closed by the server too: never leave the microphone open; let queued audio finish.
         if (wsRef.current === ws) {
           micRef.current?.stop();

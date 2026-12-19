@@ -125,6 +125,8 @@ export interface ApiProfile {
   accountType?: string;
   /** Server-decided: API keys, webhooks and MCP need an active paid plan. */
   hasPaidPlan?: boolean;
+  /** Server-decided, free plan only: the 30 free test minutes (desktop tests and test calls) and what is left. */
+  freeTest?: { totalSeconds: number; secondsLeft: number } | null;
 }
 
 

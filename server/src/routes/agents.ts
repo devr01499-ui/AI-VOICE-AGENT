@@ -12,6 +12,7 @@ import { validateParams, validateQuery } from '../middleware/validation';
 import { prisma } from '../lib/prisma';
 import { requireAuth, requireEditor } from '../middleware/auth';
 import { requireActivePlanOrBYOK, requireAgentQuota, hasActivePaidPlan } from '../middleware/planValidation';
+import { ensureFreeTestGrant, freeTestSummary } from '../services/FreeTestMinutesService';
 import { logger } from '../utils/logger';
 import { logAuditEvent } from '../utils/auditLogger';
 import { ADMIN_EMAIL } from '../config/constants';
@@ -146,7 +147,9 @@ router.get(
         return;
       }
 
-      const user = await AgentRepository.findProfileByUserId(userId);
+      let user = await AgentRepository.findProfileByUserId(userId);
+      // A free account gets its free test minutes once (server-side; the browser only shows them).
+      if (user && (await ensureFreeTestGrant(user))) user = await AgentRepository.findProfileByUserId(userId);
       res.status(200).json({
         success: true,
         data: user ? {
@@ -154,6 +157,8 @@ router.get(
           isAdmin: user.accountType === 'admin' || user.email === ADMIN_EMAIL,
           // Decided here, never in the browser: API keys, webhooks and MCP need an active paid plan.
           hasPaidPlan: hasActivePaidPlan(user),
+          // Free plan only: the 30 free test minutes and the seconds left (null on other plans).
+          freeTest: freeTestSummary(user),
           workspaceRole: (req as any).workspaceRole || 'owner',
         } : null,
       });

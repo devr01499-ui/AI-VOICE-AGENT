@@ -8,6 +8,7 @@ import { HelpMark } from '../common/HelpMark';
 import { CONVERSATION_STYLE_OPTIONS, normalizeConversationStyle, type ConversationStyleId } from '../../lib/conversationStyles';
 import { PaidPlanNotice } from '../common/PaidPlanNotice';
 import { showErrorDialog, confirmDialog, notify } from '../../lib/systemDialog';
+import { sandboxErrorText, sandboxCloseText, freeTestLeftText } from '../../lib/sandboxMessages';
 
 /** U7 "Call me": the real-call dialog, loaded only when opened. */
 const RealCallModal = lazy(() => import('../calls/RealCallModal').then((m) => ({ default: m.RealCallModal })));
@@ -261,6 +262,10 @@ interface SinglePromptStudioProps {
   kbList?: ApiKnowledgeBase[];
   /** From the server (profile.hasPaidPlan): webhooks and MCP work only on an active paid plan. */
   hasPaidPlan?: boolean;
+  /** From the server (profile.freeTest), free plan only: the 30 free test minutes and what is left. */
+  freeTest?: { totalSeconds: number; secondsLeft: number } | null;
+  /** Called when a desktop test on the free test minutes ends, so the page reloads the balance. */
+  onTestEnded?: () => void;
 }
 
 /** Short date-time for Test Lab runs, in the workspace timezone (audit #104). */
@@ -269,18 +274,6 @@ function formatTestLabDate(iso: string): string {
   return isNaN(d.getTime()) ? '' : formatDateTime(d, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', showZone: false });
 }
 
-const SANDBOX_NO_PLAN_TEXT = 'Run Test needs an active plan or calling minutes. Choose a plan, or add your own Gemini API key in Settings, then try again.';
-const SANDBOX_SESSION_EXPIRED_TEXT = 'Your session has expired. Please sign in again.';
-
-/** Turns the test-call server's refusal or failure into words a customer can act on. */
-function sandboxErrorText(raw: string): string {
-  if (raw === 'INSUFFICIENT_FUNDS_OR_MISSING_KEY' || raw === 'INSUFFICIENT_BALANCE') {
-    return "You're out of calling minutes. Add minutes or your own Gemini API key in Settings.";
-  }
-  if (/^Subscription required/i.test(raw)) return SANDBOX_NO_PLAN_TEXT;
-  if (/Invalid or expired authentication token|Missing token/i.test(raw)) return SANDBOX_SESSION_EXPIRED_TEXT;
-  return raw;
-}
 
 export default function SinglePromptStudio({
   initialAgent,
@@ -293,6 +286,8 @@ export default function SinglePromptStudio({
   onDuplicateAgent,
   kbList: initialKbList = [],
   hasPaidPlan,
+  freeTest,
+  onTestEnded,
 }: SinglePromptStudioProps) {
   const [currentAgentId, setCurrentAgentId] = useState<string | undefined>(initialAgent?.id);
 
@@ -1436,8 +1431,10 @@ export default function SinglePromptStudio({
 
       ws.onclose = (ev: CloseEvent) => {
         // A refusal that arrives only as the close code still tells the user why.
-        if (ev?.code === 4403) setTestError((prev) => prev || SANDBOX_NO_PLAN_TEXT);
-        else if (ev?.code === 1008) setTestError((prev) => prev || SANDBOX_SESSION_EXPIRED_TEXT);
+        const closeText = sandboxCloseText(ev?.code);
+        if (closeText) setTestError((prev) => prev || closeText);
+        // Free plan: the test used free test minutes; let the page read the new balance.
+        if (freeTest) onTestEnded?.();
         // Closed by the server too: never leave the microphone open; let queued audio finish.
         if (wsRef.current === ws) {
           micRef.current?.stop();
@@ -3721,6 +3718,13 @@ export default function SinglePromptStudio({
                   <div className="text-[11px] font-mono text-emerald-600 font-bold">
                     ⚡ Real-time Latency: {latency}ms
                   </div>
+                )}
+
+                {/* Free plan: the 30 free test minutes are shared by desktop tests and test calls. */}
+                {freeTest && !isTestActive && (
+                  <p data-testid="free-test-minutes" className="text-[11px] text-slate-500 dark:text-slate-400 max-w-xs">
+                    Free plan: {freeTestLeftText(freeTest)}, for Run Test here and test calls on a number you connect.
+                  </p>
                 )}
 
                 {/* Run Test Action Button */}

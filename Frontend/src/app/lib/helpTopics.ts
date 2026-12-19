@@ -285,7 +285,7 @@ const PROMPT_TOPICS = {
       'Press "Test End Call (Say Goodbye)" to check the goodbye and hang-up, or End Test Call to stop.',
     ],
     tips: [
-      'Run Test needs an active plan, calling minutes, or your own Gemini API key in Settings.',
+      'On the free plan you get 30 free test minutes, shared by Run Test and test calls on a number you connect. After that, Run Test needs a plan, calling minutes, or your own Gemini API key in Settings.',
       'Use headphones to avoid echo. Leaving the editor ends the test.',
     ],
   },
