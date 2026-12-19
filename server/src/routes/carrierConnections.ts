@@ -16,7 +16,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import rateLimit from 'express-rate-limit';
 import { requireAuth, requireEditor } from '../middleware/auth';
-import { requirePaidPlan } from '../middleware/planValidation';
+import { requirePaidPlanOrFreeTest } from '../middleware/planValidation';
 import { sensitiveOperationsLimiter, getRateLimitKey } from '../middleware/rateLimiter';
 import { CarrierConnectionService } from '../services/byoc/CarrierConnectionService';
 import { PlatformConfigService } from '../services/PlatformConfigService';
@@ -91,7 +91,7 @@ router.get('/numbers', requireAuth, carrierReadLimiter, async (req: Request, res
   } catch (err) { next(err); }
 });
 
-router.post('/numbers', requireAuth, requireEditor, requirePaidPlan, sensitiveOperationsLimiter, async (req: Request, res: Response, next: NextFunction) => {
+router.post('/numbers', requireAuth, requireEditor, requirePaidPlanOrFreeTest, sensitiveOperationsLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const userId = workspaceOf(req);
     const linked = await CarrierConnectionService.linkNumber(userId, { phoneNumber: req.body?.phoneNumber, agentId: req.body?.agentId });

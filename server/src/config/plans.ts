@@ -45,6 +45,13 @@ export const PLAN_VALIDITY_DAYS = 30;
 export const WEBSITE_PLAN_KEYS: readonly string[] = ['startup', 'growth', 'enterprise'];
 export const NUMBER_RELEASE_GRACE_DAYS = 5;
 
+/**
+ * Free test minutes (owner request 2026-12-19): an account on the free plan gets 30 minutes once, for
+ * Run Test on the desktop and test calls on a number it connects itself. Granted by
+ * FreeTestMinutesService; after that a plan is needed.
+ */
+export const FREE_TEST_SECONDS = 30 * 60;
+
 export const PLAN_CONFIG: Record<string, PlanDetails> = {
   trial: {
     maxConcurrentCalls: 1,

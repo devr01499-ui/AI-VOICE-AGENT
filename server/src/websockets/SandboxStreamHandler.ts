@@ -1,10 +1,14 @@
 import { IncomingMessage } from 'http';
+import crypto from 'crypto';
 import WebSocket, { WebSocketServer } from 'ws';
 import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
 import { GeminiLiveProvider } from '../providers/gemini/GeminiLiveProvider';
 import { McpService, DiscoveredMcpTool } from '../services/McpService';
-import { ownerHasActivePaidPlan } from '../middleware/planValidation';
+import { ownerHasActivePaidPlan, FREE_TEST_USED_MESSAGE } from '../middleware/planValidation';
+import { ensureFreeTestGrant, isFreePlanAccount } from '../services/FreeTestMinutesService';
+import { MinutesService } from '../services/MinutesService';
+import { getCallableSecondsRemaining } from '../utils/balanceUtils';
 import { verifySupabaseToken } from '../utils/auth';
 import { ADMIN_EMAIL } from '../config/constants';
 import { CalendarService } from '../core/orchestrator/CalendarService';
@@ -25,11 +29,57 @@ interface ActiveSandboxSession {
   agentId: string;
   providerSessionId?: string;
   createdAt: number;
+  /** Set for an account on the free plan: this test draws from its free test minutes. */
+  freeTest?: { userId: string; secondsAtStart: number; startedAt?: number; settled?: boolean };
+}
+
+/** Close codes the browser maps to a message (SinglePromptStudio). */
+export const SANDBOX_CLOSE_FREE_TEST_USED = 4402;
+export const SANDBOX_CLOSE_ONE_FREE_TEST = 4409;
+export const ONE_FREE_TEST_MESSAGE = 'A free test is already running for this account. End it first, then start a new one.';
+
+/**
+ * Seconds a desktop test on the free test minutes is charged: per started minute, like a call
+ * (Math.max(1, ceil(seconds/60)) minutes), never more than the account had when the test started.
+ */
+export function freeTestChargeSeconds(elapsedMs: number, secondsAtStart: number): number {
+  const minutes = Math.max(1, Math.ceil(Math.max(0, elapsedMs) / 60_000));
+  return Math.max(0, Math.min(minutes * 60, Math.floor(secondsAtStart)));
 }
 
 export class SandboxStreamHandler {
   private readonly connections = new Map<string, ActiveSandboxSession>();
   private readonly provider = new GeminiLiveProvider();
+  /** Free-plan accounts with a test running (one at a time, so two tabs cannot share one balance). */
+  private readonly freeTestUsers = new Set<string>();
+
+  /**
+   * Ends the free-test bookkeeping of a session once: frees the account's slot and, when the voice
+   * session had started, debits the time used from the free test minutes (idempotent per session).
+   */
+  private async settleFreeTest(session: ActiveSandboxSession, connectionId: string): Promise<void> {
+    const ft = session.freeTest;
+    if (!ft || ft.settled) return;
+    ft.settled = true;
+    this.freeTestUsers.delete(ft.userId);
+    if (!ft.startedAt) return;
+    const seconds = freeTestChargeSeconds(Date.now() - ft.startedAt, ft.secondsAtStart);
+    if (seconds <= 0) return;
+    try {
+      await MinutesService.debit({
+        userId: ft.userId,
+        deltaSeconds: seconds,
+        reason: 'call_usage',
+        refType: 'sandbox',
+        refId: connectionId,
+        note: 'Desktop Run Test (free test minutes)',
+        actorType: 'system',
+        idempotencyKey: `sandbox:${connectionId}`,
+      });
+    } catch (err: any) {
+      logger.error('SandboxStreamHandler: free test debit failed', { connectionId, userId: ft.userId, seconds, error: err?.message });
+    }
+  }
 
   /**
    * Attaches upgrade connection logic.
@@ -58,7 +108,8 @@ export class SandboxStreamHandler {
       return;
     }
 
-    const connectionId = `sandbox-${Date.now()}`;
+    // Unique per session: it is also the idempotency key of the free-test debit.
+    const connectionId = `sandbox-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
     logger.info('SandboxStreamHandler: New browser sandbox client connecting', { connectionId, agentId });
 
     const session: ActiveSandboxSession = {
@@ -83,6 +134,7 @@ export class SandboxStreamHandler {
         }
       }
       this.connections.delete(connectionId);
+      await this.settleFreeTest(session, connectionId);
     });
 
     // ── Register message handler IMMEDIATELY (before any async await) ──────
@@ -126,15 +178,42 @@ export class SandboxStreamHandler {
       }
 
       // 1b. Enforce server-side entitlement check (Admin, Paid Tier, Calling Minutes, or BYOK)
-      const user = await prisma.user.findUnique({ where: { id: userId } });
+      let user = await prisma.user.findUnique({ where: { id: userId } });
       if (!user) {
         throw new Error('User not found in workspace database');
       }
 
       const isAdmin = user.accountType === 'admin' || user.email === ADMIN_EMAIL;
       const isPaid = ['developer', 'professional', 'enterprise', 'growth', 'scale'].includes(user.accountType?.toLowerCase() || '');
-      const hasCallingMinutes = hasCallableBalance(user);
       const hasByokKey = Boolean(user.geminiApiKey);
+      // Free plan (owner request 2026-12-19): Run Test works on the 30 free test minutes, shared with
+      // test calls. Paid plans, admins and accounts using their own Gemini key are not metered here.
+      const onFreeTest = !isAdmin && !hasByokKey && isFreePlanAccount(user);
+      if (onFreeTest && (await ensureFreeTestGrant(user))) {
+        user = (await prisma.user.findUnique({ where: { id: userId } })) || user;
+      }
+      const hasCallingMinutes = hasCallableBalance(user);
+
+      if (onFreeTest && !hasCallingMinutes) {
+        logger.info('SandboxStreamHandler: free test minutes used up', { userId });
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ event: 'error', error: FREE_TEST_USED_MESSAGE, message: FREE_TEST_USED_MESSAGE }));
+        }
+        ws.close(SANDBOX_CLOSE_FREE_TEST_USED, 'Free test minutes used up');
+        return;
+      }
+      if (onFreeTest) {
+        if (clientClosed) return;
+        if (this.freeTestUsers.has(userId)) {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ event: 'error', error: ONE_FREE_TEST_MESSAGE, message: ONE_FREE_TEST_MESSAGE }));
+          }
+          ws.close(SANDBOX_CLOSE_ONE_FREE_TEST, 'One free test at a time');
+          return;
+        }
+        this.freeTestUsers.add(userId);
+        session.freeTest = { userId, secondsAtStart: getCallableSecondsRemaining(user) };
+      }
 
       if (!isAdmin && !isPaid && !hasCallingMinutes && !hasByokKey) {
         logger.warn('SandboxStreamHandler: Connection rejected — unentitled account', { userId, accountType: user.accountType });
@@ -438,7 +517,24 @@ export class SandboxStreamHandler {
       if (clientClosed || ws.readyState !== WebSocket.OPEN) {
         await this.provider.closeSession(result.sessionId).catch(() => {});
         this.connections.delete(connectionId);
+        await this.settleFreeTest(session, connectionId);
         return;
+      }
+
+      // Free test: the clock starts once the voice session is up, and the test ends when the
+      // minutes the account had at the start are used (the debit happens on close).
+      if (session.freeTest) {
+        session.freeTest.startedAt = Date.now();
+        const capMs = Math.max(1, session.freeTest.secondsAtStart) * 1000;
+        const freeTestTimer = setTimeout(() => {
+          logger.info('SandboxStreamHandler: free test minutes reached during the test', { connectionId });
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ event: 'error', error: FREE_TEST_USED_MESSAGE, message: FREE_TEST_USED_MESSAGE }));
+            ws.close(SANDBOX_CLOSE_FREE_TEST_USED, 'Free test minutes used up');
+          }
+        }, capMs);
+        freeTestTimer.unref?.();
+        ws.on('close', () => clearTimeout(freeTestTimer));
       }
 
       logger.info('SandboxStreamHandler: Session handshake confirmed. Sending greeting.', { connectionId });
@@ -474,6 +570,7 @@ export class SandboxStreamHandler {
         ws.close(1011, 'Initialization failed');
       }
       this.connections.delete(connectionId);
+      await this.settleFreeTest(session, connectionId);
       return;
     }
 

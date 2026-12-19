@@ -10,7 +10,7 @@ import { env } from '../config/env';
 import { siteUrl } from '../utils/siteUrl';
 import { getWebhookSigningSecret } from '../utils/security';
 import { sensitiveOperationsLimiter, agentWriteLimiter } from '../middleware/rateLimiter';
-import { requireCallingMinutes } from '../middleware/planValidation';
+import { requireCallingMinutes, requirePaidPlanForBatch } from '../middleware/planValidation';
 import { CallService } from '../services/CallService';
 import { prepareBatchRecipients, MAX_BATCH_RECIPIENTS } from '../services/BatchService';
 import { EncryptionService } from '../utils/EncryptionService';
@@ -959,7 +959,7 @@ router.get('/batches', requireAuth, async (req, res) => {
  * POST /api/v2/calendar/batches
  * Create a new batch campaign with recipient list, idempotency, caller ID truth, and explicit consent.
  */
-router.post('/batches', requireAuth, requireEditor, sensitiveOperationsLimiter, requireCallingMinutes, async (req, res) => {
+router.post('/batches', requireAuth, requireEditor, sensitiveOperationsLimiter, requirePaidPlanForBatch, requireCallingMinutes, async (req, res) => {
   try {
     const userId = (req as any).effectiveWorkspaceId || getUserIdFromRequest(req);
     if (!userId) return res.status(401).json({ success: false, error: 'Unauthorized' });
@@ -1300,7 +1300,7 @@ router.post('/batches/:id/pause', requireAuth, requireEditor, sensitiveOperation
  * POST /api/v2/calendar/batches/:id/resume
  * Resume a paused batch campaign. Allowed only from paused; cancelled is final.
  */
-router.post('/batches/:id/resume', requireAuth, requireEditor, sensitiveOperationsLimiter, requireCallingMinutes, async (req, res) => {
+router.post('/batches/:id/resume', requireAuth, requireEditor, sensitiveOperationsLimiter, requirePaidPlanForBatch, requireCallingMinutes, async (req, res) => {
   try {
     const userId = (req as any).effectiveWorkspaceId || getUserIdFromRequest(req);
     if (!userId) return res.status(401).json({ success: false, error: 'Unauthorized' });

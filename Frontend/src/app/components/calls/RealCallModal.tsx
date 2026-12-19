@@ -598,7 +598,7 @@ export function RealCallModal({
                 </select>
                 {noNumbers && (
                   <p data-testid="no-number-help" className="text-[11px] text-amber-700 dark:text-amber-400">
-                    You need an active phone number to place calls. Get one under Phone Numbers (needs an active paid plan).
+                    You need an active phone number to place calls. Add one under Phone Numbers. On the free plan, connect a number from your own carrier account and test with your 30 free test minutes.
                   </p>
                 )}
               </div>
@@ -660,7 +660,7 @@ export function RealCallModal({
                 <>
                   <h4 className="text-sm font-bold text-slate-900 dark:text-white">No phone number yet</h4>
                   <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md mx-auto">
-                    To test an incoming call, get a phone number under Phone Numbers (needs an active paid plan) and assign an agent to it. Callers to that number reach your agent.
+                    To test an incoming call, add a phone number under Phone Numbers and assign an agent to it. Callers to that number reach your agent. On the free plan, connect a number from your own carrier account and test with your 30 free test minutes.
                   </p>
                 </>
               )}

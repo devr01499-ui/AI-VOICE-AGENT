@@ -6,6 +6,7 @@ import { logger } from '../utils/logger';
 import { ADMIN_EMAIL } from '../config/constants';
 import { countActiveCalls, countGlobalActiveCalls, GLOBAL_TELEPHONY_CAP } from '../utils/concurrency';
 import { getCallableSecondsRemaining } from '../utils/balanceUtils';
+import { isFreePlanAccount } from './FreeTestMinutesService';
 import { getPlanConcurrency } from '../config/plans';
 import { PlatformConfigService, PLATFORM_PAUSE_PREFIX } from './PlatformConfigService';
 
@@ -465,6 +466,16 @@ export class BatchService {
       if (user.accountStatus === 'suspended' || user.accountStatus === 'restricted') {
         const reason = `Account ${user.accountStatus}: Outbound batch calling disabled.`;
         logger.warn(`BatchService: Batch ${batchId} paused: ${reason}`);
+        await releaseLock({ status: 'paused', statusReason: reason });
+        return;
+      }
+
+      // ── Batch-level validation: Plan ──
+      // Free test minutes (FreeTestMinutesService) are for single test calls, never campaigns; this
+      // also stops a campaign created before that rule from spending them.
+      if (!isAdmin && isFreePlanAccount(user)) {
+        const reason = 'Batch calling needs an active paid plan. Please buy a plan to run campaigns.';
+        logger.warn(`BatchService: Batch ${batchId} paused: free plan`);
         await releaseLock({ status: 'paused', statusReason: reason });
         return;
       }

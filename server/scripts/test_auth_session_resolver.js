@@ -193,6 +193,9 @@ async function main() {
       assert.strictEqual(restricted.json.code, 'ACCOUNT_RESTRICTED');
       // A member who bought a plan on their own account cannot lend it to an unpaid workspace.
       await prisma.user.update({ where: { id: owner.id }, data: { accountStatus: 'active', accountType: 'free', minutesRemainingSeconds: 0 } });
+      // The owner was a paying workspace, so its ledger holds a purchase: no free test minutes
+      // (FreeTestMinutesService grants them only to accounts that never bought a plan).
+      await prisma.minutesLedger.create({ data: { userId: owner.id, deltaSeconds: 600, reason: 'plan_purchase', actorType: 'system', balanceAfterSeconds: 600, idempotencyKey: `asr-pp-${owner.id}` } });
       await prisma.user.update({ where: { id: member.id }, data: { accountType: 'enterprise', minutesRemainingSeconds: 6000 } });
       const unpaid = await get(port, '/plan-gated', member.id);
       assert.strictEqual(unpaid.status, 403, 'the workspace has no plan');

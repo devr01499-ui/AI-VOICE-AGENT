@@ -2,6 +2,7 @@ import { Response, NextFunction } from 'express';
 import { AuthenticatedRequest } from './auth';
 import { prisma } from '../lib/prisma';
 import { ADMIN_EMAIL } from '../config/constants';
+import { ensureFreeTestGrant, isFreePlanAccount } from '../services/FreeTestMinutesService';
 
 /**
  * The account whose plan, minutes and status decide (resale sweep 2026-12-03). For a team member
@@ -192,7 +193,9 @@ export async function requireActivePlan(
       return;
     }
 
-    if (!isUserEntitled(user)) {
+    // The free test minutes (FreeTestMinutesService) are for trying agents only: an account on the
+    // free plan needs a bought plan here, as the message says (KYC checks cost money per check).
+    if (!isUserEntitled(user) || isFreePlanAccount(user)) {
       res.status(403).json({
         success: false,
         code: 'ACTIVE_PLAN_REQUIRED',
@@ -222,11 +225,13 @@ export async function requireCallingMinutes(
       return;
     }
 
-    const user = await workspaceOwnerOf(req, userId);
+    let user = await workspaceOwnerOf(req, userId);
     if (!user) {
       res.status(401).json({ success: false, error: 'User not found' });
       return;
     }
+    // A free account gets its free test minutes once, then reads its balance again.
+    if (await ensureFreeTestGrant(user)) user = (await prisma.user.findUnique({ where: { id: user.id } })) || user;
 
     if (user.accountStatus === 'suspended') {
       res.status(403).json({ success: false, code: 'ACCOUNT_SUSPENDED', error: `Account suspended: ${user.suspendedReason || 'Administrative hold'}` });
@@ -241,6 +246,11 @@ export async function requireCallingMinutes(
     const isAdmin = user.accountType === 'admin' || user.email === ADMIN_EMAIL;
     const remainingSeconds = getEffectiveRemainingSeconds(user);
 
+    if (!isAdmin && remainingSeconds <= 0 && isFreePlanAccount(user)) {
+      res.status(402).json({ success: false, code: 'FREE_TEST_MINUTES_USED', error: FREE_TEST_USED_MESSAGE });
+      return;
+    }
+
     if (!isAdmin && remainingSeconds <= 0) {
       res.status(402).json({
         success: false,
@@ -250,6 +260,70 @@ export async function requireCallingMinutes(
       return;
     }
 
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** Shown when a free account has used its free test minutes (desktop Run Test and calls share them). */
+export const FREE_TEST_USED_MESSAGE =
+  'Your 30 free test minutes are used up. Buy a plan to keep testing and calling.';
+
+/**
+ * Connecting a phone number from the customer's own carrier account: an active paid plan, OR an
+ * account on the free plan that still has free test minutes (owner request 2026-12-19: test calls on
+ * a connected number during the free test). Numbers Claritiy rents keep requirePaidPlan.
+ */
+export async function requirePaidPlanOrFreeTest(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const userId = req.effectiveWorkspaceId || req.userId || req.user?.id;
+    if (!userId) {
+      res.status(401).json({ success: false, error: 'Unauthorized: Missing user authentication context' });
+      return;
+    }
+    let user = await workspaceOwnerOf(req, userId);
+    if (!user) {
+      res.status(401).json({ success: false, error: 'User not found' });
+      return;
+    }
+    if (hasActivePaidPlan(user)) return next();
+    if (isFreePlanAccount(user) && user.accountStatus !== 'suspended') {
+      if (await ensureFreeTestGrant(user)) user = (await prisma.user.findUnique({ where: { id: user.id } })) || user;
+      if (getEffectiveRemainingSeconds(user) > 0) return next();
+      res.status(403).json({ success: false, code: 'FREE_TEST_MINUTES_USED', error: FREE_TEST_USED_MESSAGE });
+      return;
+    }
+    res.status(403).json({
+      success: false,
+      code: 'PAID_PLAN_REQUIRED',
+      error: 'A phone number needs an active paid plan. Please buy a plan first.',
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** Batch calling: an active paid plan. The free test minutes are for single test calls only. */
+export const BATCH_PAID_PLAN_MESSAGE =
+  'Batch calling needs an active paid plan. Your free test minutes are for single test calls. Please buy a plan to run campaigns.';
+
+export async function requirePaidPlanForBatch(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const userId = req.effectiveWorkspaceId || req.userId || req.user?.id;
+    if (!userId) {
+      res.status(401).json({ success: false, error: 'Unauthorized: Missing user authentication context' });
+      return;
+    }
+    const user = await workspaceOwnerOf(req, userId);
+    if (!user) {
+      res.status(401).json({ success: false, error: 'User not found' });
+      return;
+    }
+    if (!hasActivePaidPlan(user)) {
+      res.status(403).json({ success: false, code: 'PAID_PLAN_REQUIRED', error: BATCH_PAID_PLAN_MESSAGE });
+      return;
+    }
     next();
   } catch (err) {
     next(err);

@@ -10,6 +10,7 @@ export type MinutesLedgerReason =
   | 'call_usage'
   | 'refund'
   | 'opening_balance'
+  | 'free_test' // one-time free test minutes for a free account (FreeTestMinutesService)
   | 'adjustment';
 
 export type ActorType = 'system' | 'customer' | 'staff';
