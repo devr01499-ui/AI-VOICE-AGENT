@@ -28,4 +28,9 @@ test('analytics shows billed minutes and no made-up spend', async ({ page }) => 
   await expect(page.getByTestId('billed-minutes')).toHaveText('3', { timeout: 30_000 });
   await expect(page.getByText('Estimated Spend')).toHaveCount(0);
   await expect(page.getByText(/₹4\.00\/min/)).toHaveCount(0);
+  // U1 (docs/COMPETITOR_GAP_BOLNA.md): the page shows no sentiment chart (removed by the owner), so the
+  // header must not promise "AI sentiment analysis", nor "real-time telemetry" (it loads on demand).
+  await expect(page.getByText(/sentiment/i)).toHaveCount(0);
+  await expect(page.getByText(/real-time|telemetry/i)).toHaveCount(0);
+  await expect(page.getByText(/Call volume, completion rate, call length, billed minutes and call direction/)).toBeVisible();
 });

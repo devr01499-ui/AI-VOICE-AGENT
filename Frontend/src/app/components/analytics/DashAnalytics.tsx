@@ -93,7 +93,7 @@ export function DashAnalytics() {
             <BarChart3 className="w-5 h-5 text-indigo-600 dark:text-indigo-400" /> Operational Analytics & Trends
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Real-time telemetry, call volume trends, completion rates, and AI sentiment analysis.
+            Call volume, completion rate, call length, billed minutes and call direction for the period you choose.
           </p>
         </div>
 
@@ -144,7 +144,7 @@ export function DashAnalytics() {
       </div>
 
       {loading ? (
-        <div className="p-16 text-center text-xs text-slate-400">Loading real-time analytics data...</div>
+        <div className="p-16 text-center text-xs text-slate-400">Loading analytics…</div>
       ) : !summary || summary.totalCalls === 0 ? (
         <div className="p-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-center">
           <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto mb-3">
@@ -152,7 +152,7 @@ export function DashAnalytics() {
           </div>
           <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 mb-1">No Analytics Available</h4>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
-            No voice call telemetry recorded for the selected date range and filter. Run a call to generate metrics!
+            No calls in this period for this filter. Numbers appear here after your agents take or make calls.
           </p>
         </div>
       ) : (
@@ -169,7 +169,7 @@ export function DashAnalytics() {
               </p>
               <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
                 <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Last {dateRange} Days Telemetry</span>
+                <span>Last {dateRange} days</span>
               </div>
             </div>
 
@@ -197,8 +197,8 @@ export function DashAnalytics() {
               <p className="text-2xl font-bold font-mono text-slate-900 dark:text-slate-100">
                 {formatSeconds(summary.averageDurationSeconds)}
               </p>
-              <p className="text-[11px] text-slate-400 font-mono">
-                {summary.totalDurationMinutes} Total Mins Streamed
+              <p className="text-[11px] text-slate-400">
+                {summary.totalDurationMinutes} minutes of calls in total
               </p>
             </div>
 
@@ -210,7 +210,7 @@ export function DashAnalytics() {
               <p className="text-2xl font-bold font-mono text-slate-900 dark:text-slate-100" data-testid="billed-minutes">
                 {(summary.billedMinutes ?? 0).toLocaleString('en-IN')}
               </p>
-              <p className="text-[11px] text-slate-400 font-mono">Taken from your plan minutes (per started minute)</p>
+              <p className="text-[11px] text-slate-400">Taken from your plan minutes (per started minute)</p>
             </div>
           </div>
 
