@@ -366,6 +366,13 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
                         )}
                       </td>
                       <td className="px-4 py-3.5">
+                        {n.source === 'byoc' ? (
+                          // Own carrier account: the customer did KYC with that carrier; Claritiy KYC does not apply.
+                          <span className="text-[10px] px-2 py-0.5 rounded font-mono uppercase font-semibold inline-flex items-center gap-1 bg-zinc-100 text-zinc-600 border border-zinc-200" data-testid="number-kyc-own-carrier" title="KYC done with their own carrier account">
+                            <CheckCircle2 className="h-3 w-3" />
+                            <span>own carrier</span>
+                          </span>
+                        ) : (
                         <span
                           className={`text-[10px] px-2 py-0.5 rounded font-mono uppercase font-semibold inline-flex items-center gap-1 ${
                             n.kycStatus === 'verified'
@@ -380,6 +387,7 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
                           {n.kycStatus === 'failed' && <AlertCircle className="h-3 w-3" />}
                           <span>{n.kycStatus}</span>
                         </span>
+                        )}
                       </td>
                       <td className="px-4 py-3.5">
                         <button
@@ -593,7 +601,13 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
             </div>
           </div>
 
-          {/* KYC-Verified Users with No Phone Number */}
+          {/* KYC-Verified Users with No Phone Number. Only in the managed-number flow: with it off, a
+              customer cannot buy a Claritiy number, so this list has no action to take. */}
+          {alertsData.managedNumbers === false ? (
+            <p className="p-4 bg-slate-50 border border-slate-200 rounded-2xl text-[11px] text-slate-600" data-testid="kyc-no-number-hidden">
+              Claritiy-managed numbers are OFF: customers get numbers by connecting their own carrier account (KYC done with that carrier), so there is no "KYC verified, no number" list to act on.
+            </p>
+          ) : (
           <div className="bg-slate-100/60 border border-slate-200 rounded-2xl overflow-hidden shadow-xl">
             <div className="p-4 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-sm font-bold text-black flex items-center gap-2">
@@ -601,11 +615,6 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
                 <span>KYC-Verified Customers With No Phone Number (&gt;15 min) ({alertsData.verifiedUsersWithoutNumber.length})</span>
               </h2>
             </div>
-            {alertsData.managedNumbers === false && (
-              <p className="px-4 pt-3 text-[11px] text-slate-600">
-                Claritiy-managed numbers are OFF, so these customers cannot buy a Claritiy number: they get numbers by connecting their own carrier account. Only act if one of them asks for help.
-              </p>
-            )}
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs text-slate-700">
                 <thead className="bg-slate-50/40 text-[11px] uppercase tracking-wider text-slate-600 font-mono border-b border-slate-200">
@@ -651,6 +660,7 @@ export const NumbersList: React.FC<NumbersListProps> = ({ onSelectCustomer }) =>
               </table>
             </div>
           </div>
+          )}
         </div>
       )}
 

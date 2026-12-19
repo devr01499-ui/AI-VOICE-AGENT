@@ -17,7 +17,7 @@ import { PlatformConfigService } from '../services/PlatformConfigService';
 import { NotificationService, ANNOUNCEMENT_TYPE } from '../services/NotificationService';
 import { PAYMENT_REVIEW_TYPE, parseIssueMeta, closeIssuesForPayment, notifyCustomerOfRefund } from '../services/PaymentIssueService';
 import rateLimit from 'express-rate-limit';
-import { isPlatformAccount, kycSummary } from '../utils/kycStatus';
+import { isPlatformAccount, kycSummary, kycMattersWhere, kycMattersFor } from '../utils/kycStatus';
 import { CHATBOT_SOURCES, clampDays, getPriceList, savePriceList, usageByAccount, usageForAccount, usageOverview, validatePriceList } from '../services/usage/GeminiUsageReport';
 import { DEFAULT_SITE_CHAT_SETTINGS, SITE_CHAT_SETTING_KEY, SITE_CHAT_VOICES, getSiteChatSettings, saveSiteChatSettings } from '../services/siteChat/SiteChatSettings';
 import { dailyTotals as siteChatDailyTotals, voiceSlots as siteChatVoiceSlots } from '../services/siteChat/SiteChatQuota';
@@ -168,6 +168,9 @@ function sendServiceError(res: Response, err: any, fallback: string): void {
  */
 adminRouter.get('/me', requireStaff('customers:view'), async (req: StaffAuthenticatedRequest, res: Response): Promise<void> => {
   const staff = req.staff!;
+  // The console hides the KYC page when Claritiy KYC has no outcome for anyone (utils/kycStatus).
+  const managedSwitchOn = PlatformConfigService.getSwitches().managedNumbers;
+  const kycInUse = managedSwitchOn || (await prisma.user.count({ where: kycMattersWhere(false) as any }).catch(() => 1)) > 0;
   res.status(200).json({
     success: true,
     data: {
@@ -177,6 +180,8 @@ adminRouter.get('/me', requireStaff('customers:view'), async (req: StaffAuthenti
       role: staff.role,
       status: staff.status,
       permissions: getPermissionsForRole(staff.role),
+      managedNumbers: managedSwitchOn,
+      kycInUse,
     },
   });
 });
@@ -1042,13 +1047,19 @@ adminRouter.get('/customers/:id', requireStaff('customers:view'), async (req: St
       }),
     ]);
 
+    // Claritiy KYC only has an outcome for a Claritiy-managed number (or while that switch is on);
+    // a customer on their own carrier account did KYC with the carrier: never "calls blocked" here.
+    const kycNeeded = kycMattersFor(user, PlatformConfigService.getSwitches().managedNumbers);
+    const kyc = kycSummary(user.vobizSubAccount, isPlatformAccount(user));
     res.status(200).json({
       success: true,
       data: {
         ...user,
         kycDocuments,
         // The same KYC summary the customer's own KYC page shows (utils/kycStatus.kycSummary).
-        kyc: kycSummary(user.vobizSubAccount, isPlatformAccount(user)),
+        // "Calls blocked" only where it blocks something: a Claritiy-managed number in service.
+        kyc: { ...kyc, callsBlocked: kyc.callsBlocked && kycMattersFor(user, false) },
+        kycNeeded,
         adminProfile: adminProfile || null,
         stats: {
           callsCount,
@@ -3419,7 +3430,13 @@ adminRouter.get('/kyc', requireStaff('customers:view'), async (req: StaffAuthent
     sendValidation(res, [`status must be one of: ${Object.keys(KYC_FILTERS).join(', ')}; search up to 200 characters.`]);
     return;
   }
-  const where: any = { AND: [KYC_FILTERS[status]] };
+  // With "Claritiy-managed numbers" off, only customers who still have such a number are listed and
+  // counted: everyone else did KYC with their own carrier, so nothing here can change their calls.
+  const managedSwitchOn = PlatformConfigService.getSwitches().managedNumbers;
+  const matters = kycMattersWhere(managedSwitchOn);
+  const where: any = { AND: [KYC_FILTERS[status], matters] };
+  // The "calls blocked" list matches its count: only customers with a Claritiy-managed number in service.
+  if (status === 'blocked') where.AND.push(kycMattersWhere(false));
   if (q) {
     where.AND.push({ OR: [{ email: { contains: q, mode: 'insensitive' } }, { fullName: { contains: q, mode: 'insensitive' } }, { id: { equals: q } }] });
   }
@@ -3440,24 +3457,30 @@ adminRouter.get('/kyc', requireStaff('customers:view'), async (req: StaffAuthent
           vobizSubAccount: { select: KYC_SELECT },
           plivoCompliance: { select: { status: true, businessName: true, rejectionReason: true, updatedAt: true } },
           kycDocuments: { select: { documentType: true, status: true, failureReason: true, updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 10 },
-          phoneNumbers: { select: { status: true, kycStatus: true } },
+          phoneNumbers: { select: { status: true, kycStatus: true, source: true } },
           carrierConnections: { select: { provider: true, status: true }, orderBy: { createdAt: 'desc' }, take: 1 },
         },
       }),
-      prisma.vobizSubAccount.groupBy({ by: ['kycStatus'], _count: { _all: true } }),
-      prisma.vobizSubAccount.count({ where: { kycCallsBlocked: true } }),
-      prisma.user.count({ where: KYC_FILTERS.not_started }),
+      prisma.vobizSubAccount.groupBy({ by: ['kycStatus'], where: { user: matters as any }, _count: { _all: true } }),
+      // "Calls blocked" only where a Claritiy-managed number can actually be blocked by it.
+      prisma.user.count({ where: { AND: [KYC_FILTERS.blocked, kycMattersWhere(false)] } as any }),
+      prisma.user.count({ where: { AND: [KYC_FILTERS.not_started, matters] } as any }),
     ]);
     res.status(200).json({
       success: true,
-      data: users.map((u) => ({
+      data: users.map((u) => {
+        const kycNeeded = kycMattersFor(u, managedSwitchOn);
+        const carrierKyc = u.vobizSubAccount || isPlatformAccount(u) ? kycSummary(u.vobizSubAccount, isPlatformAccount(u)) : null;
+        return {
         id: u.id,
         email: u.email,
         fullName: u.fullName,
         accountType: u.accountType,
         planExpiresAt: u.planExpiresAt,
-        // The same reader the customer's KYC page uses (utils/kycStatus.kycSummary).
-        carrierKyc: u.vobizSubAccount || isPlatformAccount(u) ? kycSummary(u.vobizSubAccount, isPlatformAccount(u)) : null,
+        kycNeeded,
+        // The same reader the customer's KYC page uses (utils/kycStatus.kycSummary). "Calls blocked"
+        // only where it can block anything (a Claritiy-managed number in service).
+        carrierKyc: carrierKyc ? { ...carrierKyc, callsBlocked: carrierKyc.callsBlocked && kycMattersFor(u, false) } : null,
         businessKyc: u.plivoCompliance,
         documents: u.kycDocuments,
         // Deleted numbers waiting for the carrier (release_pending) no longer count.
@@ -3465,7 +3488,8 @@ adminRouter.get('/kyc', requireStaff('customers:view'), async (req: StaffAuthent
         numbersTotal: u.phoneNumbers.filter((n) => n.status !== 'release_pending').length,
         // On their own carrier account the customer did KYC with that carrier, not with Claritiy.
         ownCarrier: u.carrierConnections[0] ? { provider: u.carrierConnections[0].provider, status: u.carrierConnections[0].status } : null,
-      })),
+        };
+      }),
       summary: {
         byStatus: Object.fromEntries(byStatus.map((g) => [g.kycStatus, g._count._all])),
         callsBlocked: blocked,

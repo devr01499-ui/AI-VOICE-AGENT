@@ -105,7 +105,7 @@ export const KycList: React.FC<{ onSelectCustomer?: (id: string) => void }> = ({
         <p className="text-xs text-zinc-600 mt-1">The carrier verifies each customer's own KYC; the server picks up results every 5 minutes (and instantly when the carrier notifies us). Approval cannot be given by hand here. "Re-check now" asks the carrier at once.</p>
         {summary?.managedNumbers === false && (
           <p className="mt-2 p-3 bg-zinc-50 border border-zinc-200 rounded-xl text-[11px] text-zinc-700" data-testid="kyc-managed-off-note">
-            Claritiy-managed numbers are OFF (Control Panel): new customers connect their own carrier account and do KYC with that carrier, so it does not appear here. This page tracks KYC for Claritiy-managed numbers (customers who started before, or if the switch is turned on again).
+            Claritiy-managed numbers are OFF (Control Panel): customers connect their own carrier account and did KYC with that carrier, so Claritiy KYC cannot block their calls and they are not listed here. This page only lists customers who still have a Claritiy-managed number in service; "Calls blocked" counts only them.
           </p>
         )}
       </div>

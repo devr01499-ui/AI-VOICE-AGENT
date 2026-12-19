@@ -154,15 +154,28 @@ const AUTH_ID = `MA_BYOCTEST${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
     const r = await call(kycList, { staff: OWNER, query: { status: 'not_started', q: `admnum-${a.slice(0, 8)}` } });
     assert.strictEqual(r.statusCode, 200, JSON.stringify(r.body));
     assert.strictEqual(r.body.data.length, 0, 'an own-carrier customer did KYC with their carrier');
-    const plain = await newUser();
-    const r2 = await call(kycList, { staff: OWNER, query: { status: 'not_started', q: `admnum-${plain.slice(0, 8)}` } });
-    assert.strictEqual(r2.body.data.length, 1, 'a paying customer with no carrier account and no KYC is listed');
-    assert.strictEqual(r2.body.data[0].ownCarrier, null);
     await prisma.kycDocument.create({ data: { userId: a, documentType: 'pan', status: 'pending' } });
-    const r3 = await call(kycList, { staff: OWNER, query: { status: 'all', q: `admnum-${a.slice(0, 8)}` } });
-    assert.strictEqual(r3.statusCode, 200, JSON.stringify(r3.body));
-    assert.strictEqual(r3.body.data.length, 1);
-    assert.deepStrictEqual(r3.body.data[0].ownCarrier, { provider: 'vobiz', status: 'active' });
+    // Managed-number switch off (the default): Claritiy KYC has no outcome for this customer, so even
+    // old KYC documents do not put them on the KYC page (test_admin_kyc_relevance.js).
+    const r0 = await call(kycList, { staff: OWNER, query: { status: 'all', q: `admnum-${a.slice(0, 8)}` } });
+    assert.strictEqual(r0.body.data.length, 0, 'switch off: own-carrier customer is not a KYC case');
+    // Managed-number switch on: the managed flow's KYC page lists them, marked as own carrier.
+    const { PlatformConfigService } = require('../dist/services/PlatformConfigService');
+    PlatformConfigService.overrideSwitchesForTests({ managedNumbers: true });
+    try {
+      const plain = await newUser();
+      const r2 = await call(kycList, { staff: OWNER, query: { status: 'not_started', q: `admnum-${plain.slice(0, 8)}` } });
+      assert.strictEqual(r2.body.data.length, 1, 'a paying customer with no carrier account and no KYC is listed');
+      assert.strictEqual(r2.body.data[0].ownCarrier, null);
+      const again = await call(kycList, { staff: OWNER, query: { status: 'not_started', q: `admnum-${a.slice(0, 8)}` } });
+      assert.strictEqual(again.body.data.length, 0, 'switch on: an own-carrier customer is still not "not started"');
+      const r3 = await call(kycList, { staff: OWNER, query: { status: 'all', q: `admnum-${a.slice(0, 8)}` } });
+      assert.strictEqual(r3.statusCode, 200, JSON.stringify(r3.body));
+      assert.strictEqual(r3.body.data.length, 1);
+      assert.deepStrictEqual(r3.body.data[0].ownCarrier, { provider: 'vobiz', status: 'active' });
+    } finally {
+      PlatformConfigService.overrideSwitchesForTests({ managedNumbers: false });
+    }
     assert.strictEqual(typeof r.body.summary.managedNumbers, 'boolean');
   });
 

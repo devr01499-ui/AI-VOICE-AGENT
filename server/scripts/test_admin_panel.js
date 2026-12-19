@@ -510,10 +510,18 @@ async function main() {
 
   await test('A16 KYC page: filters by carrier status; re-check asks the carrier, tells the customer once on a real change, never approves by itself', async () => {
     const { VobizSubAccountService } = require('../dist/services/VobizSubAccountService');
+    // Claritiy KYC only has an outcome in the managed-number flow (admin switch; off by default since
+    // 2026-12-18). With it off, customers on their own carrier account are not KYC cases at all
+    // (covered by test_admin_kyc_relevance.js).
+    const { PlatformConfigService } = require('../dist/services/PlatformConfigService');
+    const managedBefore = PlatformConfigService.getSwitches().managedNumbers;
+    PlatformConfigService.overrideSwitchesForTests({ managedNumbers: true });
     const pendingUser = await newUser({ accountType: 'developer' });
     const notStarted = await newUser({ accountType: 'developer' });
     await prisma.vobizSubAccount.create({ data: { userId: pendingUser, authId: `SA_KYCT${crypto.randomBytes(4).toString('hex').toUpperCase()}`, authToken: 'x', kycMode: 'customer_use', kycStatus: 'pending', kycCallsBlocked: true } });
     const list = (status) => call(h('get', '/kyc'), { query: { status, limit: '100' }, staff: OWNER });
+    // "Calls blocked" is shown only where it blocks something: a Claritiy-managed number in service.
+    await prisma.phoneNumber.create({ data: { phoneNumber: `+9180${String(Math.floor(10000000 + Math.random() * 89999999))}`, userId: pendingUser, countryCode: 'IN', telephonyProvider: 'vobiz', status: 'active', kycStatus: 'pending', currency: 'INR' } });
     const pend = await list('pending');
     assert.strictEqual(pend.statusCode, 200, JSON.stringify(pend.body));
     assert.ok(pend.body.data.some((u) => u.id === pendingUser && u.carrierKyc.status === 'pending' && u.carrierKyc.callsBlocked));
@@ -563,6 +571,8 @@ async function main() {
       Object.defineProperty(proto, 'isMock', mockGetter);
       await prisma.vobizSubAccount.deleteMany({ where: { userId: pendingUser } });
       await prisma.systemAlert.deleteMany({ where: { userId: pendingUser } });
+      await prisma.phoneNumber.deleteMany({ where: { userId: pendingUser } });
+      PlatformConfigService.overrideSwitchesForTests({ managedNumbers: managedBefore });
     }
   });
 
