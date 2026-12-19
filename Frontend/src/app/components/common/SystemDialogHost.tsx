@@ -26,7 +26,7 @@ const TONE: Record<DialogTone, { icon: typeof Info; ring: string; iconColor: str
 };
 
 const BUTTON = {
-  primary: 'bg-emerald-600 hover:bg-emerald-700 text-white',
+  primary: 'bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] text-white',
   danger: 'bg-rose-600 hover:bg-rose-700 text-white',
   secondary: 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200',
 };

@@ -656,7 +656,7 @@ export function KycComplianceSettings({ onStatusChange }: { onStatusChange?: (st
                 type="button"
                 onClick={handleContinueHosted}
                 disabled={initiatingHosted}
-                className="shrink-0 py-2.5 px-4 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-60"
+                className="shrink-0 py-2.5 px-4 rounded-xl text-xs font-bold bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] text-white transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-60"
               >
                 {initiatingHosted ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <ExternalLink className="w-3.5 h-3.5" />}
                 Start secure verification
@@ -878,7 +878,7 @@ export function KycComplianceSettings({ onStatusChange }: { onStatusChange?: (st
                 <button
                   type="submit"
                   disabled={submittingPan}
-                  className="w-full py-2.5 px-4 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+                  className="w-full py-2.5 px-4 rounded-xl font-bold text-white bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs"
                 >
                   {submittingPan ? (
                     <>
@@ -998,7 +998,7 @@ export function KycComplianceSettings({ onStatusChange }: { onStatusChange?: (st
                 <button
                   type="submit"
                   disabled={submittingGst}
-                  className="w-full py-2.5 px-4 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+                  className="w-full py-2.5 px-4 rounded-xl font-bold text-white bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs"
                 >
                   {submittingGst ? (
                     <>
@@ -1112,7 +1112,7 @@ export function KycComplianceSettings({ onStatusChange }: { onStatusChange?: (st
                       type="button"
                       onClick={() => handleVerifyDigiLocker()}
                       disabled={verifyingDigiLocker}
-                      className="w-full py-2 px-3 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 transition-all flex items-center justify-center gap-1.5 cursor-pointer text-xs"
+                      className="w-full py-2 px-3 rounded-xl font-bold text-white bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] disabled:opacity-50 transition-all flex items-center justify-center gap-1.5 cursor-pointer text-xs"
                     >
                       {verifyingDigiLocker ? (
                         <>

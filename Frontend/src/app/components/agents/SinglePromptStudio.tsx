@@ -1853,7 +1853,7 @@ export default function SinglePromptStudio({
           <button
             onClick={handlePublish}
             disabled={isPublishing || isSaving}
-            className="px-5 py-1.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition-all disabled:opacity-50 flex items-center gap-1.5"
+            className="px-5 py-1.5 text-xs font-bold text-white bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] rounded-lg shadow-sm transition-all disabled:opacity-50 flex items-center gap-1.5"
           >
             {isPublishing ? 'Publishing...' : 'Publish'}
           </button>
@@ -2636,7 +2636,7 @@ export default function SinglePromptStudio({
                   type="button"
                   onClick={handleSaveSchedulingRule}
                   disabled={isSavingScheduling}
-                  className="w-full py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
+                  className="w-full py-1.5 bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] text-white rounded-lg text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
                 >
                   {isSavingScheduling ? 'Saving…' : 'Save Scheduling Rules'}
                 </button>
@@ -3732,7 +3732,7 @@ export default function SinglePromptStudio({
                   />
                   <button
                     onClick={handleSendLlmTest}
-                    className="p-2 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700"
+                    className="p-2 bg-[var(--cv-primary)] text-white rounded-xl hover:bg-[var(--cv-primary-hover)]"
                   >
                     <Send className="w-4 h-4" />
                   </button>
@@ -3941,7 +3941,7 @@ export default function SinglePromptStudio({
             type="button"
             onClick={handlePublish}
             disabled={isPublishing || isSaving}
-            className="px-4 py-1.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm disabled:opacity-50"
+            className="px-4 py-1.5 text-xs font-bold text-white bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] rounded-lg shadow-sm disabled:opacity-50"
           >
             {isPublishing ? 'Publishing...' : 'Publish'}
           </button>
@@ -4153,7 +4153,7 @@ export default function SinglePromptStudio({
               <button
                 type="button"
                 onClick={handleSaveFunction}
-                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-semibold shadow-sm transition-colors flex items-center gap-1.5"
+                className="px-4 py-2 bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] text-white rounded-xl font-semibold shadow-sm transition-colors flex items-center gap-1.5"
               >
                 <Check className="w-4 h-4" /> Save Function
               </button>
@@ -4447,7 +4447,7 @@ export default function SinglePromptStudio({
                         type="button"
                         onClick={handleEnhancePrompt}
                         disabled={isEnhancing}
-                        className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="w-full py-2.5 px-4 bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] text-white rounded-xl font-bold flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         {isEnhancing ? (
                           <>
@@ -4543,7 +4543,7 @@ export default function SinglePromptStudio({
                               setEnhanceResult(null);
                               setIsCoachModalOpen(false);
                             }}
-                            className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold flex items-center gap-1.5 shadow-sm transition-all"
+                            className="px-5 py-2 bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] text-white rounded-xl font-bold flex items-center gap-1.5 shadow-sm transition-all"
                           >
                             <Check className="w-4 h-4" /> Use enhanced prompt
                           </button>
@@ -4659,7 +4659,7 @@ export default function SinglePromptStudio({
                       type="button"
                       onClick={handleGenerateFromCoach}
                       disabled={isGeneratingCoach || !isFormValid}
-                      className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="w-full py-2.5 px-4 bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] text-white rounded-xl font-bold flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {isGeneratingCoach ? (
                         <>
@@ -4715,7 +4715,7 @@ export default function SinglePromptStudio({
                             setLastSavedAt(null); // Mark unsaved
                             setIsCoachModalOpen(false);
                           }}
-                          className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold flex items-center gap-1.5 shadow-sm transition-all"
+                          className="px-5 py-2 bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] text-white rounded-xl font-bold flex items-center gap-1.5 shadow-sm transition-all"
                         >
                           <Check className="w-4 h-4" /> Use this prompt
                         </button>

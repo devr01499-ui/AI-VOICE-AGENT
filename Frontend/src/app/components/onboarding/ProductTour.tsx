@@ -215,7 +215,7 @@ export function ProductTour({ open, userId, onClose, onOpenSidebar }: {
           <button
             ref={nextRef}
             onClick={() => (last ? finish() : setIndex(index + 1))}
-            className="inline-flex items-center gap-1 px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700"
+            className="inline-flex items-center gap-1 px-4 py-2 rounded-xl text-xs font-bold bg-[var(--cv-primary)] text-white hover:bg-[var(--cv-primary-hover)]"
           >
             {last ? "Start building" : index === 0 ? "Show me" : "Next"} {!last && <ArrowRight className="w-3.5 h-3.5" />}
           </button>

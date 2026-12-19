@@ -219,7 +219,7 @@ export function DashCallingConfig({ onNavigateToKyc }: { onNavigateToKyc?: () =>
                         fromNumber: item.phoneNumber, 
                         agentId: item.assignedAgentId || item.inboundAgentId || undefined 
                       })}
-                      className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-xl bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] active:scale-95 text-white text-xs font-bold shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
                     >
                       <PhoneCall className="w-3.5 h-3.5" />
                       <span>Test Call</span>

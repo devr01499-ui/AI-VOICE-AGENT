@@ -7,7 +7,11 @@
   --nm-accent-secondary: #10b981; /* vibrant green */
   --nm-accent-glow: rgba(249, 115, 22, 0.4);
   --nm-accent-secondary-glow: rgba(16, 185, 129, 0.4);
-  
+  /* U3: the ONE colour for every main action button and the active menu item in the dashboard.
+     Brand orange, dark enough for white text (5.2:1, WCAG AA); #f97316 gives only 2.8:1. */
+  --cv-primary: #c2410c;
+  --cv-primary-hover: #9a3412;
+
   /* High contrast state colors */
   --nm-error: #ef4444; 
   --nm-warning: #f59e0b; 

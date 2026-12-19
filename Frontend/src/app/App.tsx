@@ -210,10 +210,9 @@ function DSelect({ className="", children, ...p }: React.SelectHTMLAttributes<HT
 }
 function DBtn({ children, variant="primary", size="md", onClick, disabled, className="", title }: { children:React.ReactNode; variant?:"primary"|"secondary"|"ghost"|"danger"; size?:"sm"|"md"; onClick?:(e: React.MouseEvent<HTMLButtonElement>)=>void; disabled?:boolean; className?:string; title?:string }) {
   const s = size==="sm" ? "text-xs px-4 py-2" : "text-sm px-6 py-3";
-  // Primary = the theme's black with WHITE text. (After the black rebrand both --mint-primary and
-  // --forest-deep are #121212, so the old "text-forest-deep" made every primary button's label
-  // black on black — invisible until hovered.)
-  const v = { primary:"bg-mint-primary text-white shadow-level-1 hover:bg-[#2A2825] hover:-translate-y-0.5 hover:shadow-level-2", secondary:"border border-border-soft text-ink hover:bg-cream-bg shadow-sm", ghost:"text-ink-muted hover:text-ink hover:bg-cream-bg", danger:"bg-error text-surface-white hover:bg-red-400" }[variant];
+  // Primary = the dashboard's one main-button colour (U3: --cv-primary, styles/neumorphism.css) with
+  // WHITE text. (Never text-forest-deep: that once made every primary label black on black.)
+  const v = { primary:"bg-[var(--cv-primary)] text-white shadow-level-1 hover:bg-[var(--cv-primary-hover)] hover:-translate-y-0.5 hover:shadow-level-2", secondary:"border border-border-soft text-ink hover:bg-cream-bg shadow-sm", ghost:"text-ink-muted hover:text-ink hover:bg-cream-bg", danger:"bg-error text-surface-white hover:bg-red-400" }[variant];
   return <button onClick={onClick} disabled={disabled} title={title} className={`inline-flex items-center justify-center gap-2 font-semibold rounded-pill transition-all active:translate-y-0 disabled:opacity-50 disabled:shadow-none ${s} ${v} ${className}`} style={{fontFamily:"'Plus Jakarta Sans',sans-serif"}}>{children}</button>;
 }
 function DField({ label, children, hint }: { label:string; children:React.ReactNode; hint?:string }) {
@@ -1659,7 +1658,7 @@ function DashAgents({ session, profile, setApiAgents, setStudioAgent, setSingleP
                   }
                 }
               }}
-              className="px-5 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition-colors"
+              className="px-5 py-2 text-xs font-bold text-white bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] rounded-lg shadow-sm transition-colors"
             >
               {selectedTemplate ? 'Use this template' : 'Create agent'}
             </button>
@@ -1743,7 +1742,7 @@ function DashAgents({ session, profile, setApiAgents, setStudioAgent, setSingleP
             {/* Direct Create an Agent Button */}
             <button
               onClick={() => setView("create")}
-              className="px-4 py-1.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm flex items-center gap-1.5 transition-colors"
+              className="px-4 py-1.5 text-xs font-bold text-white bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] rounded-lg shadow-sm flex items-center gap-1.5 transition-colors"
             >
               <Plus className="w-3.5 h-3.5" /> Create an Agent
             </button>
@@ -5836,7 +5835,7 @@ function DashboardPage({ session }: { session: Session }) {
                       onClick={() => handleNavClick(item.id as DashSection)}
                       title={!sidebarOpen ? item.label : undefined}
                       className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all mb-1 ${
-                        active ? "nm-pressed text-[var(--nm-accent)] font-bold" : "hover:nm-raised text-[var(--nm-text)]"
+                        active ? "nm-pressed text-[var(--cv-primary)] font-bold" : "hover:nm-raised text-[var(--nm-text)]"
                       }`}
                       style={{ fontFamily: "'Outfit', sans-serif" }}
                     >

@@ -249,7 +249,7 @@ export function DashContacts() {
           </button>
           <button
             onClick={openAddModal}
-            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition-colors flex items-center gap-1.5"
+            className="px-4 py-2 bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] text-white text-xs font-bold rounded-xl shadow-sm transition-colors flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" /> Add Contact
           </button>
@@ -271,7 +271,7 @@ export function DashContacts() {
             </p>
             <button
               onClick={openAddModal}
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm inline-flex items-center gap-1.5"
+              className="px-4 py-2 bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] text-white text-xs font-bold rounded-xl shadow-sm inline-flex items-center gap-1.5"
             >
               <Plus className="w-4 h-4" /> Add First Contact
             </button>
@@ -460,7 +460,7 @@ export function DashContacts() {
               <button
                 onClick={handleSaveContact}
                 disabled={submitting}
-                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-semibold shadow-sm transition-colors flex items-center gap-1.5"
+                className="px-4 py-2 bg-[var(--cv-primary)] hover:bg-[var(--cv-primary-hover)] text-white rounded-xl font-semibold shadow-sm transition-colors flex items-center gap-1.5"
               >
                 <Check className="w-4 h-4" /> {submitting ? 'Saving...' : 'Save Contact'}
               </button>
