@@ -56,7 +56,6 @@ const SHOTS = [
   { name: 'integrations', section: 'integrations' },
   { name: 'billing', section: 'billing' },
   { name: 'settings', section: 'settings' },
-  { name: 'settings-kyc', section: 'settings', action: clickText('KYC & Compliance') },
   { name: 'settings-api-keys', section: 'settings', action: clickText('API & Keys') },
   { name: 'settings-team', section: 'settings', action: async (page) => { await page.getByText(/^Team/).first().click(); } },
 ];

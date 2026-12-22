@@ -3,7 +3,7 @@
 // Do not edit by hand: change the website text, then run `node scripts/gen_site_knowledge.js` in server/.
 import type { SiteKnowledgeChunk } from '../services/siteChat/types';
 
-export const SITE_KNOWLEDGE_VERSION = 'bbf4dc339da0c358';
+export const SITE_KNOWLEDGE_VERSION = '75aadd333fb58b6d';
 
 export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
  {
@@ -148,13 +148,13 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
   "id": "guide-quickstart",
   "title": "Your first live AI call in seven steps",
   "url": "/guide",
-  "text": "Your first live AI call in seven steps Most people get from sign-up to a working test call in under an hour. Here is the short version; each step links to the detailed section below. Create your free account Sign up with your email or with Google. We ask for your name, work email and an Indian mobile number, and we send a link to confirm your email. agents Create an agent Open Agents and click Create an Agent. Start from one of 17 ready templates (clinic receptionist, COD confirmation, EMI reminder and more) or from a blank page. agents Write and test the prompt Describe how the agent should behave in plain words. Chat with it in Test LLM straight away; once you have a plan, Prompt Coach can tighten the prompt and Test Lab can run practice callers against it. agent-editor Give it your business knowledge Upload your FAQ, price list or policies in Knowledge Base and link them to the agent, so it answers from your documents instead of guessing. knowledge-base Choose a plan and connect your number Buy a plan in Billing ({lowestPlan}). Then open Phone Numbers, connect your carrier account (its KYC and number rental happen on the carrier side) and choose the +91 number to use. phone-numbers Connect the number to your agent In Calling Config, choose which agent answers inbound calls and which one places outbound calls, then press Test Call. calling-config Watch the results"
+  "text": "Your first live AI call in seven steps Most people get from sign-up to a working test call in under an hour. Here is the short version; each step links to the detailed section below. Create your free account Sign up with Google in one click, or with your email, name and mobile number (we send a link to confirm your email). Each mobile number can belong to one account only. agents Create an agent Open Agents and click Create an Agent. Start from one of 17 ready templates (clinic receptionist, COD confirmation, EMI reminder and more) or from a blank page. agents Write and test the prompt Describe how the agent should behave in plain words. Chat with it in Test LLM straight away, and talk to it with Run Test: the free plan includes 30 free test minutes. Once you have a plan, Prompt Coach can tighten the prompt and Test Lab can run practice callers against it. agent-editor Give it your business knowledge Upload your FAQ, price list or policies in Knowledge Base and link them to the agent, so it answers from your documents instead of guessing. knowledge-base Connect your number and choose a plan Open Phone Numbers, pick one of the two supported carriers, and connect your own account with that carrier. You do the KYC and rent the +91 number there. Then choose the number to use. Your free test minutes cover test calls on it. For real campaigns, buy a plan in Billing ({lowestPlan})."
  },
  {
   "id": "guide-quickstart#2",
   "title": "Your first live AI call in seven steps",
   "url": "/guide",
-  "text": "Every call lands in Call History with its transcript. Call Reports labels the outcome, and Analytics shows the trend. call-history"
+  "text": "phone-numbers Connect the number to your agent In Calling Config, choose which agent answers inbound calls and which one places outbound calls, then press Test Call. calling-config Watch the results Every call lands in Call History with its transcript. Call Reports labels the outcome, and Analytics shows the trend. call-history"
  },
  {
   "id": "guide-agents",
@@ -166,13 +166,19 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
   "id": "guide-agent-editor",
   "title": "Agent editor: instructions, voice, settings and testing",
   "url": "/guide",
-  "text": "Agent editor: instructions, voice, settings and testing Agents → Edit Studio The editor is where an agent becomes yours. The left side holds the instructions, the middle column holds every setting, and the right side lets you test without placing a real call. Pick a voice (30 voices, male and female) and a language: one of 7 Indian languages, or automatic detection so the agent replies in the caller's language, including Hinglish. Choose Inbound Call or Outbound Call, and decide who speaks first under Welcome message and call turn mode. Write the instructions in the large text box: who the agent is, what it must achieve, what it must never say, and when to end the call. Agent Handbook adds ready-made rules for common situations. Open the settings on the right as you need them: Functions (call your own APIs during a call), Knowledge Base, Scheduling and Calendar, Intelligence and Response Style, Speech Settings, Realtime Transcription, Call Settings (including recording with a spoken notice), Post-Call Data Extraction, Security and Fallback, Webhook Settings and MCPs. Test it. Test LLM is a text chat with the agent and works on every account. Test Audio lets you talk to it from your browser. Test Lab plays several practice callers against the agent and shows where it went wrong. Click Save to keep your changes, or Publish to make the agent live for calls."
+  "text": "Agent editor: instructions, voice, settings and testing Agents → Edit Studio The editor is where an agent becomes yours. The left side holds the instructions, the middle column holds every setting, and the right side lets you test without placing a real call. Pick a voice (30 voices, male and female) and a language: one of 7 Indian languages, or automatic detection so the agent replies in the caller's language, including Hinglish. Choose Inbound Call or Outbound Call, and decide who speaks first under Welcome message and call turn mode. Write the instructions in the large text box: who the agent is, what it must achieve, what it must never say, and when to end the call. Agent Handbook adds ready-made rules for common situations. Open the settings on the right as you need them: Functions (call your own APIs during a call), Knowledge Base, Scheduling and Calendar, Intelligence and Response Style, Speech Settings, Realtime Transcription, Call Settings (including recording with a spoken notice), Post-Call Data Extraction, Security and Fallback, Webhook Settings and MCPs."
  },
  {
   "id": "guide-agent-editor#2",
   "title": "Agent editor: instructions, voice, settings and testing",
   "url": "/guide",
-  "text": "Prompt Coach rewrites your instructions into a clearer structure (role, goal, rules, call flow) and shows exactly what it changed. You decide whether to keep it. Keep instructions short and specific. \"Never quote a price that is not in the knowledge base\" works better than \"be accurate\". Webhook Settings sends each finished call (outcome, extracted fields, transcript) to your own system. Every webhook is signed with an X-Claritiy-Signature header so you can check it came from us. Functions can also hand the call over: Transfer Call to a Person (your team's number), Transfer to Another Agent (for example a billing specialist), and Send WhatsApp Message (an approved template, only after the caller agrees). Describe when each should be used."
+  "text": "Test it. Test LLM is a text chat with the agent and works on every account. In Test Audio, press Run Test to talk to it from your browser. On the free plan this uses your 30 free test minutes, which also cover test calls on a number you connect. Test Lab plays several practice callers against the agent and shows where it went wrong. Use the bar at the bottom of the editor. It shows Saved a few minutes ago, or Unsaved changes, so you always know where you stand. Click Save to keep your changes, Publish to make the agent live for calls, or Call me to save and ring your own phone with this agent. Prompt Coach rewrites your instructions into a clearer structure (role, goal, rules, call flow) and shows exactly what it changed. You decide whether to keep it. Keep instructions short and specific. \"Never quote a price that is not in the knowledge base\" works better than \"be accurate\". Each closed settings section shows a one-line summary of how it is set, so you can check an agent without opening everything. Webhook Settings sends each finished call (outcome, extracted fields, transcript) to your own system. Every webhook is signed with an X-Claritiy-Signature header so you can check it came from us. Webhooks and MCPs work on paid plans."
+ },
+ {
+  "id": "guide-agent-editor#3",
+  "title": "Agent editor: instructions, voice, settings and testing",
+  "url": "/guide",
+  "text": "Functions can also hand the call over: Transfer Call to a Person (your team's number), Transfer to Another Agent (for example a billing specialist), and Send WhatsApp Message (an approved template, only after the caller agrees). Describe when each should be used."
  },
  {
   "id": "guide-transfers-whatsapp",
@@ -194,9 +200,15 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
  },
  {
   "id": "guide-phone-numbers",
-  "title": "Phone Numbers: connect your carrier account and +91 number",
+  "title": "Phone Numbers: connect your own carrier account and +91 number",
   "url": "/guide",
-  "text": "Phone Numbers: connect your carrier account and +91 number Sidebar → Deploy → Phone Numbers Your +91 number lives on your own carrier account. Indian telecom rules require identity verification before a business number can make calls, so the carrier checks your KYC before it gives you a number. Buy a plan in Billing. Open an account with the supported carrier named on the Phone Numbers page, finish its online KYC, add balance and rent a +91 number there. In the carrier's console, copy the Auth ID and Auth Token, then paste them in Phone Numbers and click Connect. Pick the number from the list, choose the agent that answers it and click Use this number. You can change agents later in Calling Config. Your carrier bills call charges and number rental from its own balance. Keep it topped up: the dashboard warns you when it runs low. A plan lasts {validity} days, or until its minutes run out. Your number stays on your carrier account either way; we never release it."
+  "text": "Phone Numbers: connect your own carrier account and +91 number Sidebar → Deploy → Phone Numbers You use your own number from your own carrier account. You keep the number and its KYC, and Claritiy answers and places calls on it with your AI agents. Indian telecom rules require identity verification before a business number can make calls, so the carrier checks your KYC before it rents you a number. Claritiy does not collect KYC documents. Open Phone Numbers and, under Connect your phone number, choose your carrier. There are two: an Indian carrier billed in rupees, and an international carrier billed in US dollars. The four setup steps on the page change to match the carrier you pick. Click the link to open the carrier's site and create your account there, as an individual or a company. Finish its online KYC. For the Indian carrier, individuals need Aadhaar and PAN, and companies need PAN and GST. In the carrier's console, add balance and rent a +91 number with voice turned on. Copy the Auth ID and Auth Token from the carrier's console, paste them in the keys form below the steps and click Connect account. Claritiy checks the keys with the carrier before saving, and stores the token encrypted. Tip: create a sub-account at the carrier and use its keys, so Claritiy sees only that sub-account."
+ },
+ {
+  "id": "guide-phone-numbers#2",
+  "title": "Phone Numbers: connect your own carrier account and +91 number",
+  "url": "/guide",
+  "text": "Under Numbers on your account, choose the agent for your number and click Use this number. If a new number does not show yet, click Refresh. You can change agents later in Calling Config. Your plan includes one phone number. To switch numbers, click Stop using on the current one first. It stays yours on your carrier account; Claritiy simply stops answering and calling from it, and it does not come back in your list. Your carrier bills call charges and number rental from its own balance, and the dashboard shows that balance. Keep it topped up: you see a warning when it runs low, because calls stop when it runs out. If you change your Auth Token at the carrier, the account shows Needs new keys and calls pause. Click Update token and paste the new one. Disconnect removes the saved keys; your numbers and balance stay with the carrier. One carrier account can be connected to one Claritiy workspace only, and each workspace connects one carrier account at a time. Your free test minutes cover test calls on the number. Campaigns need a plan, which lasts {validity} days or until its minutes run out. Your number stays on your carrier account either way; we never release it."
  },
  {
   "id": "guide-calling-config",
@@ -214,7 +226,13 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
   "id": "guide-call-history",
   "title": "Call History: every call, transcript and recording",
   "url": "/guide",
-  "text": "Call History: every call, transcript and recording Sidebar → Data → Call History Call History lists every inbound and outbound call with its direction, contact, agent, duration, status and end reason. Use the search box and the filters (direction, status, agent, time range) to find calls. Click Transcript to read the conversation, with the date, duration, billed minutes and sentiment at the top. If recording is switched on for the agent, play the recording from the Recording column, with seek, playback speed and download. Click Export CSV to download the filtered list. Billing is per started minute: a 1 minute 35 second call uses 2 minutes. Calls that are never answered use no minutes. Recording is off by default. When you switch it on for an agent, callers hear a short notice at the start, and recordings are deleted after 90 days at the latest, or sooner if you set a shorter retention period in Settings."
+  "text": "Call History: every call, transcript and recording Sidebar → Data → Call History Call History lists every inbound and outbound call with its time, direction, contact, agent, talk time, billed minutes, status and end reason. A strip above the table totals the calls you have filtered: how many calls and how many connected, billed minutes, average call length and connect rate. Use the search box and the filters (direction, status, agent, time range) to find calls. Choose how many rows to show per page; the dashboard remembers your choice. Click a call ID to copy it, which helps when you write to support about one call. Click the eye icon (View transcript) to read the conversation, with the date, duration, billed minutes and sentiment at the top. The call details also show who ended the call, every webhook sent for it (with its result) and the agent settings the call ran with. If recording is switched on for the agent, play the recording from the Recording column, with seek, playback speed and download. Click Export CSV to download the filtered list. Billing is per started minute: a 1 minute 35 second call uses 2 minutes. Calls that are never answered use no minutes."
+ },
+ {
+  "id": "guide-call-history#2",
+  "title": "Call History: every call, transcript and recording",
+  "url": "/guide",
+  "text": "Recording is off by default. When you switch it on for an agent, callers hear a short notice at the start, and recordings are deleted after 90 days at the latest, or sooner if you set a shorter retention period in Settings."
  },
  {
   "id": "guide-contacts",
@@ -262,13 +280,13 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
   "id": "guide-billing",
   "title": "Billing: plans and minutes",
   "url": "/guide",
-  "text": "Billing: plans and minutes Sidebar → System → Billing Plans are one-time minute packs. There is no subscription to cancel and no per-minute overage. Compare the plans: {plans}. Click the plan you want and pay securely through Razorpay. Your minutes are added as soon as the payment is confirmed. GST is shown on your invoice. Every plan includes speech and AI in the minute price. Your own carrier account bills its call charges and number rental directly. When your minutes or validity run low, the dashboard tells you, so a campaign never stops by surprise."
+  "text": "Billing: plans and minutes Sidebar → System → Billing Plans are one-time minute packs. There is no subscription to cancel and no per-minute overage. Compare the plans: {plans}. Click the plan you want and pay securely through Razorpay. Your minutes are added as soon as the payment is confirmed. Your invoice, with GST, is emailed to your account email as a PDF. The top bar of every dashboard page shows the minutes you have left, with an Add minutes button that opens Billing. New accounts on the free plan get 30 free test minutes, used by Run Test in the agent editor and by test calls on a number you connect. Campaigns, Test Lab and Prompt Coach need a plan, and so do API keys, webhooks and MCPs. Every plan includes speech and AI in the minute price. Your own carrier account bills its call charges and number rental directly. When your minutes or validity run low, the dashboard tells you, so a campaign never stops by surprise."
  },
  {
   "id": "guide-settings",
   "title": "Settings: time zone, data retention, API keys and team",
   "url": "/guide",
-  "text": "Settings: time zone, data retention, API keys and team Sidebar → System → Settings Settings holds the workspace-wide choices: how dates are shown, how long call data is kept, your KYC, API keys and your team. General & Voice: choose the time zone dates are shown in, and how long call recordings and transcripts are kept before they are deleted automatically. KYC & Compliance: verify your documents (see Phone Numbers above). API & Keys: click Generate New Key to call the Claritiy Voice REST API from your own software, for example to place a call when an order is created. Team: invite colleagues who have already signed up, and give each a role: admin, developer, analyst or viewer. Viewers and analysts can look but not change anything. Copy an API key when it is shown: for your safety it is displayed only once."
+  "text": "Settings: time zone, data retention, API keys and team Sidebar → System → Settings Settings holds the workspace-wide choices: how dates are shown, how long call data is kept, API keys and your team. KYC is done with your carrier when you open your carrier account (see Phone Numbers above), so there is no KYC to fill in here. General & Voice: choose the time zone dates are shown in, and how long call recordings and transcripts are kept before they are deleted automatically. API & Keys: click Generate New Key to call the Claritiy Voice REST API from your own software, for example to place a call when an order is created. API keys need an active paid plan. A key pauses while your plan has lapsed and works again after you buy a plan. Team: invite colleagues who have already signed up, and give each a role: admin, developer, analyst or viewer. Viewers and analysts can look but not change anything. Copy an API key when it is shown: for your safety it is displayed only once. The Guide button next to Tour in the dashboard opens this guide at any time."
  },
  {
   "id": "guide-faq-1",
@@ -280,7 +298,7 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
   "id": "guide-faq-2",
   "title": "Can I try it before paying?",
   "url": "/guide",
-  "text": "Can I try it before paying? Yes. Creating an account and building agents is free, and Test LLM lets you chat with an agent on any account. Real phone calls, Test Lab and Prompt Coach start when you buy a plan, {lowestPlan}."
+  "text": "Can I try it before paying? Yes. Creating an account and building agents is free, and Test LLM lets you chat with an agent on any account. New accounts also get 30 free test minutes: talk to your agent with Run Test in the browser, or make test calls on a number you connect. Campaigns, Test Lab and Prompt Coach start when you buy a plan, {lowestPlan}."
  },
  {
   "id": "guide-faq-3",
@@ -298,22 +316,28 @@ export const SITE_KNOWLEDGE: SiteKnowledgeChunk[] = [
   "id": "guide-faq-5",
   "title": "Who does the KYC for my number?",
   "url": "/guide",
-  "text": "Who does the KYC for my number? Your carrier. Indian telecom rules require a verified identity before a business number can place calls, so the carrier where you open your account checks your documents before it gives you a +91 number. Claritiy Voice does not collect KYC documents."
+  "text": "Who does the KYC for my number? Your carrier. You open your own account with one of the two carriers offered on the Phone Numbers page. Indian telecom rules require a verified identity before a business number can place calls, so that carrier checks your documents before it rents you a +91 number. Claritiy Voice does not collect KYC documents."
  },
  {
   "id": "guide-faq-6",
+  "title": "Can I change or remove my number?",
+  "url": "/guide",
+  "text": "Can I change or remove my number? Yes. In Phone Numbers, click Stop using next to the number, then choose another one from your carrier account. The number stays yours with the carrier; Claritiy only stops answering and calling from it. Your plan includes one phone number at a time."
+ },
+ {
+  "id": "guide-faq-7",
   "title": "Is call recording legal, and is it on by default?",
   "url": "/guide",
   "text": "Is call recording legal, and is it on by default? Recording is off by default. When you switch it on for an agent, the agent tells callers at the start of the call that it is being recorded, and recordings are deleted after 90 days at the latest, or sooner if you set a shorter retention period."
  },
  {
-  "id": "guide-faq-7",
+  "id": "guide-faq-8",
   "title": "Can the AI transfer a call to a human?",
   "url": "/guide",
   "text": "Can the AI transfer a call to a human? Yes, on every paid plan. Add a transfer step with your team's number; the agent tells the caller it is connecting them and the call rings your team. If nobody answers, the caller hears a short message and you get a call-back notification. You can also transfer a live call from Live Monitoring."
  },
  {
-  "id": "guide-faq-8",
+  "id": "guide-faq-9",
   "title": "Can the agent send WhatsApp messages?",
   "url": "/guide",
   "text": "Can the agent send WhatsApp messages? Yes, approved templates from your own WhatsApp Business number, only after the caller agrees on the call. Connect WhatsApp in Integrations. Claritiy does not send SMS."
