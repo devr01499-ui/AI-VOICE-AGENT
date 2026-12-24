@@ -138,6 +138,13 @@ export class DataRetentionJob {
           workspacePurged += deleteSessionResult.count;
         }
 
+        // Workflows: finished runs and log entries older than the retention period (runs still in
+        // progress are kept; their log goes once it is older than the period).
+        await prisma.workflowEvent.deleteMany({ where: { userId: user.id, createdAt: { lt: cutoffDate } } }).catch(() => {});
+        await prisma.workflowRun.deleteMany({
+          where: { userId: user.id, status: { in: ['done', 'stopped', 'failed'] }, completedAt: { lt: cutoffDate } },
+        }).catch(() => {});
+
         if (expiredCalls.length === 0 && expiredSessions.length === 0) continue;
 
         logger.info('DataRetentionJob: Purged expired call records for workspace', {

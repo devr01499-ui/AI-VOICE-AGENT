@@ -1507,3 +1507,77 @@ export async function fetchCallDetails(callId: string): Promise<CallDetails> {
 export async function transferLiveCall(callId: string, targetNumber: string): Promise<{ transferId: string; status: string }> {
   return apiFetch(`/api/v2/calls/${encodeURIComponent(callId)}/transfer`, { method: 'POST', body: JSON.stringify({ targetNumber }) });
 }
+
+// ─── Workflows (Enterprise) ──────────────────────────────────────────────────
+
+export type WorkflowStepType = 'start' | 'call' | 'whatsapp' | 'email' | 'payment_link' | 'sheets' | 'http' | 'wait' | 'decide' | 'notify' | 'end';
+export interface WorkflowNode { id: string; type: WorkflowStepType; label: string; config: Record<string, any>; position?: { x: number; y: number } }
+export interface WorkflowEdge { id: string; from: string; to: string; branch: string }
+export interface WorkflowGraph { nodes: WorkflowNode[]; edges: WorkflowEdge[] }
+export interface WorkflowRules {
+  timezone: string;
+  callWindow: { start: string; end: string; days: number[] };
+  messageWindow: { start: string; end: string };
+  maxCallsPerPersonPerDay: number;
+  maxActionsPerPersonPerDay: number;
+  stopWords: string[];
+  instructions: string[];
+}
+export interface WorkflowView {
+  id: string | null; name: string; description: string; status: 'draft' | 'active' | 'paused'; graph: WorkflowGraph; rules: WorkflowRules;
+  version: number; hookTokenLast4: string | null; activatedAt: string | null; updatedAt: string | null;
+  counts: { active: number; done: number; stopped: number; failed: number };
+}
+export interface WorkflowDraft { name: string; description: string; graph: WorkflowGraph; rules: WorkflowRules; issues: string[]; notes: string[] }
+export type WorkflowConnectionKind = 'email_smtp' | 'razorpay' | 'google_sheets' | 'http';
+export interface WorkflowConnection {
+  id: string; kind: WorkflowConnectionKind; label: string; config: Record<string, any>; secretLast4: string;
+  status: 'untested' | 'ok' | 'failed'; lastError: string | null; lastTestedAt: string | null; createdAt: string;
+}
+export interface WorkflowRun {
+  id: string; contactKey: string; name: string | null; phone: string | null; email: string | null; status: string; nodeId: string | null;
+  nextRunAt: string | null; triggerType: string; outcome: string | null; lastError: string | null; createdAt: string; updatedAt: string; parentRunId: string | null;
+}
+export interface WorkflowEvent { id: string; runId: string | null; nodeId: string | null; kind: string; status: string; channel: string | null; message: string; createdAt: string }
+export interface WorkflowImportRow { phone?: string; email?: string; name?: string; reference?: string; vars?: Record<string, string> }
+
+export const getWorkflow = () => apiFetch<{ allowed: boolean; workflow: WorkflowView }>('/api/v2/workflows');
+export const saveWorkflow = (body: { name: string; description: string; graph: WorkflowGraph; rules: WorkflowRules }) =>
+  apiFetch<WorkflowView>('/api/v2/workflows', { method: 'PUT', body: JSON.stringify(body) });
+export const setWorkflowStatus = (status: 'active' | 'paused') =>
+  apiFetch<WorkflowView>('/api/v2/workflows/status', { method: 'POST', body: JSON.stringify({ status }) });
+export const deleteWorkflow = () => apiFetch<{ deleted: boolean }>('/api/v2/workflows', { method: 'DELETE' });
+export const rotateWorkflowHookToken = () => apiFetch<{ token: string }>('/api/v2/workflows/hook-token', { method: 'POST' });
+export const generateWorkflowDraft = (description: string) =>
+  apiFetch<WorkflowDraft>('/api/v2/workflows/generate', { method: 'POST', body: JSON.stringify({ description }) });
+export const getWorkflowTemplate = (id: 'real_estate' | 'collections' | 'hr') => apiFetch<WorkflowDraft>(`/api/v2/workflows/templates/${id}`);
+export const listWorkflowConnections = () => apiFetch<WorkflowConnection[]>('/api/v2/workflows/connections');
+export const saveWorkflowConnection = (body: { id?: string; kind: WorkflowConnectionKind; label: string; config: Record<string, unknown>; secret?: string }) =>
+  apiFetch<WorkflowConnection>('/api/v2/workflows/connections', { method: 'POST', body: JSON.stringify(body) });
+export const testWorkflowConnection = (id: string) =>
+  apiFetch<WorkflowConnection>(`/api/v2/workflows/connections/${encodeURIComponent(id)}/test`, { method: 'POST' });
+export const deleteWorkflowConnection = (id: string) =>
+  apiFetch<{ deleted: boolean }>(`/api/v2/workflows/connections/${encodeURIComponent(id)}`, { method: 'DELETE' });
+export const importWorkflowList = (body: { rows: WorkflowImportRow[]; whatsappOptIn?: boolean; optInSource?: string }) =>
+  apiFetch<{ started: number; skipped: Array<{ row: number; reason: string }>; skippedCount: number }>('/api/v2/workflows/runs/import', { method: 'POST', body: JSON.stringify(body) });
+export const startWorkflowTestRun = (body: { phone?: string; email?: string; name?: string; vars?: Record<string, string>; whatsappOptIn?: boolean; optInSource?: string }) =>
+  apiFetch<{ ok: true; runId: string }>('/api/v2/workflows/runs/test', { method: 'POST', body: JSON.stringify(body) });
+export const listWorkflowRuns = (q: { status?: string; before?: string } = {}) => {
+  const p = new URLSearchParams();
+  if (q.status) p.set('status', q.status);
+  if (q.before) p.set('before', q.before);
+  const qs = p.toString();
+  return apiFetch<WorkflowRun[]>(`/api/v2/workflows/runs${qs ? `?${qs}` : ''}`);
+};
+export const stopWorkflowRun = (id: string) => apiFetch<{ stopped: boolean }>(`/api/v2/workflows/runs/${encodeURIComponent(id)}/stop`, { method: 'POST' });
+export const listWorkflowEvents = (q: { runId?: string; before?: string } = {}) => {
+  const p = new URLSearchParams();
+  if (q.runId) p.set('runId', q.runId);
+  if (q.before) p.set('before', q.before);
+  const qs = p.toString();
+  return apiFetch<WorkflowEvent[]>(`/api/v2/workflows/events${qs ? `?${qs}` : ''}`);
+};
+export const addWorkflowOptOut = (channel: 'call' | 'email' | 'whatsapp' | 'all', address: string) =>
+  apiFetch<{ channel: string; address: string }>('/api/v2/workflows/opt-outs', { method: 'POST', body: JSON.stringify({ channel, address }) });
+/** The public address the customer's own systems POST to (event trigger). */
+export const workflowHookUrl = () => `${API_BASE}/api/v2/workflows/hook`;

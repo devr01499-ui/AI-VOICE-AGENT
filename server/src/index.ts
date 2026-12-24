@@ -58,6 +58,7 @@ import callRoutes from './routes/calls';
 import agentRoutes from './routes/agents';
 import numbersRoutes from './routes/numbers';
 import carrierConnectionRoutes from './routes/carrierConnections';
+import workflowRoutes from './routes/workflows';
 import { verifySupabaseToken } from './utils/auth';
 import webhookRoutes, { recordingStreamRouter } from './routes/webhooks';
 import { DataRetentionJob } from './services/DataRetentionJob';
@@ -364,6 +365,8 @@ app.post('/api/v2/calls/outbound', requireAuthOrApiKey, sensitiveOperationsLimit
 app.use('/api/v2/agents', requireAuth, agentRoutes);
 app.use('/api/v2/numbers', requireAuth, numbersRoutes);
 app.use('/api/v2/carrier-connections', carrierConnectionRoutes);
+// Workflows (Enterprise): signed-in routes check auth themselves; /hook and /unsubscribe are public.
+app.use('/api/v2/workflows', workflowRoutes);
 app.use('/api/v2/knowledge-base', requireAuth, kbRoutes);
 // Public pre-signup routes (validate-signup, consent) first, then the authenticated user API.
 mountUserRoutes(app, requireAuth as any);
@@ -865,6 +868,12 @@ async function bootstrap(): Promise<void> {
 
     // Free-plan keep-alive: ping our own public /live every 5 minutes so Render never idles the
     // server (an idle server misses incoming calls). Off with KEEP_ALIVE=off.
+    // Workflows (Enterprise): every 10 s, move due runs one step; every minute, start runs from
+    // schedules and incoming calls. Docs: docs/WORKFLOWS_DESIGN.md.
+    import('./workflows/WorkflowService')
+      .then(({ startWorkflowTriggers }) => startWorkflowTriggers())
+      .catch((err) => logger.warn('Workflows: engine not started', { error: err instanceof Error ? err.message : String(err) }));
+
     import('./services/KeepAliveService')
       .then(({ startKeepAlive }) => startKeepAlive())
       .catch((err) => logger.warn('KeepAlive: not started', { error: err instanceof Error ? err.message : String(err) }));
