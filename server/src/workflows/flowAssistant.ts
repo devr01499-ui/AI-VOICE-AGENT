@@ -143,12 +143,16 @@ export function applyCallFlow(current: CallFlow, proposed: any, ctx: { message: 
         if (!data.targetNumber) notes.push(`"${clean(data.label, 80)}": enter the phone number to transfer to (the assistant never makes one up).`);
       }
     }
-    if (type === 'agentTransfer' && data.targetAgentId && !ctx.agentIds.has(String(data.targetAgentId))) {
+    const keptAgent = existing && existing.data.targetAgentId === data.targetAgentId;
+    if (type === 'agentTransfer' && data.targetAgentId && !keptAgent && !ctx.agentIds.has(String(data.targetAgentId))) {
       data.targetAgentId = '';
       notes.push(`"${clean(data.label, 80)}": choose the agent to hand over to.`);
     }
     out.push({ id: p.id, type, position: existing ? existing.position : { x: 0, y: 0 }, data });
   }
+  // The start step holds the greeting: it is kept (with its links) unless the business asked to remove steps.
+  const keptStart = DESTRUCTIVE_WORDS.test(ctx.message) ? [] : current.nodes.filter((n) => n.type === 'start' && !seen.has(n.id));
+  for (const n of keptStart) out.unshift({ ...n, data: { ...n.data } });
   if (!out.length) problems.push('The flow needs at least one step.');
   const ids = new Set(out.map((n) => n.id));
   const edges: CallFlow['edges'] = [];
@@ -164,6 +168,14 @@ export function applyCallFlow(current: CallFlow, proposed: any, ctx: { message: 
     edgeIds.add(id);
     const label = typeof e?.label === 'string' ? clean(e.label, 200).trim() : '';
     edges.push({ id, source, target, ...(label ? { label } : {}) });
+  }
+  for (const n of keptStart) {
+    for (const e of current.edges) {
+      if ((e.source !== n.id && e.target !== n.id) || !ids.has(e.source) || !ids.has(e.target)) continue;
+      if (edges.some((x) => x.source === e.source && x.target === e.target) || edgeIds.has(e.id)) continue;
+      edgeIds.add(e.id);
+      edges.push({ ...e });
+    }
   }
   if (problems.length) throw new FlowProposalError(problems);
   const removed = current.nodes.filter((n) => !ids.has(n.id));
@@ -305,8 +317,9 @@ export async function assistFlow(userId: string, input: AssistantInput): Promise
   const fuIn: any = input.followUps && typeof input.followUps === 'object' ? input.followUps : null;
   const currentFollowUps = followUpsAvailable && fuIn?.graph ? toDraft(fuIn.graph, { rules: fuIn.rules }) : null;
 
-  const [agents, connections, knowledge] = await Promise.all([
+  const [agents, accountAgentIds, connections, knowledge] = await Promise.all([
     prisma.agent.findMany({ where: { userId, status: { not: 'archived' } }, select: { id: true, name: true }, orderBy: { createdAt: 'desc' }, take: 30 }),
+    prisma.agent.findMany({ where: { userId, status: { not: 'archived' } }, select: { id: true }, take: 1000 }).then((r) => new Set(r.map((a) => a.id))),
     followUpsAvailable ? prisma.workflowConnection.findMany({ where: { userId }, select: { id: true, kind: true, label: true }, take: 20 }) : Promise.resolve([] as Array<{ id: string; kind: string; label: string }>),
     agent ? knowledgeFor(userId, agent.id, message) : Promise.resolve(''),
   ]);
@@ -347,7 +360,7 @@ export async function assistFlow(userId: string, input: AssistantInput): Promise
     let changes: string[] = [];
     try {
       if (j.callFlow) {
-        const applied = applyCallFlow(current, j.callFlow, { message, agentIds: new Set(agents.map((a) => a.id)), trustedNumbers: trusted });
+        const applied = applyCallFlow(current, j.callFlow, { message, agentIds: accountAgentIds, trustedNumbers: trusted });
         callFlow = applied.changes.length ? applied.flow : null;
         changes = applied.changes;
         notes.push(...applied.notes);
@@ -364,7 +377,7 @@ export async function assistFlow(userId: string, input: AssistantInput): Promise
     if (j.followUps && followUpsAvailable && agent) {
       const proposed = j.followUps;
       // Only this account's agents and connections; a call step without an agent uses this agent.
-      const agentIds = new Set(agents.map((a) => a.id));
+      const agentIds = accountAgentIds;
       const kinds = new Map(connections.map((c) => [c.id, c.kind]));
       const want: Partial<Record<NodeType, string>> = { email: 'email_smtp', payment_link: 'razorpay', sheets: 'google_sheets', http: 'http' };
       for (const n of Array.isArray(proposed.nodes) ? proposed.nodes : []) {

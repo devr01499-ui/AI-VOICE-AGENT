@@ -352,7 +352,7 @@ async function stepNotify(ctx: Ctx, node: WfNode<'notify'>): Promise<StepResult>
   const message = render(ctx, node.config.message, 1000);
   await NotificationService.createInAppNotification({
     userId: ctx.workflow.userId, type: 'WORKFLOW', title: `Follow-ups: ${ctx.workflow.name}`.slice(0, 120), severity: 'info',
-    message, metadata: { runId: ctx.run.id, actionUrl: '/dashboard/workflows' },
+    message, metadata: { runId: ctx.run.id, route: 'agents' },
   });
   return { kind: 'next', branch: 'next', message: 'Team notified.' };
 }

@@ -112,8 +112,8 @@ Same tables as before (`workflows`, `workflow_connections`, `workflow_runs`, `wo
   needs at most one row per account first.
 
 ## Tests
-- Server: `npm run test:workflows` (33), part of `test:security`.
-- Browser: `Frontend/e2e/flow-followups-assistant.spec.ts` (8). Screenshots in `docs/proof/flow-*.png`.
+- Server: `npm run test:workflows` (36), part of `test:security`.
+- Browser: `Frontend/e2e/flow-followups-assistant.spec.ts` (10). Screenshots in `docs/proof/flow-*.png`.
 
 ## Not built (later, on request)
 WhatsApp media headers (photos, videos and locations go as links), Gmail/Outlook sign-in instead of

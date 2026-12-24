@@ -146,14 +146,21 @@ export async function setFollowUpsStatus(userId: string, agentId: unknown, statu
       await checkReferences(userId, graph);
       if (graph.nodes.length < 2 || !graph.edges.length) throw new GraphError(['Add at least one step after the call before switching the follow-ups on.']);
     } catch (err) { graphErrorToApp(err); }
-    if (w.status !== 'active') {
-      const others = await prisma.workflow.count({ where: { userId, status: 'active', agentId: { not: null }, NOT: { id: w.id } } });
-      if (others >= MAX_ACTIVE_FOLLOW_UPS) {
-        throw new AppError(409, 'FOLLOW_UPS_LIMIT', `Follow-ups are already on for ${MAX_ACTIVE_FOLLOW_UPS} agents. Switch one of them off first.`);
+  }
+  // One switch at a time per account, so two agents switched on together cannot pass the limit.
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe('SELECT pg_advisory_xact_lock(hashtext($1))', `follow_ups:${userId}`);
+    if (status === 'active') {
+      const current = await tx.workflow.findFirst({ where: { id: w.id, userId }, select: { status: true } });
+      if (current?.status !== 'active') {
+        const others = await tx.workflow.count({ where: { userId, status: 'active', agentId: { not: null }, NOT: { id: w.id } } });
+        if (others >= MAX_ACTIVE_FOLLOW_UPS) {
+          throw new AppError(409, 'FOLLOW_UPS_LIMIT', `Follow-ups are already on for ${MAX_ACTIVE_FOLLOW_UPS} agents. Switch one of them off first.`);
+        }
       }
     }
-  }
-  await prisma.workflow.update({ where: { id: w.id }, data: { status, ...(status === 'active' ? { activatedAt: new Date() } : {}) } });
+    await tx.workflow.update({ where: { id: w.id }, data: { status, ...(status === 'active' ? { activatedAt: new Date() } : {}) } });
+  });
   await prisma.workflowEvent.create({ data: { userId, workflowId: w.id, kind: 'trigger', message: status === 'active' ? 'Follow-ups switched on.' : 'Follow-ups switched off: runs wait where they are.' } });
   return (await getFollowUps(userId, agent.id)).followUps;
 }
@@ -193,6 +200,8 @@ export type StartInput = {
 type StartResult = { ok: true; runId: string } | { ok: false; reason: string };
 
 const RESERVED_VARS = ['call', 'row', 'phone', 'email', 'name', 'decision'];
+const BUSY_REASON = 'This person is already in these follow-ups.';
+const DUPLICATE_REASON = 'Already started (same reference).';
 
 function cleanVars(raw: unknown): Record<string, string | number | boolean> {
   const out: Record<string, string | number | boolean> = {};
@@ -220,7 +229,7 @@ export async function startRun(
   if (!contact) return { ok: false, reason: 'No valid phone number or email.' };
   if (triggerType !== 'test') {
     const busy = await prisma.workflowRun.findFirst({ where: { workflowId: workflow.id, contactKey: contact.key, status: { in: ACTIVE_STATUSES } }, select: { id: true } });
-    if (busy) return { ok: false, reason: 'This person is already in these follow-ups.' };
+    if (busy) return { ok: false, reason: BUSY_REASON };
   }
   const name = typeof input.name === 'string' ? input.name.trim().slice(0, 100) : '';
   const vars = { ...cleanVars(input.vars), name, phone: contact.phone || '', email: contact.email || '' };
@@ -231,7 +240,7 @@ export async function startRun(
   }
   const dedupeKey = typeof input.dedupeKey === 'string' && input.dedupeKey.trim() ? `${triggerType}:${input.dedupeKey.trim().slice(0, 150)}` : null;
   if (dedupeKey && await prisma.workflowRun.findFirst({ where: { workflowId: workflow.id, dedupeKey }, select: { id: true } })) {
-    return { ok: false, reason: 'Already started (same reference).' };
+    return { ok: false, reason: DUPLICATE_REASON };
   }
   const trigger = triggerType === 'after_call' ? 'after the call' : triggerType === 'event' ? 'event link' : 'test';
   try {
@@ -245,7 +254,7 @@ export async function startRun(
     await prisma.workflowEvent.create({ data: { userId: workflow.userId, workflowId: workflow.id, runId: run.id, contactKey: contact.key, kind: 'trigger', message: `Started (${trigger}) for ${name || contact.key}.` } });
     return { ok: true, runId: run.id };
   } catch (err: any) {
-    if (err?.code === 'P2002') return { ok: false, reason: 'Already started (same reference).' };
+    if (err?.code === 'P2002') return { ok: false, reason: DUPLICATE_REASON };
     throw err;
   }
 }
@@ -379,12 +388,18 @@ const firstText = (o: Record<string, unknown>, keys: string[]) => {
   return '';
 };
 
+type ScanCall = { id: string; call_direction: string; from_phone_number: string | null; recipient_phone_number: string; user_data: string | null };
+
 /**
  * After-call start: every call of an agent whose follow-ups are on (inbound, outbound or Batch, since
  * they were switched on, at most a day back) starts one run, which first waits for the call's outcome.
- * Calls the follow-ups placed themselves are skipped (no loops), and so are calls that never connected
- * because they were refused or failed. Found by a scan, so the call pipeline itself is untouched; the
- * dedupe key makes the scan safe to repeat.
+ * Calls the follow-ups placed themselves are skipped (no loops), and so are calls that failed before
+ * connecting. Found by a scan, so the call pipeline itself is untouched.
+ *
+ * Each call is handled once: it gets a run, or (when it cannot start one: no usable number, or the
+ * person is already in these follow-ups) a stopped "not started" record with the reason. The scan
+ * only reads calls without either, so a busy agent's newest calls are never stuck behind older ones,
+ * and a call skipped once never starts a late run hours afterwards.
  */
 export async function startAfterCalls(now: Date = new Date()): Promise<number> {
   const rows = await prisma.workflow.findMany({ where: { status: 'active', agentId: { not: null } }, take: 500 });
@@ -393,32 +408,51 @@ export async function startAfterCalls(now: Date = new Date()): Promise<number> {
     let start;
     try { start = startNodeOf(w); } catch { continue; }
     const since = new Date(Math.max(w.activatedAt?.getTime() || 0, now.getTime() - 24 * 3600_000));
-    const calls = await prisma.call.findMany({
-      where: { userId: w.userId, agentId: w.agentId!, status: { not: 'failed' }, createdAt: { gte: since } },
-      select: { id: true, callDirection: true, fromPhoneNumber: true, recipientPhoneNumber: true, userData: true },
-      orderBy: { createdAt: 'asc' }, take: 200,
-    }).catch(() => [] as Array<{ id: string; callDirection: string; fromPhoneNumber: string | null; recipientPhoneNumber: string; userData: string }>);
-    if (!calls.length) continue;
-    const seen = await prisma.workflowRun.findMany({ where: { workflowId: w.id, dedupeKey: { in: calls.map((c) => `after_call:${c.id}`) } }, select: { dedupeKey: true } });
-    const done = new Set(seen.map((s) => s.dedupeKey));
+    const calls = await prisma.$queryRaw<ScanCall[]>`
+      SELECT c."id", c."call_direction", c."from_phone_number", c."recipient_phone_number", c."user_data"
+      FROM "calls" c
+      WHERE c."user_id" = ${w.userId} AND c."agent_id" = ${w.agentId} AND c."status" <> 'failed' AND c."created_at" >= ${since}
+        AND c."user_data" NOT LIKE '%"workflow_run_id"%'
+        AND NOT EXISTS (SELECT 1 FROM "workflow_runs" r WHERE r."workflow_id" = ${w.id} AND r."dedupe_key" = 'after_call:' || c."id")
+      ORDER BY c."created_at" ASC
+      LIMIT 200`.catch((err: unknown) => {
+      logger.warn('Follow-ups: call scan failed for one agent', { workflowId: w.id, error: String(err) });
+      return [] as ScanCall[];
+    });
     for (const c of calls) {
-      if (done.has(`after_call:${c.id}`)) continue;
-      const data = parseUserData(c.userData);
-      if (data.workflow_run_id) continue; // placed by follow-ups
-      const phone = c.callDirection === 'inbound' ? c.fromPhoneNumber : c.recipientPhoneNumber;
-      if (!phone) continue;
+      const data = parseUserData(c.user_data);
+      if (data.workflow_run_id) continue; // placed by follow-ups (also filtered above)
+      const phone = c.call_direction === 'inbound' ? c.from_phone_number : c.recipient_phone_number;
       try {
         const res = await startRun(w, {
-          phone, email: firstText(data, ['email', 'email_address']), name: firstText(data, ['name', 'customer_name', 'contact_name', 'full_name']),
+          phone: phone || '', email: firstText(data, ['email', 'email_address']), name: firstText(data, ['name', 'customer_name', 'contact_name', 'full_name']),
           vars: data, dedupeKey: c.id,
         }, 'after_call', { startNodeId: start.id, waitFor: { type: 'call', callId: c.id, startedAt: now.getTime() } });
         if (res.ok) started++;
+        else if (res.reason !== DUPLICATE_REASON) await recordNotStarted(w, c.id, phone, res.reason, now);
       } catch (err) {
         logger.warn('Follow-ups: run not started after a call', { workflowId: w.id, callId: c.id, error: String(err) });
       }
     }
   }
   return started;
+}
+
+/** A call that could not start a run: kept as a stopped record (once), with the reason in the log. */
+async function recordNotStarted(w: { id: string; userId: string }, callId: string, phone: string | null, reason: string, now: Date): Promise<void> {
+  const contact = contactKeyOf(phone || '', '');
+  const contactKey = contact?.key || `call:${callId}`;
+  try {
+    await prisma.workflowRun.create({
+      data: {
+        workflowId: w.id, userId: w.userId, contactKey, phone: contact?.phone || null, status: 'stopped', outcome: 'not_started',
+        lastError: reason.slice(0, 300), triggerType: 'after_call', dedupeKey: `after_call:${callId}`, completedAt: now, nextRunAt: null,
+      },
+    });
+    await prisma.workflowEvent.create({ data: { userId: w.userId, workflowId: w.id, contactKey, kind: 'trigger', status: 'skipped', message: `Not started after a call with ${contact?.key || 'an unknown number'}: ${reason}` } });
+  } catch (err: any) {
+    if (err?.code !== 'P2002') logger.warn('Follow-ups: could not record a call that did not start', { workflowId: w.id, callId, error: String(err) });
+  }
 }
 
 let triggerTimer: NodeJS.Timeout | null = null;

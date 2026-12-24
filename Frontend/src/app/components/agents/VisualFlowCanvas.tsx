@@ -71,7 +71,7 @@ import {
 } from './SinglePromptStudio';
 import {
   fetchKBList, assignKBAgent, unassignKBAgent, ApiKnowledgeBase, getSandboxTestWsUrl, getValidAuthToken,
-  askFlowAssistant, getBuilderAccess, type BuilderAccess, type CallFlowGraph, type FlowAssistantMessage,
+  askFlowAssistant, getBuilderAccess, type BuilderAccess, type CallFlowGraph, type FlowAssistantMessage, type FlowAssistantResult,
 } from '../../api';
 import { sandboxErrorText, sandboxCloseText } from '../../lib/sandboxMessages';
 import { confirmDialog } from '../../lib/systemDialog';
@@ -789,11 +789,22 @@ export default function VisualFlowCanvas({
 
   const clearAssistantOutline = () => setNodes((nds) => (nds.some((n) => n.className) ? nds.map((n) => (n.className === AI_CHANGED_CLASS ? { ...n, className: undefined } : n)) : nds));
 
+  // What the assistant's answer depends on (positions left out: moving a step changes nothing it wrote).
+  const flowContentKey = (nds: Node[], eds: Edge[]) => stableKey({
+    n: nds.map((n) => ({ id: n.id, t: n.type, d: n.data })),
+    e: eds.map((e) => ({ s: e.source, t: e.target, l: typeof e.label === 'string' ? e.label : '' })),
+  });
+  const followUpsContentKey = (s: FollowUpsSnapshot | null) => (s ? stableKey({
+    n: s.graph.nodes.map(({ position: _p, ...n }) => n), e: s.graph.edges, r: s.rules,
+  }) : '');
+
   const applyAssistantFlow = (flow: CallFlowGraph) => {
     const before = new Map(nodesRef.current.map((n) => [n.id, stableKey({ t: n.type, d: n.data })]));
+    // A step moved by hand while the assistant was answering stays where it was put.
+    const placedNow = new Map(nodesRef.current.map((n) => [n.id, n.position]));
     setNodes(flow.nodes.map((n) => {
       const changed = before.get(n.id) !== stableKey({ t: n.type, d: n.data });
-      return upgradeLegacyNode({ id: n.id, type: n.type, position: n.position, data: n.data, ...(changed ? { className: AI_CHANGED_CLASS } : {}) } as Node);
+      return upgradeLegacyNode({ id: n.id, type: n.type, position: placedNow.get(n.id) || n.position, data: n.data, ...(changed ? { className: AI_CHANGED_CLASS } : {}) } as Node);
     }));
     setEdges(flow.edges.map((e) => ({ id: e.id, source: e.source, target: e.target, animated: true, ...(e.label ? { label: e.label } : {}) })));
     setSelectedNodeId(null);
@@ -802,11 +813,20 @@ export default function VisualFlowCanvas({
 
   const askAssistant = async (message: string, history: FlowAssistantMessage[]) => {
     const sent = followUpsInPlay ? followUps.snapshot() : null;
-    const r = await askFlowAssistant({
+    const sentFlowKey = flowContentKey(nodesRef.current, edgesRef.current);
+    const sentFollowUpsKey = followUpsContentKey(sent);
+    const answer = await askFlowAssistant({
       agentId: currentAgentId, message, history, callFlow: currentFlowGraph as unknown as CallFlowGraph,
       followUps: sent ? { graph: sent.graph, rules: sent.rules } : null,
     });
     const fuNow = followUpsRef.current;
+    // The answer was made from the flow as it was when the message was sent. If it was edited by hand
+    // while the assistant was working, the answer is not applied (it would overwrite those edits).
+    const flowEdited = Boolean(answer.callFlow) && flowContentKey(nodesRef.current, edgesRef.current) !== sentFlowKey;
+    const followUpsEdited = Boolean(answer.followUps) && followUpsContentKey(fuNow.snapshot()) !== sentFollowUpsKey;
+    const r: FlowAssistantResult = flowEdited || followUpsEdited
+      ? { ...answer, callFlow: null, followUps: null, changes: [], notes: [...answer.notes, 'You changed the flow while I was working, so I did not apply my change. Send the message again to apply it to the flow as it is now.'] }
+      : answer;
     const applyFollowUps = Boolean(r.followUps && followUpsInPlay && fuNow.status === 'ready');
     if (r.callFlow || applyFollowUps) {
       setUndoStack((st) => [...st.slice(-19), {

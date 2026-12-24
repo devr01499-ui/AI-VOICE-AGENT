@@ -66,6 +66,15 @@ const node = (id, type, config = {}, label = id) => ({ id, type, label, config }
 const edge = (from, to, branch = 'next') => ({ id: `${from}-${to}-${branch}`, from, to, branch });
 
 /** Locks one run for a worker and runs its current step (isolates a test from other due runs). */
+/** Runs the after-call scan and returns how many runs it started for this one account (the scan covers
+ * every account in the test database, so other tests' calls never change the count). */
+async function scanFor(userId, now) {
+  const started = () => prisma.workflowRun.count({ where: { userId, triggerType: 'after_call', OR: [{ outcome: null }, { outcome: { not: 'not_started' } }] } });
+  const before = await started();
+  await require('../dist/workflows/WorkflowService').startAfterCalls(now);
+  return (await started()) - before;
+}
+
 async function step(runId, now) {
   const worker = `test_${crypto.randomUUID()}`;
   await prisma.workflowRun.update({ where: { id: runId }, data: { lockedBy: worker, lockedAt: now } });
@@ -334,8 +343,8 @@ async function main() {
     await prisma.call.create({ data: { userId: u, agentId: agent.id, recipientPhoneNumber: '+919812345654', status: 'completed', durationSeconds: 20, userData: JSON.stringify({ workflow_run_id: 'r1' }) } });
     await prisma.call.create({ data: { userId: u, agentId: otherAgent.id, recipientPhoneNumber: '+919812345655', status: 'completed', durationSeconds: 20 } });
     const now = new Date();
-    assert.strictEqual(await svc.startAfterCalls(now), 2, 'the inbound and the Batch call');
-    assert.strictEqual(await svc.startAfterCalls(now), 0, 'a repeated scan starts nothing new');
+    assert.strictEqual(await scanFor(u, now), 2, 'the inbound and the Batch call');
+    assert.strictEqual(await scanFor(u, now), 0, 'a repeated scan starts nothing new');
     const runs = await prisma.workflowRun.findMany({ where: { userId: u } });
     assert.deepStrictEqual(runs.map((r) => r.phone).sort(), ['+919812345651', '+919812345652']);
     assert.ok(runs.every((r) => r.triggerType === 'after_call' && r.waitFor.type === 'call'));
@@ -354,11 +363,68 @@ async function main() {
     assert.strictEqual(r.vars.call.id, batch.id);
     // A person already in these follow-ups who calls again is not started a second time.
     await prisma.call.create({ data: { userId: u, agentId: agent.id, recipientPhoneNumber: '+918000000001', fromPhoneNumber: '+919812345652', callDirection: 'inbound', status: 'completed', durationSeconds: 10 } });
-    assert.strictEqual(await svc.startAfterCalls(now), 0);
+    assert.strictEqual(await scanFor(u, now), 0);
     // Switched off: no new runs.
     await svc.setFollowUpsStatus(u, agent.id, 'paused');
     await prisma.call.create({ data: { userId: u, agentId: agent.id, recipientPhoneNumber: '+919812345656', status: 'completed', durationSeconds: 15 } });
-    assert.strictEqual(await svc.startAfterCalls(now), 0);
+    assert.strictEqual(await scanFor(u, now), 0);
+  });
+
+  await test('after the call, busy agent: calls beyond the first 200 of the day still start; a skipped call is recorded once and never starts a late run', async () => {
+    const u = await newUser();
+    const agent = await newAgent(u, 'Campaign');
+    await activeWorkflow(u, { nodes: [node('s', 'start'), node('n', 'notify', { message: 'Hi {{phone}}' })], edges: [edge('s', 'n', 'answered')] }, {}, agent.id);
+    // 205 calls of a Batch campaign in one day, oldest first.
+    const t0 = Date.now() - 3 * 3600_000;
+    for (let i = 0; i < 205; i++) {
+      await prisma.call.create({ data: { userId: u, agentId: agent.id, recipientPhoneNumber: `+9198700${String(10000 + i)}`, status: 'completed', durationSeconds: 20, createdAt: new Date(t0 + i * 1000) } });
+    }
+    await prisma.workflow.updateMany({ where: { userId: u }, data: { activatedAt: new Date(t0 - 60_000) } });
+    const now = new Date();
+    assert.strictEqual(await scanFor(u, now), 200, 'the first scan takes 200');
+    assert.strictEqual(await scanFor(u, now), 5, 'the next scan takes the 5 newest (they used to wait behind the old ones)');
+    assert.strictEqual(await scanFor(u, now), 0);
+    assert.strictEqual(await prisma.workflowRun.count({ where: { userId: u, triggerType: 'after_call', status: 'pending' } }), 205);
+
+    // A person already in these follow-ups calls again: recorded once as not started, with the reason.
+    const busyPhone = '+919870010000';
+    const again = await prisma.call.create({ data: { userId: u, agentId: agent.id, recipientPhoneNumber: '+918000000009', fromPhoneNumber: busyPhone, callDirection: 'inbound', status: 'completed', durationSeconds: 9 } });
+    assert.strictEqual(await scanFor(u, now), 0);
+    const skipped = await prisma.workflowRun.findFirst({ where: { userId: u, dedupeKey: `after_call:${again.id}` } });
+    assert.ok(skipped, 'the skipped call is recorded');
+    assert.strictEqual(skipped.status, 'stopped');
+    assert.strictEqual(skipped.outcome, 'not_started');
+    assert.match(skipped.lastError, /already in these follow-ups/);
+    assert.ok(await prisma.workflowEvent.findFirst({ where: { userId: u, status: 'skipped', message: { contains: 'already in these follow-ups' } } }), 'the reason is in the log');
+    // The first run ends; the old skipped call must not start a run hours later.
+    const first = await prisma.workflowRun.findFirst({ where: { userId: u, phone: busyPhone, status: 'pending' } });
+    assert.strictEqual(await svc.stopRun(u, first.id), true);
+    assert.strictEqual(await scanFor(u, new Date(now.getTime() + 3600_000)), 0, 'no late run for the call skipped earlier');
+    assert.strictEqual(await prisma.workflowRun.count({ where: { userId: u, phone: busyPhone, status: 'pending' } }), 0);
+
+    // A call with no usable number is recorded once too (it is not re-read every minute).
+    const anon = await prisma.call.create({ data: { userId: u, agentId: agent.id, recipientPhoneNumber: '+918000000009', fromPhoneNumber: null, callDirection: 'inbound', status: 'completed', durationSeconds: 5 } });
+    assert.strictEqual(await scanFor(u, now), 0);
+    const anonRow = await prisma.workflowRun.findFirst({ where: { userId: u, dedupeKey: `after_call:${anon.id}` } });
+    assert.ok(anonRow && anonRow.outcome === 'not_started' && anonRow.contactKey === `call:${anon.id}`);
+    // Tidy up: the 200+ runs started here would otherwise fill the claim batches of later tests.
+    await prisma.workflowRun.updateMany({ where: { userId: u, status: 'pending' }, data: { status: 'stopped', outcome: 'test_cleanup' } });
+    await svc.setFollowUpsStatus(u, agent.id, 'paused');
+  });
+
+  await test('switching on: two agents switched on at the same moment never pass the limit of 5', async () => {
+    const u = await newUser();
+    const graph = { nodes: [node('s', 'start'), node('n', 'notify', { message: 'x' })], edges: [edge('s', 'n', 'answered')] };
+    for (let i = 0; i < 4; i++) await activeWorkflow(u, graph);
+    const a = await newAgent(u, 'Sixth A');
+    const b = await newAgent(u, 'Sixth B');
+    await svc.saveFollowUps(u, a.id, { graph });
+    await svc.saveFollowUps(u, b.id, { graph });
+    const results = await Promise.allSettled([svc.setFollowUpsStatus(u, a.id, 'active'), svc.setFollowUpsStatus(u, b.id, 'active')]);
+    assert.strictEqual(results.filter((r) => r.status === 'fulfilled').length, 1, 'only one of them is switched on');
+    const refused = results.find((r) => r.status === 'rejected');
+    assert.strictEqual(refused.reason.code, 'FOLLOW_UPS_LIMIT');
+    assert.strictEqual(await prisma.workflow.count({ where: { userId: u, status: 'active' } }), 5);
   });
 
   await test('a call placed by the follow-ups is marked, so it never starts follow-ups of its own', async () => {
@@ -371,7 +437,7 @@ async function main() {
     assert.strictEqual(r.waitFor?.type, 'call', JSON.stringify({ status: r.status, err: r.lastError }));
     const call = await prisma.call.findFirst({ where: { userId: u } });
     assert.strictEqual(JSON.parse(call.userData).workflow_run_id, run.id);
-    assert.strictEqual(await svc.startAfterCalls(new Date()), 0, 'no loop');
+    assert.strictEqual(await scanFor(u, new Date()), 0, 'no loop');
     const { contactDetailsBlock } = require('../dist/utils/systemInstructionBuilder');
     assert.ok(!contactDetailsBlock(call.userData).includes(run.id), 'the marker is never read to the agent');
   });
@@ -677,6 +743,39 @@ async function main() {
     const r2 = await withModel([proposal('+91 98765 43210', agent.id)], () => fa.assistFlow(u, { agentId: agent.id, message: 'Transfer to sales on 98765 43210 if they want a person', callFlow: baseFlow() }));
     assert.strictEqual(r2.callFlow.nodes.find((n) => n.id === 't1').data.targetNumber, '+91 98765 43210');
     assert.strictEqual(r2.callFlow.nodes.find((n) => n.id === 'a1').data.targetAgentId, agent.id);
+  });
+
+  await test('assistant: an unrelated change keeps a hand-over to an older agent (account with over 30 agents) and keeps the start step', async () => {
+    const u = await newUser();
+    const oldest = await newAgent(u);
+    for (let i = 0; i < 30; i++) await newAgent(u);
+    const agent = await newAgent(u);
+    const flow = baseFlow();
+    flow.nodes.unshift(fnode('st', 'start', { label: 'Start', text: 'Namaste! Sunrise Homes se Asha bol rahi hoon.' }, 100, -130));
+    flow.edges.unshift(fedge('st', 'n1'));
+    flow.nodes.push(fnode('a1', 'agentTransfer', { label: 'To support', targetAgentId: oldest.id }, 400, 230));
+    flow.edges.push(fedge('n1', 'a1'));
+    // The model changes the greeting and leaves the start step out of its answer.
+    const answer = {
+      reply: 'Made the greeting warmer.',
+      callFlow: {
+        nodes: [
+          { id: 'n1', type: 'conversation', data: { label: 'Greeting', text: 'Hello! Thanks for calling Sunrise Homes.' } },
+          { id: 'fn', type: 'function', data: { label: 'Lookup' } },
+          { id: 'n3', type: 'ending', data: { label: 'Goodbye', text: 'Thank you!' } },
+          { id: 'a1', type: 'agentTransfer', data: { label: 'To support', targetAgentId: oldest.id } },
+        ],
+        edges: [{ source: 'n1', target: 'fn' }, { source: 'fn', target: 'n3' }, { source: 'n1', target: 'a1' }],
+      },
+    };
+    const r = await withModel([answer], () => fa.assistFlow(u, { agentId: agent.id, message: 'make the greeting warmer', callFlow: flow }));
+    const by = new Map(r.callFlow.nodes.map((n) => [n.id, n]));
+    assert.strictEqual(by.get('a1').data.targetAgentId, oldest.id, 'hand-over to an older agent of the account kept');
+    assert.ok(!r.notes.some((x) => /choose the agent/.test(x)), r.notes.join(' | '));
+    assert.ok(by.has('st'), 'start step kept');
+    assert.strictEqual(by.get('st').data.text, 'Namaste! Sunrise Homes se Asha bol rahi hoon.');
+    assert.ok(r.callFlow.edges.some((e) => e.source === 'st' && e.target === 'n1'), 'its link kept');
+    assert.strictEqual(by.get('n1').data.text, 'Hello! Thanks for calling Sunrise Homes.');
   });
 
   await test('assistant: asks before removing most of the flow, removes when asked; an unclear request changes nothing', async () => {

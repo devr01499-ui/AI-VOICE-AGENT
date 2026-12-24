@@ -256,6 +256,43 @@ test('Enterprise: Undo of a call-flow change keeps follow-up edits made by hand 
   expect(put.graph.nodes.map((n: any) => n.type)).toEqual(['start', 'whatsapp', 'notify']);
 });
 
+test('Enterprise: a step added by hand while the assistant is answering is kept; the late answer is not applied and it says so', async ({ page }) => {
+  const proposal = {
+    reply: 'Added the budget question.', changes: ['Added "Ask budget".'], notes: [], followUps: null,
+    callFlow: {
+      schemaVersion: 1,
+      nodes: [AGENT.flowGraph.nodes[0], { id: 'ai_budget', type: 'askQuestion', position: { x: 300, y: 190 }, data: { label: 'Ask budget', question: 'What budget?' } }, AGENT.flowGraph.nodes[1]],
+      edges: [{ id: 'e_n1_ai', source: 'n1', target: 'ai_budget' }, { id: 'e_ai_n4', source: 'ai_budget', target: 'n4' }],
+    },
+  };
+  let answer: (() => void) | null = null;
+  const asked = new Promise<void>((resolveAsked) => {
+    void openBuilder(page, { followUps: true, assistant: true }, {
+      '/api/v2/workflows/assistant': (route) => new Promise<void>((done) => {
+        answer = () => { void ok(route, proposal).then(done); };
+        resolveAsked();
+      }),
+    }).then(async () => {
+      await page.getByTestId('flow-assistant-open').click();
+      await page.getByTestId('flow-assistant-input').fill('Ask for the budget');
+      await page.getByTestId('flow-assistant-send').click();
+    });
+  });
+  await asked;
+  // While the assistant is still working, the business adds a step by hand.
+  await page.getByRole('button', { name: 'Close the assistant' }).click();
+  await page.getByRole('button', { name: /^Ending/ }).first().click();
+  await expect(page.locator('.react-flow__node')).toHaveCount(3);
+  answer!();
+  await page.getByTestId('flow-assistant-open').click();
+  await expect(page.getByTestId('flow-assistant-reply')).toContainText('Added the budget question.');
+  await expect(page.getByTestId('flow-assistant')).toContainText('did not apply my change');
+  // The hand-made step is still there and the late answer did not land.
+  await expect(page.locator('.react-flow__node')).toHaveCount(3);
+  await expect(page.locator('.react-flow__node[data-id="ai_budget"]')).toHaveCount(0);
+  await expect(page.getByTestId('flow-assistant-undo')).toBeDisabled();
+});
+
 test('Enterprise: an error from the assistant shows in the chat and changes nothing', async ({ page }) => {
   await openBuilder(page, { followUps: true, assistant: true }, {
     '/api/v2/workflows/assistant': (route) => json(route, 502, { success: false, error: { code: 'AI_BAD_OUTPUT', message: 'The assistant could not make that change. Try saying it another way, one change at a time.' } }),
