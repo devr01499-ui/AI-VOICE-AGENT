@@ -1,26 +1,29 @@
 /**
- * /api/v2/workflows — the account's one workflow (Enterprise). Design: docs/WORKFLOWS_DESIGN.md.
+ * /api/v2/workflows: "After the call" follow-ups of conversational agents (Growth plan and above, up
+ * to 5 agents switched on per account) and the flow builder's AI assistant (Enterprise). Design:
+ * docs/WORKFLOWS_DESIGN.md. The path keeps its name so links already sent (unsubscribe, event link)
+ * keep working.
  *
- *  GET    /                         the workflow (or an empty draft) + whether the plan allows it
- *  PUT    /                         save { name, description, graph, rules }
- *  POST   /status                   { status: 'active' | 'paused' }
- *  DELETE /                         delete the workflow, its runs and log (connections stay)
- *  POST   /hook-token               new secret for the event URL (shown once)
- *  POST   /generate                 { description } → AI draft (not saved; the business edits, then saves)
- *  GET    /templates/:id            ready draft: real_estate | collections | hr
- *  GET    /connections              app connections (secrets never returned)
- *  POST   /connections              add or update { id?, kind, label, config, secret }
- *  POST   /connections/:id/test     check the credentials against the app
- *  DELETE /connections/:id
- *  POST   /runs/import              { rows: [{ phone, email, name, vars, reference }], whatsappOptIn, optInSource }
- *  POST   /runs/test                one run for the business's own number/email
- *  GET    /runs                     ?status=&before=&limit=
+ *  GET    /access                      what the plan allows: { followUps, assistant, maxActiveFollowUps }
+ *  POST   /assistant                   { agentId?, message, history, callFlow, followUps } → reply + checked changes (not saved)
+ *  GET    /agents/:agentId             the agent's follow-ups (or an empty draft)
+ *  PUT    /agents/:agentId             save { name, description, graph, rules }
+ *  POST   /agents/:agentId/status      { status: 'active' | 'paused' }
+ *  DELETE /agents/:agentId             delete the follow-ups, their runs and log (connections stay)
+ *  POST   /agents/:agentId/hook-token  new secret for the event link (shown once)
+ *  POST   /agents/:agentId/test        one test run for the business's own number/email { outcome }
+ *  GET    /agents/:agentId/templates/:id  ready draft: real_estate | collections | hr
+ *  GET    /runs                        ?agentId=&status=&before=&limit=
  *  POST   /runs/:id/stop
- *  GET    /events                   ?runId=&before=&limit=
- *  POST   /opt-outs                 { channel, address }
- *  POST   /hook                     public: Authorization: Bearer wfh_… (the customer's own system)
- *  GET    /unsubscribe              public: confirmation page from an email link
- *  POST   /unsubscribe              public: one-click unsubscribe (RFC 8058) or the page's button
+ *  GET    /events                      ?agentId=&runId=&before=&limit=
+ *  GET    /connections                 app connections (secrets never returned)
+ *  POST   /connections                 add or update { id?, kind, label, config, secret }
+ *  POST   /connections/:id/test        check the credentials against the app
+ *  DELETE /connections/:id
+ *  POST   /opt-outs                    { channel, address }
+ *  POST   /hook                        public: Authorization: Bearer wfh_… (the customer's own system)
+ *  GET    /unsubscribe                 public: confirmation page from an email link
+ *  POST   /unsubscribe                 public: one-click unsubscribe (RFC 8058) or the page's button
  *
  * Signed-in routes act on the workspace owner's account (effectiveWorkspaceId); changes need an
  * editor; every route is rate limited.
@@ -32,11 +35,12 @@ import { aiFeatureLimiter, getRateLimitKey, webhookRateLimiter } from '../middle
 import { TextModelError } from '../services/ai/textModel';
 import { AppError } from '../types/errors';
 import { logAuditEvent } from '../utils/auditLogger';
-import { generateDraft, templateDraft } from '../workflows/generator';
+import { templateDraft } from '../workflows/generator';
+import { assistFlow } from '../workflows/flowAssistant';
 import { ConnectionError, deleteConnection, listConnections, saveConnection, testConnection } from '../workflows/connections';
 import {
-  addOptOut, assertEnterprise, deleteWorkflow, getWorkflow, handleHook, importList, listEvents, listRuns,
-  rotateHookToken, saveWorkflow, setWorkflowStatus, stopRun, testRun, unsubscribe, unsubscribeLinkValid,
+  addOptOut, assertFollowUpsPlan, builderAccess, deleteFollowUps, getFollowUps, handleHook, listEvents, listRuns,
+  rotateHookToken, saveFollowUps, setFollowUpsStatus, stopRun, testRun, unsubscribe, unsubscribeLinkValid,
 } from '../workflows/WorkflowService';
 
 const router = Router();
@@ -48,7 +52,9 @@ const limiter = (windowMin: number, max: number, error: string) => rateLimit({
 const readLimiter = limiter(15, 300, 'Too many requests. Please wait a few minutes.');
 const writeLimiter = limiter(15, 60, 'Too many changes in a short time. Please wait a few minutes.');
 const connectionTestLimiter = limiter(60, 20, 'Too many connection tests. Please wait a while, check the details, then try again.');
-const importLimiter = limiter(60, 20, 'Too many uploads in the last hour. Please wait a little.');
+const testLimiter = limiter(60, 20, 'Too many test runs in the last hour. Please wait a little.');
+// The assistant: 40 messages an hour per account on top of the shared AI limit.
+const assistantLimiter = limiter(60, 40, 'You have sent the assistant many messages in the last hour. Please wait a little and try again.');
 const publicLimiter = limiter(15, 60, 'Too many requests.');
 
 const workspaceOf = (req: Request): string => (req as any).effectiveWorkspaceId || (req as any).userId;
@@ -63,11 +69,11 @@ const handle = (fn: (req: Request, res: Response) => Promise<unknown>) => async 
     if (err instanceof ConnectionError) return next(new AppError(400, 'CONNECTION_ERROR', err.message));
     if (err instanceof TextModelError) {
       const map: Record<string, [number, string]> = {
-        timeout: [504, 'The AI builder took too long. Please try again.'],
-        blocked: [422, 'The AI builder could not process this text. Please rephrase it.'],
-        bad_output: [502, 'The AI could not turn this description into a workflow. Try again, one step per line.'],
+        timeout: [504, 'The assistant took too long. Please try again.'],
+        blocked: [422, 'The assistant could not process this text. Please rephrase it.'],
+        bad_output: [502, 'The assistant could not make that change. Try saying it another way, one change at a time.'],
       };
-      const [status, message] = map[err.kind] || [503, 'The AI builder is busy or unavailable right now. Please try again in a minute.'];
+      const [status, message] = map[err.kind] || [503, 'The assistant is busy or unavailable right now. Please try again in a minute.'];
       return next(new AppError(status, `AI_${err.kind.toUpperCase()}`, message));
     }
     next(err);
@@ -77,40 +83,49 @@ const handle = (fn: (req: Request, res: Response) => Promise<unknown>) => async 
 const audit = (req: Request, action: string, details: Record<string, unknown> = {}) =>
   logAuditEvent({ workspaceOwnerId: workspaceOf(req), actorUserId: actorOf(req), action, targetId: workspaceOf(req), metadata: details });
 
-router.get('/', requireAuth, readLimiter, handle((req) => getWorkflow(workspaceOf(req))));
+router.get('/access', requireAuth, readLimiter, handle((req) => builderAccess(workspaceOf(req))));
 
-router.put('/', requireAuth, requireEditor, writeLimiter, handle(async (req) => {
-  const w = await saveWorkflow(workspaceOf(req), req.body || {});
-  audit(req, 'workflow.saved', { version: w.version, steps: w.graph.nodes.length });
+router.post('/assistant', requireAuth, requireEditor, assistantLimiter, aiFeatureLimiter, handle(async (req) => {
+  const r = await assistFlow(workspaceOf(req), req.body || {});
+  audit(req, 'flow_assistant.used', { agentId: typeof req.body?.agentId === 'string' ? req.body.agentId : null, changedCallFlow: Boolean(r.callFlow), changedFollowUps: Boolean(r.followUps) });
+  return r;
+}));
+
+router.get('/agents/:agentId', requireAuth, readLimiter, handle((req) => getFollowUps(workspaceOf(req), req.params.agentId)));
+
+router.put('/agents/:agentId', requireAuth, requireEditor, writeLimiter, handle(async (req) => {
+  const w = await saveFollowUps(workspaceOf(req), req.params.agentId, req.body || {});
+  audit(req, 'follow_ups.saved', { agentId: w.agentId, version: w.version, steps: w.graph.nodes.length });
   return w;
 }));
 
-router.post('/status', requireAuth, requireEditor, writeLimiter, handle(async (req) => {
-  const w = await setWorkflowStatus(workspaceOf(req), req.body?.status);
-  audit(req, 'workflow.status', { status: w.status });
+router.post('/agents/:agentId/status', requireAuth, requireEditor, writeLimiter, handle(async (req) => {
+  const w = await setFollowUpsStatus(workspaceOf(req), req.params.agentId, req.body?.status);
+  audit(req, 'follow_ups.status', { agentId: w.agentId, status: w.status });
   return w;
 }));
 
-router.delete('/', requireAuth, requireEditor, writeLimiter, handle(async (req) => {
-  const deleted = await deleteWorkflow(workspaceOf(req));
-  if (deleted) audit(req, 'workflow.deleted');
+router.delete('/agents/:agentId', requireAuth, requireEditor, writeLimiter, handle(async (req) => {
+  const deleted = await deleteFollowUps(workspaceOf(req), req.params.agentId);
+  if (deleted) audit(req, 'follow_ups.deleted', { agentId: req.params.agentId });
   return { deleted };
 }));
 
-router.post('/hook-token', requireAuth, requireEditor, writeLimiter, handle(async (req) => {
-  const t = await rotateHookToken(workspaceOf(req));
-  audit(req, 'workflow.hook_token_rotated');
+router.post('/agents/:agentId/hook-token', requireAuth, requireEditor, writeLimiter, handle(async (req) => {
+  const t = await rotateHookToken(workspaceOf(req), req.params.agentId);
+  audit(req, 'follow_ups.hook_token_rotated', { agentId: req.params.agentId });
   return t;
 }));
 
-router.post('/generate', requireAuth, requireEditor, aiFeatureLimiter, handle(async (req) => {
-  await assertEnterprise(workspaceOf(req));
-  return generateDraft(workspaceOf(req), req.body || {});
+router.post('/agents/:agentId/test', requireAuth, requireEditor, testLimiter, handle(async (req) => {
+  const r = await testRun(workspaceOf(req), req.params.agentId, req.body || {});
+  audit(req, 'follow_ups.test_run', { agentId: req.params.agentId });
+  return r;
 }));
 
-router.get('/templates/:id', requireAuth, readLimiter, handle(async (req) => {
-  await assertEnterprise(workspaceOf(req));
-  return templateDraft(workspaceOf(req), String(req.params.id));
+router.get('/agents/:agentId/templates/:id', requireAuth, readLimiter, handle(async (req) => {
+  await assertFollowUpsPlan(workspaceOf(req));
+  return templateDraft(workspaceOf(req), String(req.params.id), req.params.agentId);
 }));
 
 // ─── App connections ─────────────────────────────────────────────────────────
@@ -118,43 +133,31 @@ router.get('/templates/:id', requireAuth, readLimiter, handle(async (req) => {
 router.get('/connections', requireAuth, readLimiter, handle((req) => listConnections(workspaceOf(req))));
 
 router.post('/connections', requireAuth, requireEditor, writeLimiter, handle(async (req) => {
-  await assertEnterprise(workspaceOf(req));
+  await assertFollowUpsPlan(workspaceOf(req));
   const c = await saveConnection(workspaceOf(req), req.body || {});
-  audit(req, 'workflow.connection_saved', { kind: c.kind, connectionId: c.id });
+  audit(req, 'follow_ups.connection_saved', { kind: c.kind, connectionId: c.id });
   return c;
 }));
 
 router.post('/connections/:id/test', requireAuth, requireEditor, connectionTestLimiter, handle(async (req) => {
-  await assertEnterprise(workspaceOf(req));
+  await assertFollowUpsPlan(workspaceOf(req));
   return testConnection(workspaceOf(req), String(req.params.id));
 }));
 
 router.delete('/connections/:id', requireAuth, requireEditor, writeLimiter, handle(async (req) => {
   const deleted = await deleteConnection(workspaceOf(req), String(req.params.id));
   if (!deleted) throw new AppError(404, 'NOT_FOUND', 'Connection not found.');
-  audit(req, 'workflow.connection_deleted', { connectionId: req.params.id });
+  audit(req, 'follow_ups.connection_deleted', { connectionId: req.params.id });
   return { deleted };
 }));
 
 // ─── Runs ────────────────────────────────────────────────────────────────────
 
-router.post('/runs/import', requireAuth, requireEditor, importLimiter, handle(async (req) => {
-  const r = await importList(workspaceOf(req), req.body || {});
-  audit(req, 'workflow.list_imported', { started: r.started, skipped: r.skippedCount, whatsappOptIn: req.body?.whatsappOptIn === true });
-  return r;
-}));
-
-router.post('/runs/test', requireAuth, requireEditor, importLimiter, handle(async (req) => {
-  const r = await testRun(workspaceOf(req), req.body || {});
-  audit(req, 'workflow.test_run');
-  return r;
-}));
-
 router.get('/runs', requireAuth, readLimiter, handle((req) => listRuns(workspaceOf(req), req.query)));
 
 router.post('/runs/:id/stop', requireAuth, requireEditor, writeLimiter, handle(async (req) => {
   const stopped = await stopRun(workspaceOf(req), String(req.params.id));
-  if (!stopped) throw new AppError(404, 'NOT_FOUND', 'No running workflow for that person.');
+  if (!stopped) throw new AppError(404, 'NOT_FOUND', 'No running follow-ups for that person.');
   return { stopped };
 }));
 
@@ -162,7 +165,7 @@ router.get('/events', requireAuth, readLimiter, handle((req) => listEvents(works
 
 router.post('/opt-outs', requireAuth, requireEditor, writeLimiter, handle(async (req) => {
   const o = await addOptOut(workspaceOf(req), req.body || {});
-  audit(req, 'workflow.opt_out_added', { channel: o.channel });
+  audit(req, 'follow_ups.opt_out_added', { channel: o.channel });
   return o;
 }));
 

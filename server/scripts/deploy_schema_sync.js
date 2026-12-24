@@ -13,6 +13,7 @@
  *  2. keeps only additive parts: CREATE TABLE, CREATE [UNIQUE] INDEX, ALTER TABLE ... ADD
  *     COLUMN / ADD CONSTRAINT (clause by clause: Prisma merges clauses per table);
  *  3. NEVER drops, renames or retypes anything: those parts are skipped and listed in the log
+ *     (one owner-approved exception, an index only: COMPANION_DATA for workflows.agent_id)
  *     (e.g. the full-text index the baseline creates, which schema.prisma cannot describe);
  *  4. applies the additive SQL in ONE transaction with lock/statement timeouts (all or nothing),
  *     plus the one-time data step of a migration whose column it adds;
@@ -61,6 +62,25 @@ const COMPANION_DATA = [
     table: 'invoices',
     column: 'email_status',
     sql: `UPDATE "invoices" SET "email_status" = 'not_sent' WHERE "email_status" IS NULL`,
+  },
+  {
+    // 20261224180000_flow_followups: one set of follow-ups per agent replaces one workflow per account.
+    // The only non-additive step this script ever runs, approved by the owner (2026-12-24): the old
+    // one-per-account unique index is replaced (the per-agent one is created above); no data is deleted.
+    table: 'workflows',
+    column: 'agent_id',
+    sql: `DROP INDEX IF EXISTS "workflows_user_id_key"`,
+  },
+  {
+    // ...rows from the removed Workflows page (no agent) stop: unfinished runs stopped, the row paused.
+    table: 'workflows',
+    column: 'agent_id',
+    sql: `UPDATE "workflow_runs" SET "status" = 'stopped', "outcome" = 'moved_to_flow_builder', "next_run_at" = NULL, "locked_by" = NULL, "locked_at" = NULL, "completed_at" = CURRENT_TIMESTAMP WHERE "status" IN ('pending', 'waiting', 'running') AND "workflow_id" IN (SELECT "id" FROM "workflows" WHERE "agent_id" IS NULL)`,
+  },
+  {
+    table: 'workflows',
+    column: 'agent_id',
+    sql: `UPDATE "workflows" SET "status" = 'paused' WHERE "agent_id" IS NULL AND "status" = 'active'`,
   },
 ];
 
@@ -217,7 +237,7 @@ async function main() {
   return 0;
 }
 
-module.exports = { classify, migrationUrl };
+module.exports = { classify, migrationUrl, COMPANION_DATA };
 
 if (require.main === module) {
   main().then((code) => process.exit(code)).catch((err) => {

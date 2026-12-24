@@ -365,7 +365,8 @@ app.post('/api/v2/calls/outbound', requireAuthOrApiKey, sensitiveOperationsLimit
 app.use('/api/v2/agents', requireAuth, agentRoutes);
 app.use('/api/v2/numbers', requireAuth, numbersRoutes);
 app.use('/api/v2/carrier-connections', carrierConnectionRoutes);
-// Workflows (Enterprise): signed-in routes check auth themselves; /hook and /unsubscribe are public.
+// Follow-ups after the call (Growth+) and the flow builder's AI assistant (Enterprise): signed-in
+// routes check auth themselves; /hook and /unsubscribe are public.
 app.use('/api/v2/workflows', workflowRoutes);
 app.use('/api/v2/knowledge-base', requireAuth, kbRoutes);
 // Public pre-signup routes (validate-signup, consent) first, then the authenticated user API.
@@ -868,8 +869,8 @@ async function bootstrap(): Promise<void> {
 
     // Free-plan keep-alive: ping our own public /live every 5 minutes so Render never idles the
     // server (an idle server misses incoming calls). Off with KEEP_ALIVE=off.
-    // Workflows (Enterprise): every 10 s, move due runs one step; every minute, start runs from
-    // schedules and incoming calls. Docs: docs/WORKFLOWS_DESIGN.md.
+    // Follow-ups after the call: every 10 s, move due runs one step; every minute, start runs after
+    // the calls of agents whose follow-ups are on. Docs: docs/WORKFLOWS_DESIGN.md.
     import('./workflows/WorkflowService')
       .then(({ startWorkflowTriggers }) => startWorkflowTriggers())
       .catch((err) => logger.warn('Workflows: engine not started', { error: err instanceof Error ? err.message : String(err) }));
