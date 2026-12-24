@@ -795,7 +795,7 @@ export default function VisualFlowCanvas({
     e: eds.map((e) => ({ s: e.source, t: e.target, l: typeof e.label === 'string' ? e.label : '' })),
   });
   const followUpsContentKey = (s: FollowUpsSnapshot | null) => (s ? stableKey({
-    n: s.graph.nodes.map(({ position: _p, ...n }) => n), e: s.graph.edges, r: s.rules,
+    n: s.graph.nodes.map((n) => ({ ...n, position: null })), e: s.graph.edges, r: s.rules,
   }) : '');
 
   const applyAssistantFlow = (flow: CallFlowGraph) => {
