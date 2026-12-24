@@ -8,6 +8,16 @@ import { ProviderError } from '../types/errors';
 /** kycMode of a local sub-account row that Vobiz says does not exist (never retried). */
 export const SUB_ACCOUNT_MISSING_MODE = 'missing_at_carrier';
 
+/**
+ * True when the carrier's answer means "this sub-account does not exist / is not yours": asking
+ * again can never succeed (Vobiz support 2026-12-24). 404, or 400/403 whose message says so.
+ * 401 (our master keys) and 5xx (carrier trouble) are not about the sub-account: retried later.
+ */
+export function carrierSaysSubAccountMissing(status: number, body: string): boolean {
+  if (status === 404) return true;
+  return (status === 400 || status === 403) && /not\s*found|not\s*associated|does\s*not\s*exist|no\s*such|invalid\s*sub/i.test(body || '');
+}
+
 /** Sub-account auth id -> time of the last refused business_type update (in-process retry pause). */
 const businessTypeAttempts = new Map<string, number>();
 const BUSINESS_TYPE_RETRY_MS = 6 * 60 * 60 * 1000;
@@ -308,6 +318,16 @@ export class VobizSubAccountService {
     if (this.isMock) return null;
     const res = await fetch(`${this.apiBase()}/sub-accounts/${encodeURIComponent(subAuthId)}/kyc/status`, { headers: this.masterHeaders() });
     if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      // The carrier does not have this sub-account (e.g. a test account deleted in its console):
+      // asking again can never succeed (Vobiz support 2026-12-24: thousands of such errors a day).
+      // Mark it once; nothing asks the carrier about it again. 401 (our master keys) and 5xx
+      // (carrier trouble) are not about this sub-account and are retried later.
+      if (carrierSaysSubAccountMissing(res.status, text)) {
+        await prisma.vobizSubAccount.updateMany({ where: { authId: subAuthId }, data: { kycMode: SUB_ACCOUNT_MISSING_MODE, kycStatus: 'pending', kycCallsBlocked: true, kycVerifiedAt: null } }).catch(() => {});
+        logger.error('[ADMIN_ALERT][VOBIZ_KYC_MODE] sub-account does not exist at Vobiz; marked missing_at_carrier and no longer checked', { subAuthId, status: res.status });
+        return null;
+      }
       logger.warn('VobizSubAccountService: KYC status request failed', { subAuthId, status: res.status });
       return null;
     }
@@ -334,7 +354,7 @@ export class VobizSubAccountService {
     });
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      if (res.status === 404) {
+      if (carrierSaysSubAccountMissing(res.status, text)) {
         // The carrier has no such sub-account (e.g. a leftover test row): retrying every 30 minutes
         // can never succeed. Mark it once and stop; calls stay blocked for it (it cannot call anyway).
         await prisma.vobizSubAccount.update({ where: { id: subAccount.id }, data: { kycMode: SUB_ACCOUNT_MISSING_MODE, kycStatus: 'pending', kycCallsBlocked: true, kycVerifiedAt: null } }).catch(() => {});

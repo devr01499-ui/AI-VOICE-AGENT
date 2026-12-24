@@ -140,9 +140,20 @@ export class PlivoComplianceService {
   }
 }
 
+/**
+ * One scheduled run. Like the Vobiz KYC poll, it only asks the carrier while the owner offers
+ * platform-bought numbers (switch managedNumbers, OFF by default since customers connect their own
+ * carrier account): otherwise leftover applications would be polled forever.
+ */
+export async function runScheduledPlivoCompliancePoll(service: { refreshPending(): Promise<number> } = new PlivoComplianceService()): Promise<number | 'managed_numbers_off'> {
+  const { PlatformConfigService } = await import('./PlatformConfigService');
+  if (!PlatformConfigService.getSwitches().managedNumbers) return 'managed_numbers_off';
+  return service.refreshPending();
+}
+
 let timer: NodeJS.Timeout | null = null;
 export function startPlivoCompliancePoll(intervalMs = 15 * 60 * 1000): void {
   if (timer) return;
-  timer = setInterval(() => { new PlivoComplianceService().refreshPending().catch(() => {}); }, intervalMs);
+  timer = setInterval(() => { runScheduledPlivoCompliancePoll().catch(() => {}); }, intervalMs);
   timer.unref?.();
 }
