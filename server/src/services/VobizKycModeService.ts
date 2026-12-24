@@ -87,8 +87,18 @@ export async function promoteLegacySubAccounts(
 
 let timer: NodeJS.Timeout | null = null;
 
+/**
+ * One scheduled run: only while the owner offers platform-bought numbers (switch managedNumbers,
+ * OFF by default: customers connect their own carrier account and do KYC there). Read every run.
+ */
+export async function runScheduledKycModeMigration(service?: VobizSubAccountService): Promise<{ switched: number; failed: number } | 'managed_numbers_off'> {
+  const { PlatformConfigService } = await import('./PlatformConfigService');
+  if (!PlatformConfigService.getSwitches().managedNumbers) return 'managed_numbers_off';
+  return promoteLegacySubAccounts(service);
+}
+
 export function startKycModeMigration(intervalMs = 30 * 60 * 1000): void {
-  const run = () => promoteLegacySubAccounts().catch((err) => logger.warn('VobizKycMode: run skipped', { error: String(err) }));
+  const run = () => runScheduledKycModeMigration().catch((err) => logger.warn('VobizKycMode: run skipped', { error: String(err) }));
   backfillLegacyKycMode()
     .then((n) => { if (n > 0) logger.info('VobizKycMode: legacy sub-accounts marked personal_use (inherited KYC)', { count: n }); })
     .catch((err) => logger.warn('VobizKycMode: backfill skipped', { error: String(err) }))

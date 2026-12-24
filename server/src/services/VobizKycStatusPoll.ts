@@ -1,6 +1,7 @@
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
-import { VobizSubAccountService } from './VobizSubAccountService';
+import { VobizSubAccountService, SUB_ACCOUNT_MISSING_MODE } from './VobizSubAccountService';
+import { PlatformConfigService } from './PlatformConfigService';
 import { ADMIN_EMAIL } from '../config/constants';
 
 /**
@@ -32,7 +33,8 @@ export async function refreshPendingVobizKyc(
   const pending = await prisma.vobizSubAccount.findMany({
     where: {
       kycStatus: 'pending',
-      NOT: { authId: { startsWith: 'SA_MOCK_' } },
+      // Simulated rows, and rows the carrier said it does not have, are never asked about again.
+      AND: [{ NOT: { authId: { startsWith: 'SA_MOCK_' } } }, { NOT: { kycMode: SUB_ACCOUNT_MISSING_MODE } }],
       user: { is: { accountType: { not: 'admin' }, email: { not: ADMIN_EMAIL } } },
       ...(opts.userIds ? { userId: { in: opts.userIds } } : {}),
     },
@@ -63,12 +65,26 @@ export async function refreshPendingVobizKyc(
   return { checked: pending.length + owners.length, changed };
 }
 
+/**
+ * One scheduled run. Customers now connect their own carrier account and do KYC there (BYOC), so
+ * Claritiy has no sub-accounts to check unless the owner turns platform-bought numbers back on
+ * (Admin > Control Panel, switch managedNumbers, OFF by default). While it is off, nothing is sent
+ * to the carrier (Vobiz support 2026-12-24: ~8,000 failed KYC status calls a day for 27 leftover
+ * test sub-accounts). The switch is read on every run, so turning it on resumes the checks.
+ */
+export async function runScheduledVobizKycPoll(
+  service?: VobizSubAccountService,
+): Promise<{ checked: number; changed: number; skipped?: 'managed_numbers_off' }> {
+  if (!PlatformConfigService.getSwitches().managedNumbers) return { checked: 0, changed: 0, skipped: 'managed_numbers_off' };
+  return refreshPendingVobizKyc(service);
+}
+
 let timer: NodeJS.Timeout | null = null;
 
-/** Every 5 minutes (first run 1 minute after boot). No-op without Vobiz credentials (simulated mode). */
+/** Every 5 minutes (first run 1 minute after boot) while managed numbers are on. */
 export function startVobizKycStatusPoll(intervalMs = 5 * 60 * 1000): void {
   if (timer) return;
-  const run = () => refreshPendingVobizKyc().catch((err) => logger.warn('VobizKycStatusPoll: run skipped', { error: String(err) }));
+  const run = () => runScheduledVobizKycPoll().catch((err) => logger.warn('VobizKycStatusPoll: run skipped', { error: String(err) }));
   setTimeout(run, 60 * 1000).unref?.();
   timer = setInterval(run, intervalMs);
   timer.unref?.();
