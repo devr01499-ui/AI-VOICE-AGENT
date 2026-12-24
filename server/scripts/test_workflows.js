@@ -417,6 +417,18 @@ async function main() {
       assert.strictEqual(bad.status, 400);
       const xss = await fetch(`${base}/unsubscribe?u=x&e=${encodeURIComponent('<script>alert(1)</script>')}&s=y`);
       assert.ok(!(await xss.text()).includes('<script>alert'), 'address is escaped');
+      // A broken or edited link (no details, wrong signature, odd characters) says so; it never shows
+      // a blank "Stop these emails?" form, and odd characters never cause a server error.
+      for (const qs of ['', `?u=${u}&e=${encodeURIComponent(e)}&s=${'0'.repeat(32)}`, `?u=${u}&e=${encodeURIComponent(e)}&s=${'é'.repeat(32)}`]) {
+        const r = await fetch(`${base}/unsubscribe${qs}`);
+        assert.strictEqual(r.status, 400, `GET ${qs || '(no details)'}`);
+        const t = await r.text();
+        assert.match(t, /This link is not valid/);
+        assert.ok(!t.includes('<form'), 'no unsubscribe button on a bad link');
+        const p2 = await fetch(`${base}/unsubscribe${qs}`, { method: 'POST' });
+        assert.strictEqual(p2.status, 400, `POST ${qs || '(no details)'}`);
+      }
+      assert.strictEqual(await prisma.workflowOptOut.count({ where: { userId: u } }), 1, 'bad links changed nothing');
     } finally { server.close(); }
   });
 
