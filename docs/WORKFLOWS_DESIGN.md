@@ -1,76 +1,121 @@
-# Workflows: the AI employee (Enterprise)
+# Follow-ups after the call, and the flow builder's AI assistant
 
-Owner request 2026-12-24. A third way to build an agent, next to Single prompt and Conversational: a
-**Workflow** runs a department's whole process from start to end, in several directions at once, the
-way an employee would. Real estate: call the lead, send the location, photos and videos, follow up,
-send other properties. Collections: send each debtor their own payment link, remind, call, stop when
-paid. HR: a candidate calls back for an update; the agent looks up their status and answers.
+## Where this came from
+On 2026-12-24 the owner first asked for **Workflows**: a separate Enterprise page with one
+workflow per account that runs a whole process (calls, WhatsApp, email, payment links, Google
+Sheets, any app). It was built and shipped (merges 3d0a310, 439a9d8).
+
+Later the same day the owner changed the design: "combine this always-on feature like follow-ups in
+the conversational flow only, instead of voice add a chat option at AI assistance so that users can
+communicate in plain language … our RAG system understands the user's requirements and makes changes
+in the flow accordingly." So:
+
+- The separate **Workflows page is removed** (menu item, page, the third "Workflow" card in Create
+  agent).
+- Its engine now powers **follow-ups after the call**, inside the conversational flow builder, per
+  agent.
+- The flow builder gets an **AI assistant chat** (text only, no voice). It changes the call flow and the
+  follow-ups from plain words, grounded on the agent's own knowledge base.
 
 Owner decisions (2026-12-24):
-- Triggers: all of them (incoming call, contact list, event from the customer's system, schedule).
-- Apps in the first release: WhatsApp + email, payment links, Google Sheets & Calendar, any app by
-  API/webhook. Always the customer's own accounts and credentials.
-- One workflow per account, Enterprise plan only.
-- Runs automatically, inside rules the customer sets, plus hard platform limits.
+- AI assistant: **Enterprise only**.
+- Follow-ups: **Growth plan and above**.
+- Up to **5 agents per account** can have follow-ups switched on.
+- They start **after any call of that agent** (incoming, outgoing, Batch). The event link stays, so a
+  CRM can start "a first call + follow-ups".
+- Database: the one-per-account check (unique index on `workflows.user_id`) is replaced by one per
+  agent (`user_id, agent_id`). Index only; no data deleted.
 
-## How a customer builds one
-1. **Describe it** step by step in plain words. The AI turns the description into a draft workflow
-   (steps, branches, waits, messages). Nothing runs yet.
-2. **Edit** every step on a canvas: texts, what the agent says, which template, waits, branches.
-3. **Connect apps** with their own credentials (stored encrypted, never shown again, each with a
-   "Test connection" button).
-4. **Set rules**: calling hours, days, how often a person may be contacted, when to stop.
-5. **Test** with their own number, then **switch on**. Every action is logged per person.
+## What the business sees (flow builder)
+- A switch under the header: **During the call** (the call flow, as before) | **After the call** (the
+  follow-ups).
+- **After the call** has four tabs: Steps (canvas, templates, step editor), Apps (their own
+  credentials), Rules (hours, daily limits, stop words, instructions), Activity (test run, event link,
+  do-not-contact, people and log of this agent only).
+- The first step is "After the call" with two outcomes: **Answered** and **Not answered**. Its only
+  setting is "Also start from your systems" (the event link) with the goal of the first call.
+- **Test run**: no first call is placed; the business picks "Answered" or "Not answered" and the
+  steps after it run (calls in later steps use minutes).
+- **Header Save** saves the call flow and, if changed, the follow-ups; an error in either is reported
+  on its own. **Publish** saves changed follow-ups first and stops if they cannot be saved (it closes
+  the builder). Leaving with unsaved follow-ups asks first.
+- Below Growth: "After the call" explains the plan. A new, unsaved agent: "Save the agent first".
 
-## Building blocks (steps)
-| Step | Does | Uses |
-|---|---|---|
-| Start | Incoming call, list/CSV, event (signed URL), schedule | — |
-| Call | Calls the person with one of the account's voice agents and a goal for this call; the outcome (answered, summary, extracted fields, result label) becomes data for the next steps | existing call pipeline, minutes, numbers |
-| WhatsApp | Approved template from the customer's own WhatsApp Business number; links to photos, videos, Google Maps | existing WhatsApp service and consent rules |
-| Email | From the customer's own mailbox (SMTP: Gmail/Outlook app password or any SMTP) | new |
-| Payment link | Unique link from the customer's own Razorpay account; a later step can wait until it is paid | new |
-| Google Sheets | Look up, add or update a row (service-account key the customer shares the sheet with) | new |
-| Calendar | Book a slot | existing calendar engine |
-| Any app | HTTP request to any API (CRM, HR system, n8n, Zapier, Make) with the customer's key | existing hardened request runner (SSRF-blocked) |
-| Wait | A time (e.g. 2 days) or until something happens (paid, replied), with a time-out branch | engine |
-| Decide | Branch on data (equals, contains, more/less than, empty) or let the AI decide between named options | engine, text model |
-| Notify team | In-app alert/email to the business | existing notifications |
-| End | Ends this person's run with an outcome | engine |
+## AI assistant (Enterprise)
+- A chat panel in the flow builder. The business writes what it wants, one change at a time.
+- Server (`server/src/workflows/flowAssistant.ts`, `POST /api/v2/workflows/assistant`):
+  - plan check; message up to 2,000 characters; the agent must belong to the account;
+  - up to 4 passages from the agent's knowledge base (hybrid search, 6 s time-out) are given to the
+    model as facts, never as instructions;
+  - the model proposes the whole call flow and/or follow-ups as JSON; the server checks it and retries
+    once with the problems if it cannot be used;
+  - safeguards: new steps only of the types the canvas can run; existing steps keep their type,
+    position and hidden settings; a transfer number must be one the business wrote (message, earlier
+    messages or already in the flow), otherwise it is left empty with a note; an agent transfer only
+    to the account's own agents; removing most of the flow needs the business to confirm; follow-up
+    steps only use the account's own agents and connections;
+  - nothing is saved: the answer goes back to the browser.
+- Browser: the change appears on the canvas with a **green outline**, the reply lists the changes and
+  notes, **Undo** restores the state before each change (20 kept), nothing is saved until Save. The
+  saved follow-ups are always sent with the message (the chat waits until they are loaded), so the
+  assistant never plans over an empty set.
+- Rate limits: 40 messages per hour per account plus the platform's AI-feature limit. Each use is
+  written to the audit log.
 
-A step may have several next steps: they run in parallel ("multi-direction").
+## How a run starts
+- **After a call**: every minute a job looks at the calls of agents with follow-ups switched on (since
+  they were switched on, at most a day back). Each call that did not fail starts one run, which first
+  waits for the call's outcome and post-call analysis (up to 20 minutes) and then takes the
+  Answered or Not answered link. The phone is the caller for incoming calls and the called number
+  otherwise. Calls placed by the follow-ups themselves carry a marker and never start them again.
+  One run per call (dedupe key).
+- **Event link**: `POST /api/v2/workflows/hook` with the follow-ups' secret. The agent calls the person
+  first (inside the calling hours), then the follow-ups run.
+- **Test**: see above.
+
+## Building blocks (steps after the call)
+| Step | Does |
+|---|---|
+| Call | Calls with one of the account's agents and a goal; the outcome becomes `{{call.*}}` |
+| WhatsApp | Approved template from the business's own WhatsApp Business number |
+| Email | From the business's own mailbox (SMTP), with a signed unsubscribe link |
+| Payment link | From the business's own Razorpay account; a Wait can wait until paid |
+| Google Sheet | Find, add or update a row |
+| Any app | HTTPS request to any API with the business's key (private addresses refused) |
+| Wait | A time, or until paid / replied, with a time-out link |
+| Decide | By a rule on the data, or the AI picks between named answers |
+| Tell my team | Dashboard notification |
+| End | Ends the run with an outcome |
+
+Variables: `{{name}}`, `{{phone}}`, `{{email}}`, what the business's systems sent, and after a call
+`{{call.summary}}`, `{{call.result}}`, `{{call.fields.<name>}}`.
 
 ## Safety limits (platform, not editable)
-- Opt-out always wins: STOP on WhatsApp, "do not call" on a call, unsubscribe in email; the run stops
-  that channel for that person.
-- WhatsApp: approved templates only; opt-in must exist (given on a call, or attested by the business
-  for the list/event with a source), the existing 5-per-person-per-day cap.
-- Calls: plan concurrency and minutes, the account's numbers only, Indian mobiles (same as campaigns).
-  A calling window is always set (default 09:00–21:00 IST, collections template 08:00–19:00 per RBI
-  recovery-agent guidance); the customer may narrow or move it, not remove it.
-- Per person: at most 3 calls a day and 10 actions a day across channels (customer can set lower).
-- Payment links: amount and currency come from the customer's data, never from the person; links
-  expire; no card data ever passes through Claritiy.
-- Every step has a time-out and retries with back-off; a failing app is reported, not retried forever.
-- Debt is never disclosed to anyone but the person (calls confirm identity first; template guidance).
+- Opt-out always wins (WhatsApp STOP, "do not call", email unsubscribe, the do-not-contact list).
+- WhatsApp: approved templates only; opt-in must exist.
+- Calls: plan concurrency and minutes, the account's numbers, calling window always set (default
+  09:00–21:00 IST; collections at most 08:00–19:00); at most 3 calls and 10 actions per person per day.
+- Each step has a time-out and retries with back-off; a failing app is reported, not retried forever.
+- Follow-ups pause when the plan drops below Growth.
 
-## Data (additive migration)
-`workflows` (one per account), `workflow_connections` (encrypted credentials), `workflow_runs` (one
-per person and branch, with the next time to act), `workflow_events` (the activity log),
-`workflow_opt_outs` (email / call opt-outs per address).
+## Data
+Same tables as before (`workflows`, `workflow_connections`, `workflow_runs`, `workflow_events`,
+`workflow_opt_outs`). Changed by migration `20261224180000_flow_followups`:
+- `workflows.agent_id` (new, references the agent, deleted with it);
+- unique index `workflows_user_id_key` dropped (owner-approved), replaced by unique
+  `(user_id, agent_id)` and an index on `user_id`;
+- the old page's rows (no agent) are paused and their unfinished runs stopped with the outcome
+  `moved_to_flow_builder`. Their steps, connections and log are kept.
+- Render's schema sync applies the same steps with the column (`deploy_schema_sync.js`, companion
+  SQL), because Render does not run `migrate deploy`.
+- Rollback: drop the `(user_id, agent_id)` index and the column; re-creating the old unique index
+  needs at most one row per account first.
 
-## Delivery stages (each merged and shipped)
-1. Engine, data, connections (email, payment links, Sheets, any app, WhatsApp), rules, list and event
-   triggers, activity log, Enterprise gate, tests.
-2. Call step, incoming-call and schedule triggers.
-3. AI builder (description → draft), ready-made examples (real estate, collections, HR).
-4. Screens: builder canvas, connections, rules, test run, runs and activity log; browser tests.
-5. Docs, compliance notes, help topics.
+## Tests
+- Server: `npm run test:workflows` (33), part of `test:security`.
+- Browser: `Frontend/e2e/flow-followups-assistant.spec.ts` (8). Screenshots in `docs/proof/flow-*.png`.
 
-Not in the first release (later, on request): WhatsApp media-header templates and free-form media
-inside the 24-hour reply window, Gmail/Outlook sign-in (OAuth) instead of an app password, Razorpay
-webhooks (status is polled instead), SMS.
-
-## Status (2026-12-24)
-- Stages 1-5 built on feat/workflows-engine: engine, connections, all four triggers, AI builder and templates, dashboard page, docs. Tests: npm run test:workflows (27), Frontend/e2e/workflows.spec.ts (7).
-- Still v2 (not built): WhatsApp media headers (photos/videos/locations go as links today), Gmail/Outlook sign-in instead of SMTP app passwords, Razorpay webhooks instead of polling for "until paid", SMS.
+## Not built (later, on request)
+WhatsApp media headers (photos, videos and locations go as links), Gmail/Outlook sign-in instead of
+SMTP app passwords, Razorpay webhooks instead of polling for "until paid", SMS, voice input for the
+assistant.

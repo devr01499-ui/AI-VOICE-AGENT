@@ -541,7 +541,7 @@ export function buildFinalSystemInstruction(
   return finalInstruction + contactDetailsBlock(callContext.contactDetails) + workflowGoalBlock(callContext.contactDetails);
 }
 
-const CONTACT_INTERNAL_KEYS = new Set(['phone', 'phonenumber', 'mobile', 'contact', 'to', 'from', 'workflowgoal', 'workflowrules']);
+const CONTACT_INTERNAL_KEYS = new Set(['phone', 'phonenumber', 'mobile', 'contact', 'to', 'from', 'workflowgoal', 'workflowrules', 'workflowrunid']);
 
 /**
  * A workflow call (docs/WORKFLOWS_DESIGN.md): the business wrote what this call must achieve and the

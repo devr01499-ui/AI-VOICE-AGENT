@@ -2,8 +2,7 @@ import crypto from 'crypto';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { env } from '../config/env';
-import { ADMIN_EMAIL } from '../config/constants';
-import { hasActivePaidPlan } from '../middleware/planValidation';
+import { followUpsPlanAllowed } from './access';
 import { WhatsAppService } from '../services/whatsapp/WhatsAppService';
 import { NotificationService } from '../services/NotificationService';
 import { generateText } from '../services/ai/textModel';
@@ -40,7 +39,7 @@ const MAX_VARS_BYTES = 64 * 1024;
 
 type Vars = Record<string, unknown>;
 type RunRow = Awaited<ReturnType<typeof prisma.workflowRun.findUnique>> & {};
-type Ctx = { run: RunRow; workflow: { id: string; userId: string; name: string }; graph: WfGraph; rules: WfRules; vars: Vars; now: Date };
+type Ctx = { run: RunRow; workflow: { id: string; userId: string; name: string; agentId: string | null }; graph: WfGraph; rules: WfRules; vars: Vars; now: Date };
 
 type StepResult =
   | { kind: 'next'; branch: string; vars?: Vars; message: string; channel?: 'call' | 'whatsapp' | 'email'; detail?: Record<string, unknown> }
@@ -177,6 +176,8 @@ async function stepCall(ctx: Ctx, node: WfNode<'call'>): Promise<StepResult> {
     phoneNumber: run.phone, agentId: agent.id, userId: ctx.workflow.userId, maxDuration: node.config.maxDurationSec,
     userData: {
       ...contact,
+      // Marks a call placed by the follow-ups, so it never starts follow-ups of its own.
+      workflow_run_id: run.id,
       ...(goal ? { workflow_goal: goal } : {}),
       ...(ctx.rules.instructions.length ? { workflow_rules: ctx.rules.instructions.join(' | ').slice(0, 1500) } : {}),
     },
@@ -350,7 +351,7 @@ async function stepDecide(ctx: Ctx, node: WfNode<'decide'>): Promise<StepResult>
 async function stepNotify(ctx: Ctx, node: WfNode<'notify'>): Promise<StepResult> {
   const message = render(ctx, node.config.message, 1000);
   await NotificationService.createInAppNotification({
-    userId: ctx.workflow.userId, type: 'WORKFLOW', title: `Workflow: ${ctx.workflow.name}`.slice(0, 120), severity: 'info',
+    userId: ctx.workflow.userId, type: 'WORKFLOW', title: `Follow-ups: ${ctx.workflow.name}`.slice(0, 120), severity: 'info',
     message, metadata: { runId: ctx.run.id, actionUrl: '/dashboard/workflows' },
   });
   return { kind: 'next', branch: 'next', message: 'Team notified.' };
@@ -359,11 +360,21 @@ async function stepNotify(ctx: Ctx, node: WfNode<'notify'>): Promise<StepResult>
 async function runStep(ctx: Ctx, node: WfNode): Promise<StepResult> {
   switch (node.type) {
     case 'start': {
-      // Started by an incoming call: wait for that call's outcome first, then go on with {{call.*}}.
+      // Started by a call of the agent: wait for that call's outcome, then go on with {{call.*}} along
+      // "answered" / "not answered" (a plain link is used when that outcome has none).
       const wf = (ctx.run.waitFor || null) as any;
       if (wf?.type === 'call' && wf.callId) {
         const r = await awaitCallOutcome(ctx, wf, 1800);
-        return r.kind === 'next' ? { ...r, branch: 'next', message: `Incoming call: ${r.message}` } : r;
+        return r.kind === 'next' ? { ...r, message: `After the call: ${r.message}` } : r;
+      }
+      // A test run: the business chose which outcome to try; no call is placed.
+      if (wf?.type === 'test_outcome') {
+        const answered = wf.answered === true;
+        return {
+          kind: 'next', branch: answered ? 'answered' : 'not_answered',
+          vars: { call: { status: 'test', answered, duration: 0, result: answered ? 'Answered' : 'No Answer', summary: 'Test run: no call was made.', fields: {} } },
+          message: `Test run: going on as if the call was ${answered ? 'answered' : 'not answered'}.`,
+        };
       }
       return { kind: 'next', branch: 'next', message: 'Started.' };
     }
@@ -424,11 +435,11 @@ export async function processRun(runId: string, workerId: string, now: Date = ne
   if (!run) return;
   const workflow = await prisma.workflow.findUnique({ where: { id: run.workflowId } });
   if (!workflow) return;
-  const base = { run, workflow: { id: workflow.id, userId: workflow.userId, name: workflow.name } };
-  // Test runs also move while the workflow is off, but never once the plan no longer allows workflows.
+  const base = { run, workflow: { id: workflow.id, userId: workflow.userId, name: workflow.name, agentId: workflow.agentId } };
+  // Test runs also move while the follow-ups are off, but never once the plan no longer allows them.
   if (workflow.status !== 'active') {
     const owner = await prisma.user.findUnique({ where: { id: workflow.userId }, select: { accountType: true, email: true, accountStatus: true, planExpiresAt: true } });
-    if (!workflowPlanAllowed(owner, now)) {
+    if (!followUpsPlanAllowed(owner, now)) {
       await prisma.workflowRun.update({ where: { id: run.id }, data: { lockedBy: null, lockedAt: null, nextRunAt: new Date(now.getTime() + 60 * 60_000) } });
       return;
     }
@@ -439,7 +450,7 @@ export async function processRun(runId: string, workerId: string, now: Date = ne
   let rules: WfRules;
   try { graph = parseGraph(workflow.graph); rules = parseRules(workflow.rules); } catch (err) {
     await release({ status: 'failed', outcome: 'invalid_workflow', nextRunAt: null, completedAt: now });
-    await logEvent(base, { kind: 'error', status: 'failed', message: `The workflow has an error and this run stopped: ${String((err as Error).message).slice(0, 300)}` });
+    await logEvent(base, { kind: 'error', status: 'failed', message: `The follow-ups have an error and this run stopped: ${String((err as Error).message).slice(0, 300)}` });
     return;
   }
   const ctx: Ctx = { ...base, graph, rules, vars: ((run.vars || {}) as Vars), now };
@@ -448,15 +459,20 @@ export async function processRun(runId: string, workerId: string, now: Date = ne
   if (run.steps >= HARD_LIMITS.maxStepsPerRun) return finish(ctx, 'failed', 'step_limit', `Stopped: more than ${HARD_LIMITS.maxStepsPerRun} steps (check for a loop).`);
 
   const node = graph.nodes.find((n) => n.id === (run.nodeId || graph.nodes.find((x) => x.type === 'start')!.id));
-  if (!node) return finish(ctx, 'failed', 'step_removed', 'The step this person was on was removed from the workflow.');
+  if (!node) return finish(ctx, 'failed', 'step_removed', 'The step this person was on was removed from the follow-ups.');
+  // Started by the event link: the agent calls the person first (as a Call step on the Start step,
+  // with the same limits), then the follow-ups go on from Start with that call's outcome.
+  const stepNode: WfNode = node.type === 'start' && run.triggerType === 'event' && workflow.agentId
+    ? { id: node.id, type: 'call', label: 'First call', config: { agentId: workflow.agentId, goal: String((node.config as any)?.event?.goal || ''), maxDurationSec: 600 } } as WfNode
+    : node;
 
   // Limits before any step that contacts the person (not while waiting on a call already placed).
-  const channel = CHANNEL_OF[node.type];
-  const inProgressCall = node.type === 'call' && (run.waitFor as any)?.type === 'call';
+  const channel = CHANNEL_OF[stepNode.type];
+  const inProgressCall = stepNode.type === 'call' && (run.waitFor as any)?.type === 'call';
   if (channel && !inProgressCall) {
     if (await isOptedOut(workflow.userId, run, channel)) {
       await logEvent(ctx, { nodeId: node.id, kind: 'optout', status: 'skipped', message: `Skipped "${node.label}": the person opted out of ${channel === 'call' ? 'calls' : channel}.` });
-      return advance(ctx, node, { kind: 'next', branch: node.type === 'call' ? 'not_answered' : 'failed', message: '' }, true);
+      return advance(ctx, node, { kind: 'next', branch: stepNode.type === 'call' ? 'not_answered' : 'failed', message: '' }, true);
     }
     const open = nextInWindow(now, rules.timezone, windowFor(ctx, channel));
     if (open.getTime() > now.getTime()) {
@@ -474,7 +490,7 @@ export async function processRun(runId: string, workerId: string, now: Date = ne
 
   let result: StepResult;
   try {
-    result = await runStep(ctx, node);
+    result = await runStep(ctx, stepNode);
   } catch (err: any) {
     const customerFixable = err instanceof ConnectionError;
     const message = customerFixable ? err.message : 'The step failed unexpectedly.';
@@ -486,7 +502,7 @@ export async function processRun(runId: string, workerId: string, now: Date = ne
       return;
     }
     await logEvent(ctx, { nodeId: node.id, kind: 'error', status: 'failed', message: `${node.label}: ${message} Gave up after ${RETRY_DELAYS_MIN.length + 1} tries.` });
-    const failEdges = graph.edges.filter((e) => e.from === node.id && (e.branch === 'failed' || (node.type === 'call' && e.branch === 'not_answered')));
+    const failEdges = graph.edges.filter((e) => e.from === node.id && (e.branch === 'failed' || (stepNode.type === 'call' && e.branch === 'not_answered')));
     if (failEdges.length) return advance(ctx, node, { kind: 'next', branch: failEdges[0].branch, message: '' }, true);
     return finish(ctx, 'failed', 'step_failed', `Stopped at "${node.label}".`, node.id);
   }
@@ -545,7 +561,7 @@ export async function claimDueRuns(workerId: string, now: Date = new Date(), lim
     UPDATE "workflow_runs" SET "locked_by" = ${workerId}, "locked_at" = ${now}
     WHERE "id" IN (
       SELECT r."id" FROM "workflow_runs" r JOIN "workflows" w ON w."id" = r."workflow_id"
-      WHERE (w."status" = 'active' OR r."trigger_type" = 'test') AND r."status" IN ('pending', 'waiting') AND r."next_run_at" <= ${now}
+      WHERE w."agent_id" IS NOT NULL AND (w."status" = 'active' OR r."trigger_type" = 'test') AND r."status" IN ('pending', 'waiting') AND r."next_run_at" <= ${now}
         AND (r."locked_by" IS NULL OR r."locked_at" < ${stale})
       ORDER BY r."next_run_at" ASC LIMIT ${limit}
       FOR UPDATE OF r SKIP LOCKED
@@ -554,24 +570,17 @@ export async function claimDueRuns(workerId: string, now: Date = new Date(), lim
   return rows.map((r) => r.id);
 }
 
-/** Pauses active workflows whose owner no longer has an active Enterprise plan. */
+/** Pauses switched-on follow-ups whose owner no longer has the Growth plan or above. */
 export async function pauseWorkflowsWithoutPlan(now: Date = new Date()): Promise<number> {
   const active = await prisma.workflow.findMany({ where: { status: 'active' }, select: { id: true, userId: true, user: { select: { accountType: true, email: true, accountStatus: true, planExpiresAt: true } } }, take: 500 });
   let paused = 0;
   for (const w of active) {
-    if (workflowPlanAllowed(w.user, now)) continue;
+    if (followUpsPlanAllowed(w.user, now)) continue;
     await prisma.workflow.update({ where: { id: w.id }, data: { status: 'paused' } });
-    await prisma.workflowEvent.create({ data: { userId: w.userId, workflowId: w.id, kind: 'error', status: 'failed', message: 'Workflow paused: it needs an active Enterprise plan.' } }).catch(() => {});
+    await prisma.workflowEvent.create({ data: { userId: w.userId, workflowId: w.id, kind: 'error', status: 'failed', message: 'Follow-ups paused: they need the Growth plan or above.' } }).catch(() => {});
     paused++;
   }
   return paused;
-}
-
-/** Workflows are an Enterprise feature (owner 2026-12-24). Admins may use them for support and demos. */
-export function workflowPlanAllowed(user: { accountType?: string | null; email?: string | null; accountStatus?: string | null; planExpiresAt?: Date | null } | null, now: Date = new Date()): boolean {
-  if (!user || user.accountStatus === 'suspended') return false;
-  if (user.email === ADMIN_EMAIL || String(user.accountType || '').toLowerCase() === 'admin') return true;
-  return String(user.accountType || '').toLowerCase() === 'enterprise' && hasActivePaidPlan(user, now);
 }
 
 export async function tick(now: Date = new Date()): Promise<number> {

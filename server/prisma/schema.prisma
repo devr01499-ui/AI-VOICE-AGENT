@@ -56,7 +56,7 @@ model User {
   vobizSubAccount      VobizSubAccount?
   plivoSubAccount      PlivoSubAccount?
   carrierConnections   CarrierConnection[]
-  workflow             Workflow?
+  workflows            Workflow[]
   workflowConnections  WorkflowConnection[]
   workflowRuns         WorkflowRun[]
   workflowEvents       WorkflowEvent[]
@@ -167,6 +167,7 @@ model Agent {
   kbLinks          AgentKnowledgeBase[]
   schedulingRule   AgentSchedulingRule?
   calendarBookings CalendarBooking[]
+  workflows        Workflow[] // "After the call" follow-ups of this agent
 
   // Knowledge base relationships stored as JSON array of IDs in agentConfig
   // for simplicity — a proper join table can be added later.
@@ -1988,10 +1989,13 @@ model VoidedPayment {
   @@map("voided_payments")
 }
 
-/// Workflows, the AI employee (docs/WORKFLOWS_DESIGN.md): one per account, Enterprise plan only.
+/// "After the call" follow-ups of a conversational agent (docs/WORKFLOWS_DESIGN.md): one per agent, up to
+/// 5 switched on per account, Growth plan and above. Rows without an agent are from the earlier
+/// one-per-account Workflows page (removed 2026-12-24): paused, never run.
 model Workflow {
   id             String    @id @default(uuid())
-  userId         String    @unique @map("user_id")
+  userId         String    @map("user_id")
+  agentId        String?   @map("agent_id")
   name           String
   description    String    @default("") // the customer's own step-by-step description
   status         String    @default("draft") // draft | active | paused
@@ -2001,13 +2005,16 @@ model Workflow {
   hookTokenHash  String?   @map("hook_token_hash") // event trigger: sha256 of the token (shown once)
   hookTokenLast4 String?   @map("hook_token_last4")
   activatedAt    DateTime? @map("activated_at")
-  lastScheduleAt DateTime? @map("last_schedule_at")
+  lastScheduleAt DateTime? @map("last_schedule_at") // unused since 2026-12-24 (no schedule start)
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
 
-  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  runs WorkflowRun[]
+  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agent Agent?        @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  runs  WorkflowRun[]
 
+  @@unique([userId, agentId])
+  @@index([userId])
   @@map("workflows")
 }
 

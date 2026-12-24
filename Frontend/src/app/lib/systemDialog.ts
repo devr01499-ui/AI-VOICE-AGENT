@@ -31,7 +31,7 @@ export type Destination =
 /** Dashboard sections a dialog may open (a subset of App's DashSection). */
 export type DashboardSection =
   | 'agents' | 'calling' | 'batch' | 'calls' | 'numbers' | 'knowledge' | 'settings' | 'billing'
-  | 'contacts' | 'analytics' | 'live_monitoring' | 'reports' | 'integrations' | 'calendar' | 'workflows';
+  | 'contacts' | 'analytics' | 'live_monitoring' | 'reports' | 'integrations' | 'calendar';
 
 export interface DialogAction {
   label: string;

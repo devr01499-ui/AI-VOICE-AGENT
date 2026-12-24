@@ -1508,7 +1508,7 @@ export async function transferLiveCall(callId: string, targetNumber: string): Pr
   return apiFetch(`/api/v2/calls/${encodeURIComponent(callId)}/transfer`, { method: 'POST', body: JSON.stringify({ targetNumber }) });
 }
 
-// ─── Workflows (Enterprise) ──────────────────────────────────────────────────
+// ─── Follow-ups after the call (Growth and above) and the flow builder's AI assistant (Enterprise) ──
 
 export type WorkflowStepType = 'start' | 'call' | 'whatsapp' | 'email' | 'payment_link' | 'sheets' | 'http' | 'wait' | 'decide' | 'notify' | 'end';
 export interface WorkflowNode { id: string; type: WorkflowStepType; label: string; config: Record<string, any>; position?: { x: number; y: number } }
@@ -1523,8 +1523,9 @@ export interface WorkflowRules {
   stopWords: string[];
   instructions: string[];
 }
+/** One agent's follow-ups (the steps that run after its calls). */
 export interface WorkflowView {
-  id: string | null; name: string; description: string; status: 'draft' | 'active' | 'paused'; graph: WorkflowGraph; rules: WorkflowRules;
+  id: string | null; agentId: string; name: string; description: string; status: 'draft' | 'active' | 'paused'; graph: WorkflowGraph; rules: WorkflowRules;
   version: number; hookTokenLast4: string | null; activatedAt: string | null; updatedAt: string | null;
   counts: { active: number; done: number; stopped: number; failed: number };
 }
@@ -1539,18 +1540,24 @@ export interface WorkflowRun {
   nextRunAt: string | null; triggerType: string; outcome: string | null; lastError: string | null; createdAt: string; updatedAt: string; parentRunId: string | null;
 }
 export interface WorkflowEvent { id: string; runId: string | null; nodeId: string | null; kind: string; status: string; channel: string | null; message: string; createdAt: string }
-export interface WorkflowImportRow { phone?: string; email?: string; name?: string; reference?: string; vars?: Record<string, string> }
+export interface BuilderAccess { followUps: boolean; assistant: boolean; maxActiveFollowUps: number }
+export interface FollowUpsState { allowed: boolean; activeElsewhere: number; maxActive: number; followUps: WorkflowView }
 
-export const getWorkflow = () => apiFetch<{ allowed: boolean; workflow: WorkflowView }>('/api/v2/workflows');
-export const saveWorkflow = (body: { name: string; description: string; graph: WorkflowGraph; rules: WorkflowRules }) =>
-  apiFetch<WorkflowView>('/api/v2/workflows', { method: 'PUT', body: JSON.stringify(body) });
-export const setWorkflowStatus = (status: 'active' | 'paused') =>
-  apiFetch<WorkflowView>('/api/v2/workflows/status', { method: 'POST', body: JSON.stringify({ status }) });
-export const deleteWorkflow = () => apiFetch<{ deleted: boolean }>('/api/v2/workflows', { method: 'DELETE' });
-export const rotateWorkflowHookToken = () => apiFetch<{ token: string }>('/api/v2/workflows/hook-token', { method: 'POST' });
-export const generateWorkflowDraft = (description: string) =>
-  apiFetch<WorkflowDraft>('/api/v2/workflows/generate', { method: 'POST', body: JSON.stringify({ description }) });
-export const getWorkflowTemplate = (id: 'real_estate' | 'collections' | 'hr') => apiFetch<WorkflowDraft>(`/api/v2/workflows/templates/${id}`);
+const agentPath = (agentId: string) => `/api/v2/workflows/agents/${encodeURIComponent(agentId)}`;
+
+export const getBuilderAccess = () => apiFetch<BuilderAccess>('/api/v2/workflows/access');
+export const getFollowUps = (agentId: string) => apiFetch<FollowUpsState>(agentPath(agentId));
+export const saveFollowUps = (agentId: string, body: { name?: string; description?: string; graph: WorkflowGraph; rules: WorkflowRules }) =>
+  apiFetch<WorkflowView>(agentPath(agentId), { method: 'PUT', body: JSON.stringify(body) });
+export const setFollowUpsStatus = (agentId: string, status: 'active' | 'paused') =>
+  apiFetch<WorkflowView>(`${agentPath(agentId)}/status`, { method: 'POST', body: JSON.stringify({ status }) });
+export const deleteFollowUps = (agentId: string) => apiFetch<{ deleted: boolean }>(agentPath(agentId), { method: 'DELETE' });
+export const rotateFollowUpsHookToken = (agentId: string) => apiFetch<{ token: string }>(`${agentPath(agentId)}/hook-token`, { method: 'POST' });
+export const getFollowUpsTemplate = (agentId: string, id: 'real_estate' | 'collections' | 'hr') =>
+  apiFetch<WorkflowDraft>(`${agentPath(agentId)}/templates/${id}`);
+/** A test run: no first call is made; the business picks whether it was answered. */
+export const startFollowUpsTestRun = (agentId: string, body: { phone?: string; email?: string; name?: string; outcome: 'answered' | 'not_answered'; whatsappOptIn?: boolean; optInSource?: string }) =>
+  apiFetch<{ ok: true; runId: string }>(`${agentPath(agentId)}/test`, { method: 'POST', body: JSON.stringify(body) });
 export const listWorkflowConnections = () => apiFetch<WorkflowConnection[]>('/api/v2/workflows/connections');
 export const saveWorkflowConnection = (body: { id?: string; kind: WorkflowConnectionKind; label: string; config: Record<string, unknown>; secret?: string }) =>
   apiFetch<WorkflowConnection>('/api/v2/workflows/connections', { method: 'POST', body: JSON.stringify(body) });
@@ -1558,26 +1565,37 @@ export const testWorkflowConnection = (id: string) =>
   apiFetch<WorkflowConnection>(`/api/v2/workflows/connections/${encodeURIComponent(id)}/test`, { method: 'POST' });
 export const deleteWorkflowConnection = (id: string) =>
   apiFetch<{ deleted: boolean }>(`/api/v2/workflows/connections/${encodeURIComponent(id)}`, { method: 'DELETE' });
-export const importWorkflowList = (body: { rows: WorkflowImportRow[]; whatsappOptIn?: boolean; optInSource?: string }) =>
-  apiFetch<{ started: number; skipped: Array<{ row: number; reason: string }>; skippedCount: number }>('/api/v2/workflows/runs/import', { method: 'POST', body: JSON.stringify(body) });
-export const startWorkflowTestRun = (body: { phone?: string; email?: string; name?: string; vars?: Record<string, string>; whatsappOptIn?: boolean; optInSource?: string }) =>
-  apiFetch<{ ok: true; runId: string }>('/api/v2/workflows/runs/test', { method: 'POST', body: JSON.stringify(body) });
-export const listWorkflowRuns = (q: { status?: string; before?: string } = {}) => {
+export const listWorkflowRuns = (q: { agentId: string; status?: string; before?: string }) => {
   const p = new URLSearchParams();
+  p.set('agentId', q.agentId);
   if (q.status) p.set('status', q.status);
   if (q.before) p.set('before', q.before);
-  const qs = p.toString();
-  return apiFetch<WorkflowRun[]>(`/api/v2/workflows/runs${qs ? `?${qs}` : ''}`);
+  return apiFetch<WorkflowRun[]>(`/api/v2/workflows/runs?${p.toString()}`);
 };
 export const stopWorkflowRun = (id: string) => apiFetch<{ stopped: boolean }>(`/api/v2/workflows/runs/${encodeURIComponent(id)}/stop`, { method: 'POST' });
-export const listWorkflowEvents = (q: { runId?: string; before?: string } = {}) => {
+export const listWorkflowEvents = (q: { agentId: string; runId?: string; before?: string }) => {
   const p = new URLSearchParams();
+  p.set('agentId', q.agentId);
   if (q.runId) p.set('runId', q.runId);
   if (q.before) p.set('before', q.before);
-  const qs = p.toString();
-  return apiFetch<WorkflowEvent[]>(`/api/v2/workflows/events${qs ? `?${qs}` : ''}`);
+  return apiFetch<WorkflowEvent[]>(`/api/v2/workflows/events?${p.toString()}`);
 };
 export const addWorkflowOptOut = (channel: 'call' | 'email' | 'whatsapp' | 'all', address: string) =>
   apiFetch<{ channel: string; address: string }>('/api/v2/workflows/opt-outs', { method: 'POST', body: JSON.stringify({ channel, address }) });
-/** The public address the customer's own systems POST to (event trigger). */
+/** The public address the customer's own systems POST to (the event link). */
 export const workflowHookUrl = () => `${API_BASE}/api/v2/workflows/hook`;
+
+export interface CallFlowGraph {
+  schemaVersion: number;
+  nodes: Array<{ id: string; type: string; position: { x: number; y: number }; data: Record<string, unknown> }>;
+  edges: Array<{ id: string; source: string; target: string; label?: string }>;
+}
+export interface FlowAssistantMessage { role: 'user' | 'assistant'; text: string }
+export interface FlowAssistantResult {
+  reply: string; changes: string[]; notes: string[];
+  callFlow: CallFlowGraph | null;
+  followUps: { graph: WorkflowGraph; rules: WorkflowRules; issues: string[] } | null;
+}
+/** Asks the assistant for a change. It proposes; nothing is saved until the business saves the agent. */
+export const askFlowAssistant = (body: { agentId?: string; message: string; history: FlowAssistantMessage[]; callFlow: CallFlowGraph; followUps: { graph: WorkflowGraph; rules: WorkflowRules } | null }) =>
+  apiFetch<FlowAssistantResult>('/api/v2/workflows/assistant', { method: 'POST', body: JSON.stringify(body) });

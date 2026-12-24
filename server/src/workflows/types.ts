@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 /**
- * Workflows (docs/WORKFLOWS_DESIGN.md): the steps a customer can put in their one workflow, the links
- * between them, and the rules the workflow must follow. Everything the browser or the AI builder sends
+ * "After the call" follow-ups of a conversational agent (docs/WORKFLOWS_DESIGN.md): the steps, the
+ * links between them, and the rules they must follow. Everything the browser or the AI builder sends
  * is parsed here before it is stored, so the engine only ever sees a well-formed graph.
  */
 
@@ -16,22 +16,18 @@ const text = (max = TEXT) => z.string().max(max).default('');
 const uuidLike = z.string().trim().min(1).max(64);
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM (24-hour)');
 
-/** Start: what can begin a person's run. Any mix of these (owner: "give users the flexibility"). */
+/**
+ * Start of an agent's "After the call" follow-ups (owner 2026-12-24). A run starts after every call of
+ * the agent (inbound, outbound and Batch calls; calls the follow-ups place themselves never start a
+ * new run) and can branch on whether that call was answered. Optionally the business's own system
+ * starts one through the event link: the agent calls the person first, then the follow-ups go on.
+ * Settings of the earlier Workflows page (list, schedule, incomingCall) are dropped when parsed.
+ */
 export const StartConfig = z.object({
-  incomingCall: z.object({ enabled: z.boolean().default(false), agentId: uuidLike.optional() }).default({ enabled: false }),
-  list: z.object({ enabled: z.boolean().default(true) }).default({ enabled: true }),
-  event: z.object({ enabled: z.boolean().default(false) }).default({ enabled: false }),
-  schedule: z.object({
+  event: z.object({
     enabled: z.boolean().default(false),
-    days: z.array(z.number().int().min(0).max(6)).max(7).default([1, 2, 3, 4, 5]),
-    time: hhmm.default('10:00'),
-    // Who to start: rows of a Google Sheet, optionally only rows where a column equals a value.
-    connectionId: uuidLike.optional(),
-    spreadsheetId: z.string().trim().max(200).optional(),
-    sheet: z.string().trim().max(100).optional(),
-    filterColumn: z.string().trim().max(100).optional(),
-    filterValue: z.string().trim().max(200).optional(),
-  }).default({ enabled: false, days: [1, 2, 3, 4, 5], time: '10:00' }),
+    goal: z.string().max(2000).default(''), // what the first call (started by an event) must achieve
+  }).default({ enabled: false, goal: '' }),
 });
 
 export const CallConfig = z.object({
@@ -116,7 +112,7 @@ export const NODE_TYPES = Object.keys(NODE_CONFIGS) as NodeType[];
 
 /** The branch names each step can follow, besides "next" (always allowed). */
 export const NODE_BRANCHES: Record<NodeType, string[]> = {
-  start: [],
+  start: ['answered', 'not_answered'], // the call that started the run
   call: ['answered', 'not_answered'],
   whatsapp: ['failed'],
   email: ['failed'],
@@ -200,7 +196,7 @@ export function parseGraph(input: unknown): WfGraph {
     nodes.push({ id: n.id, type: n.type, label: n.label, config: cfg.data as any, position: n.position });
   }
   const starts = nodes.filter((n) => n.type === 'start');
-  if (starts.length !== 1) issues.push('A workflow needs exactly one Start step.');
+  if (starts.length !== 1) issues.push('The follow-ups need exactly one "After the call" step.');
   const edges: WfEdge[] = [];
   const edgeIds = new Set<string>();
   for (const e of raw.data.edges) {
@@ -209,7 +205,7 @@ export function parseGraph(input: unknown): WfGraph {
     const from = nodes.find((n) => n.id === e.from);
     const to = nodes.find((n) => n.id === e.to);
     if (!from || !to) { issues.push(`A link points to a step that does not exist (${e.from} → ${e.to}).`); continue; }
-    if (to.type === 'start') { issues.push('Nothing can link back to the Start step.'); continue; }
+    if (to.type === 'start') { issues.push('Nothing can link back to the "After the call" step.'); continue; }
     if (from.type === 'end') { issues.push(`"${from.label}" ends the workflow and cannot link onward.`); continue; }
     const allowed = new Set(['next', ...NODE_BRANCHES[from.type]]);
     if (from.type === 'decide') for (const o of (from.config as any).options || []) allowed.add(String(o));
