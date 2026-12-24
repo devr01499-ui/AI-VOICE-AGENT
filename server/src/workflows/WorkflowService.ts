@@ -144,7 +144,7 @@ export async function setFollowUpsStatus(userId: string, agentId: unknown, statu
       const graph = parseGraph(w.graph);
       parseRules(w.rules);
       await checkReferences(userId, graph);
-      if (graph.nodes.length < 2 || !graph.edges.length) throw new GraphError(['Add at least one step after Start before switching the follow-ups on.']);
+      if (graph.nodes.length < 2 || !graph.edges.length) throw new GraphError(['Add at least one step after the call before switching the follow-ups on.']);
     } catch (err) { graphErrorToApp(err); }
     if (w.status !== 'active') {
       const others = await prisma.workflow.count({ where: { userId, status: 'active', agentId: { not: null }, NOT: { id: w.id } } });
@@ -268,7 +268,7 @@ export async function testRun(userId: string, agentId: unknown, body: StartInput
   try {
     const graph = parseGraph(w.graph);
     await checkReferences(userId, graph);
-    if (graph.nodes.length < 2 || !graph.edges.length) throw new GraphError(['Add at least one step after Start before testing.']);
+    if (graph.nodes.length < 2 || !graph.edges.length) throw new GraphError(['Add at least one step after the call before testing.']);
     startId = graph.nodes.find((n) => n.type === 'start')!.id;
   } catch (err) { graphErrorToApp(err); }
   const answered = body.outcome !== 'not_answered';
@@ -287,7 +287,7 @@ export async function handleHook(token: string, body: StartInput): Promise<Start
   if (w.status !== 'active') return { ok: false, reason: 'The follow-ups are switched off.' };
   let start;
   try { start = startNodeOf(w); } catch { return { ok: false, reason: 'The follow-ups have an error. Open them in the flow builder and save again.' }; }
-  if (!(start.config as any).event?.enabled) return { ok: false, reason: 'The event link is not switched on in the Start step.' };
+  if (!(start.config as any).event?.enabled) return { ok: false, reason: 'The event link is not switched on (in the "After the call" step).' };
   return startRun(w, body, 'event', { startNodeId: start.id });
 }
 

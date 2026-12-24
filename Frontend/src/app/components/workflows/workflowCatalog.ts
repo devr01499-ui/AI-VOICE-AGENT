@@ -4,7 +4,7 @@ import type { WorkflowEdge, WorkflowGraph, WorkflowNode, WorkflowRules, Workflow
 
 /** What each step does, in the words shown to the business. */
 export const STEP_INFO: Record<WorkflowStepType, { title: string; help: string; icon: LucideIcon; tone: string }> = {
-  start: { title: 'Start', help: 'What begins a person\'s run: your list, an event from your system, a schedule or an incoming call.', icon: Play, tone: 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' },
+  start: { title: 'After the call', help: 'Starts after every call of this agent (incoming, outgoing and Batch calls), with what was said. Your systems can also start it with a first call.', icon: Play, tone: 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' },
   call: { title: 'Call', help: 'One of your voice agents calls the person with a goal for this call.', icon: Phone, tone: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' },
   whatsapp: { title: 'WhatsApp', help: 'Sends one of your approved WhatsApp templates. Photos, videos and locations go in as links.', icon: MessageCircle, tone: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' },
   email: { title: 'Email', help: 'Sends an email from your own mail account, with an unsubscribe link.', icon: Mail, tone: 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300' },
@@ -33,7 +33,7 @@ export function stepBranches(node: WorkflowNode): string[] {
   const c = node.config || {};
   switch (node.type) {
     case 'end': return [];
-    case 'call': return ['answered', 'not_answered'];
+    case 'start': case 'call': return ['answered', 'not_answered'];
     case 'whatsapp': case 'email': case 'payment_link': case 'http': return ['next', 'failed'];
     case 'sheets': return c.action === 'lookup' || !c.action ? ['found', 'not_found', 'failed'] : ['next', 'failed'];
     case 'wait': return c.mode === 'until' ? ['done', 'timeout'] : ['done'];
@@ -48,7 +48,7 @@ export function stepBranches(node: WorkflowNode): string[] {
 
 export function defaultConfig(type: WorkflowStepType): Record<string, any> {
   switch (type) {
-    case 'start': return { list: { enabled: true }, event: { enabled: false }, incomingCall: { enabled: false }, schedule: { enabled: false, days: [1, 2, 3, 4, 5], time: '10:00' } };
+    case 'start': return { event: { enabled: false, goal: '' } };
     case 'call': return { agentId: '', goal: '', maxDurationSec: 600 };
     case 'whatsapp': return { templateName: '', language: 'en', variables: ['{{name}}'] };
     case 'email': return { connectionId: '', subject: '', body: 'Hello {{name}},\n\n' };
@@ -70,7 +70,7 @@ export function defaultRules(): WorkflowRules {
 }
 
 export function emptyGraph(): WorkflowGraph {
-  return { nodes: [{ id: 'start', type: 'start', label: 'Start', config: defaultConfig('start'), position: { x: 0, y: 0 } }], edges: [] };
+  return { nodes: [{ id: 'start', type: 'start', label: 'After the call', config: defaultConfig('start'), position: { x: 0, y: 0 } }], edges: [] };
 }
 
 export const newStepId = (type: string) => `${type}_${Math.random().toString(36).slice(2, 7)}`;
@@ -94,36 +94,8 @@ export function localIssues(graph: WorkflowGraph): Array<{ nodeId?: string; text
     if (n.type === 'notify') need(n, String(c.message || '').trim(), 'write the message');
     if (n.type === 'decide' && c.mode === 'ai') need(n, String(c.question || '').trim(), 'write the question');
     if (n.type === 'decide' && c.mode !== 'ai') need(n, String(c.variable || '').trim(), 'choose what to check');
-    if (n.type === 'start' && c.incomingCall?.enabled) need(n, c.incomingCall?.agentId, 'choose the agent that answers incoming calls');
     if (n.type !== 'start' && !graph.edges.some((e) => e.to === n.id)) out.push({ nodeId: n.id, text: `"${n.label}": nothing leads to this step yet.` });
   }
-  if (graph.nodes.length < 2) out.push({ text: 'Add at least one step after Start.' });
+  if (graph.nodes.length < 2) out.push({ text: 'Add at least one step after the call.' });
   return out;
-}
-
-/** Simple CSV reader (quoted fields, commas inside quotes, CRLF). */
-export function parseCsv(text: string, maxRows = 2000): { headers: string[]; rows: string[][] } {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = '';
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (quoted) {
-      if (ch === '"' && text[i + 1] === '"') { field += '"'; i++; }
-      else if (ch === '"') quoted = false;
-      else field += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === ',') { row.push(field); field = ''; }
-    else if (ch === '\n' || ch === '\r') {
-      if (ch === '\r' && text[i + 1] === '\n') i++;
-      row.push(field); field = '';
-      if (row.some((x) => x.trim())) rows.push(row);
-      row = [];
-      if (rows.length > maxRows + 1) break;
-    } else field += ch;
-  }
-  if (field || row.length) { row.push(field); if (row.some((x) => x.trim())) rows.push(row); }
-  const headers = (rows.shift() || []).map((h) => h.replace(/^\uFEFF/, '').trim());
-  return { headers, rows };
 }

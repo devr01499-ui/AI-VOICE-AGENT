@@ -196,7 +196,7 @@ export function parseGraph(input: unknown): WfGraph {
     nodes.push({ id: n.id, type: n.type, label: n.label, config: cfg.data as any, position: n.position });
   }
   const starts = nodes.filter((n) => n.type === 'start');
-  if (starts.length !== 1) issues.push('A workflow needs exactly one Start step.');
+  if (starts.length !== 1) issues.push('The follow-ups need exactly one "After the call" step.');
   const edges: WfEdge[] = [];
   const edgeIds = new Set<string>();
   for (const e of raw.data.edges) {
@@ -205,7 +205,7 @@ export function parseGraph(input: unknown): WfGraph {
     const from = nodes.find((n) => n.id === e.from);
     const to = nodes.find((n) => n.id === e.to);
     if (!from || !to) { issues.push(`A link points to a step that does not exist (${e.from} → ${e.to}).`); continue; }
-    if (to.type === 'start') { issues.push('Nothing can link back to the Start step.'); continue; }
+    if (to.type === 'start') { issues.push('Nothing can link back to the "After the call" step.'); continue; }
     if (from.type === 'end') { issues.push(`"${from.label}" ends the workflow and cannot link onward.`); continue; }
     const allowed = new Set(['next', ...NODE_BRANCHES[from.type]]);
     if (from.type === 'decide') for (const o of (from.config as any).options || []) allowed.add(String(o));

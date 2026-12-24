@@ -7,7 +7,6 @@ type Agent = { id: string; name: string };
 
 export const inputCls = 'w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500';
 const labelCls = 'block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1';
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -19,7 +18,7 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   );
 }
 
-const VARS_HINT = 'Use {{name}}, {{phone}}, {{email}}, any column of your list such as {{amount_due}}, and after a call {{call.summary}} or {{call.result}}.';
+const VARS_HINT = 'Use {{name}}, {{phone}}, {{email}}, what your systems sent, such as {{amount_due}}, and after a call {{call.summary}}, {{call.result}} or what it collected, such as {{call.fields.budget}}.';
 
 function ConnectionSelect({ kind, value, onChange, connections, optional }: { kind: WorkflowConnectionKind; value: string; onChange: (v: string) => void; connections: WorkflowConnection[]; optional?: boolean }) {
   const list = connections.filter((c) => c.kind === kind);
@@ -69,49 +68,15 @@ export default function StepEditor({ node, agents, connections, onChange, onDele
 
       {node.type === 'start' && (
         <div className="space-y-3">
-          {([
-            ['list', 'Contact list', 'You upload people (CSV) in the Activity tab.'],
-            ['event', 'Event from your system', 'Your CRM, website or app sends a person to the workflow\'s event address.'],
-          ] as const).map(([key, title, hint]) => (
-            <label key={key} className="flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-1" checked={!!c[key]?.enabled} onChange={(e) => setNested(key, { enabled: e.target.checked })} />
-              <span className="min-w-0"><span className="font-semibold text-slate-700 dark:text-slate-200">{title}</span><span className="block text-xs text-slate-500">{hint}</span></span>
-            </label>
-          ))}
+          <p className="text-xs text-slate-600 dark:text-slate-300 break-words">After every call of this agent, the steps that follow start for that person, with what was said ({'{{call.summary}}'}, {'{{call.result}}'}). Use the “Answered” and “Not answered” links for each case. Calls that the follow-ups make themselves do not start them again.</p>
           <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-1" checked={!!c.incomingCall?.enabled} onChange={(e) => setNested('incomingCall', { enabled: e.target.checked })} />
-            <span className="min-w-0"><span className="font-semibold text-slate-700 dark:text-slate-200">Incoming call</span><span className="block text-xs text-slate-500">When someone calls this agent, the workflow continues after the call with what was said.</span></span>
+            <input type="checkbox" className="mt-1" data-testid="followups-event-toggle" checked={!!c.event?.enabled} onChange={(e) => setNested('event', { enabled: e.target.checked })} />
+            <span className="min-w-0"><span className="font-semibold text-slate-700 dark:text-slate-200">Also start from your systems</span><span className="block text-xs text-slate-500">Your CRM, website or app sends a person to the event link (in the Activity tab). This agent calls them first, then the follow-ups run.</span></span>
           </label>
-          {c.incomingCall?.enabled && (
-            <Field label="Agent that answers">
-              <select className={inputCls} value={c.incomingCall?.agentId || ''} onChange={(e) => setNested('incomingCall', { agentId: e.target.value || undefined })}>
-                <option value="">Choose…</option>
-                {agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-              </select>
+          {c.event?.enabled && (
+            <Field label="Goal of that first call" hint={VARS_HINT}>
+              <textarea className={`${inputCls} min-h-[80px]`} maxLength={2000} value={c.event?.goal || ''} onChange={(e) => setNested('event', { goal: e.target.value })} placeholder="Call {{name}} about their enquiry for {{property_name}} and ask about budget and location." />
             </Field>
-          )}
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-1" checked={!!c.schedule?.enabled} onChange={(e) => setNested('schedule', { enabled: e.target.checked })} />
-            <span className="min-w-0"><span className="font-semibold text-slate-700 dark:text-slate-200">Schedule</span><span className="block text-xs text-slate-500">On chosen days, everyone in a Google Sheet (or the rows you filter) is started.</span></span>
-          </label>
-          {c.schedule?.enabled && (
-            <div className="space-y-2 rounded-lg border border-slate-200 dark:border-slate-700 p-2">
-              <div className="flex flex-wrap gap-1">
-                {DAYS.map((d, i) => {
-                  const days: number[] = c.schedule?.days || [];
-                  const on = days.includes(i);
-                  return <button type="button" key={d} onClick={() => setNested('schedule', { days: on ? days.filter((x) => x !== i) : [...days, i].sort() })} className={`px-2 py-1 rounded-md text-xs font-semibold ${on ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}>{d}</button>;
-                })}
-              </div>
-              <Field label="Time"><input type="time" className={inputCls} value={c.schedule?.time || '10:00'} onChange={(e) => setNested('schedule', { time: e.target.value })} /></Field>
-              <Field label="Google Sheets connection"><ConnectionSelect kind="google_sheets" value={c.schedule?.connectionId || ''} onChange={(v) => setNested('schedule', { connectionId: v || undefined })} connections={connections} /></Field>
-              <Field label="Sheet id" hint="The long id in the sheet's address, between /d/ and /edit."><input className={inputCls} value={c.schedule?.spreadsheetId || ''} onChange={(e) => setNested('schedule', { spreadsheetId: e.target.value.trim() })} /></Field>
-              <Field label="Tab name"><input className={inputCls} value={c.schedule?.sheet || ''} onChange={(e) => setNested('schedule', { sheet: e.target.value })} placeholder="Sheet1" /></Field>
-              <div className="grid grid-cols-2 gap-2">
-                <Field label="Only rows where column"><input className={inputCls} value={c.schedule?.filterColumn || ''} onChange={(e) => setNested('schedule', { filterColumn: e.target.value })} placeholder="Status" /></Field>
-                <Field label="equals"><input className={inputCls} value={c.schedule?.filterValue || ''} onChange={(e) => setNested('schedule', { filterValue: e.target.value })} placeholder="Overdue" /></Field>
-              </div>
-            </div>
           )}
         </div>
       )}

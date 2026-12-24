@@ -102,7 +102,7 @@ export function toDraft(input: any, extra: { name?: string; description?: string
   while (nodes.filter((n) => n.type === 'start').length > 1) {
     const extraStart = nodes.findIndex((n, i) => n.type === 'start' && i > 0);
     nodes.splice(extraStart, 1);
-    issues.push('Only one Start step is allowed: the extra one was removed.');
+    issues.push('Only one "After the call" step is allowed: the extra one was removed.');
   }
   const edges: DraftEdge[] = [];
   const rawEdges = Array.isArray(input?.edges) ? input.edges.slice(0, MAX_EDGES) : [];

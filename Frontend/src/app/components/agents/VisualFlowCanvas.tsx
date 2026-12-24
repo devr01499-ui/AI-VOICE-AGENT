@@ -43,6 +43,7 @@ import {
   Mic,
   X,
   Check,
+  Sparkles,
 } from 'lucide-react';
 import { FlowGraph, FlowNodeType, compileFlowToSystemPrompt, extractFlowGlobalPrompt } from './flowCompiler';
 import { HelpMark } from '../common/HelpMark';
@@ -68,8 +69,24 @@ import {
   HANDBOOK_PRESETS,
   compilePromptWithHandbook,
 } from './SinglePromptStudio';
-import { fetchKBList, assignKBAgent, unassignKBAgent, ApiKnowledgeBase, getSandboxTestWsUrl, getValidAuthToken } from '../../api';
+import {
+  fetchKBList, assignKBAgent, unassignKBAgent, ApiKnowledgeBase, getSandboxTestWsUrl, getValidAuthToken,
+  askFlowAssistant, getBuilderAccess, type BuilderAccess, type CallFlowGraph, type FlowAssistantMessage,
+} from '../../api';
 import { sandboxErrorText, sandboxCloseText } from '../../lib/sandboxMessages';
+import { confirmDialog } from '../../lib/systemDialog';
+import FollowUpsPanel, { useFollowUps, type FollowUpsSnapshot } from '../workflows/FollowUpsPanel';
+import FlowAssistantPanel from './FlowAssistantPanel';
+
+/** Outline of the steps the AI assistant just added or changed (never saved: only id, type, position and data are). */
+const AI_CHANGED_CLASS = 'cv-ai-changed rounded-xl ring-2 ring-emerald-400 ring-offset-2';
+
+/** The same value always gives the same text, whatever the order of its keys. */
+function stableKey(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(stableKey).join(',')}]`;
+  if (v && typeof v === 'object') return `{${Object.keys(v as Record<string, unknown>).sort().map((k) => `${JSON.stringify(k)}:${stableKey((v as Record<string, unknown>)[k])}`).join(',')}}`;
+  return JSON.stringify(v ?? null);
+}
 
 interface VisualFlowCanvasProps {
   initialGraph?: FlowGraph | string | null;
@@ -700,9 +717,19 @@ export default function VisualFlowCanvas({
       validateFlowGraph();
       const extra = getCanvasPayloadExtra();
       if (onEnsureSaved) {
-        await onEnsureSaved(compiledPrompt, currentFlowGraph, extra);
+        const savedId = await onEnsureSaved(compiledPrompt, currentFlowGraph, extra);
+        if (savedId) setCurrentAgentId(savedId);
       } else {
         await onSave(compiledPrompt, currentFlowGraph, extra);
+      }
+      clearAssistantOutline();
+      if (followUps.dirty) {
+        try {
+          await followUps.save();
+        } catch (err: any) {
+          setPublishError(`The call flow is saved, but the follow-ups are not: ${err?.message || 'they could not be saved.'}`);
+          return;
+        }
       }
       setShowSavedToast(true);
       setTimeout(() => setShowSavedToast(false), 2000);
@@ -719,6 +746,14 @@ export default function VisualFlowCanvas({
       setIsPublishing(true);
       setPublishError(null);
       validateFlowGraph();
+      // Publishing closes the builder, so unsaved follow-ups are saved first (or publishing stops).
+      if (followUps.dirty) {
+        try {
+          await followUps.save();
+        } catch (err: any) {
+          throw new Error(`The follow-ups could not be saved: ${err?.message || 'unknown error.'} Fix them in "After the call" (or undo the change), then publish again.`);
+        }
+      }
       await onSave(compiledPrompt, currentFlowGraph, getCanvasPayloadExtra());
     } catch (err: any) {
       console.error('Failed to publish canvas flow agent:', err);
@@ -726,6 +761,98 @@ export default function VisualFlowCanvas({
     } finally {
       setIsPublishing(false);
     }
+  };
+
+  // ── After the call (follow-ups, Growth and above) and the AI assistant (Enterprise) ──────────
+  const [builderView, setBuilderView] = useState<'during' | 'after'>('during');
+  const [access, setAccess] = useState<BuilderAccess | null>(null);
+  const [accessFailed, setAccessFailed] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const loadAccess = useCallback(() => {
+    setAccessFailed(false);
+    getBuilderAccess().then(setAccess).catch(() => setAccessFailed(true));
+  }, []);
+  useEffect(() => { loadAccess(); }, [loadAccess]);
+  const followUps = useFollowUps(currentAgentId, Boolean(access?.followUps));
+  const followUpsInPlay = Boolean(currentAgentId && access?.followUps);
+
+  // The latest canvas and follow-ups, for the assistant's answer that arrives after a wait.
+  const nodesRef = useRef(nodes);
+  const edgesRef = useRef(edges);
+  const followUpsRef = useRef(followUps);
+  nodesRef.current = nodes;
+  edgesRef.current = edges;
+  followUpsRef.current = followUps;
+  // Each entry holds only the part that assistant change replaced, so undoing it never throws away
+  // edits made by hand to the other part afterwards.
+  const [undoStack, setUndoStack] = useState<Array<{ flow: { nodes: Node[]; edges: Edge[] } | null; followUps: FollowUpsSnapshot | null }>>([]);
+
+  const clearAssistantOutline = () => setNodes((nds) => (nds.some((n) => n.className) ? nds.map((n) => (n.className === AI_CHANGED_CLASS ? { ...n, className: undefined } : n)) : nds));
+
+  const applyAssistantFlow = (flow: CallFlowGraph) => {
+    const before = new Map(nodesRef.current.map((n) => [n.id, stableKey({ t: n.type, d: n.data })]));
+    setNodes(flow.nodes.map((n) => {
+      const changed = before.get(n.id) !== stableKey({ t: n.type, d: n.data });
+      return upgradeLegacyNode({ id: n.id, type: n.type, position: n.position, data: n.data, ...(changed ? { className: AI_CHANGED_CLASS } : {}) } as Node);
+    }));
+    setEdges(flow.edges.map((e) => ({ id: e.id, source: e.source, target: e.target, animated: true, ...(e.label ? { label: e.label } : {}) })));
+    setSelectedNodeId(null);
+    setActiveInspectorTab('global');
+  };
+
+  const askAssistant = async (message: string, history: FlowAssistantMessage[]) => {
+    const sent = followUpsInPlay ? followUps.snapshot() : null;
+    const r = await askFlowAssistant({
+      agentId: currentAgentId, message, history, callFlow: currentFlowGraph as unknown as CallFlowGraph,
+      followUps: sent ? { graph: sent.graph, rules: sent.rules } : null,
+    });
+    const fuNow = followUpsRef.current;
+    const applyFollowUps = Boolean(r.followUps && followUpsInPlay && fuNow.status === 'ready');
+    if (r.callFlow || applyFollowUps) {
+      setUndoStack((st) => [...st.slice(-19), {
+        flow: r.callFlow ? { nodes: nodesRef.current, edges: edgesRef.current } : null,
+        followUps: applyFollowUps ? fuNow.snapshot() : null,
+      }]);
+    }
+    if (r.callFlow) applyAssistantFlow(r.callFlow);
+    if (applyFollowUps && r.followUps) fuNow.applyDraft({ graph: r.followUps.graph, rules: r.followUps.rules }, true);
+    if (r.callFlow && !applyFollowUps) setBuilderView('during');
+    else if (applyFollowUps && !r.callFlow) setBuilderView('after');
+    return r;
+  };
+
+  const undoAssistant = () => {
+    const last = undoStack[undoStack.length - 1];
+    if (!last) return;
+    setUndoStack((st) => st.slice(0, -1));
+    if (last.flow) {
+      setNodes(last.flow.nodes);
+      setEdges(last.flow.edges);
+      setSelectedNodeId(null);
+      setBuilderView('during');
+    }
+    if (last.followUps) {
+      followUps.restore(last.followUps);
+      if (!last.flow) setBuilderView('after');
+    }
+  };
+
+  const assistantBlocked = !followUpsInPlay || followUps.status === 'ready'
+    ? null
+    : followUps.status === 'error'
+      ? 'The follow-ups could not be loaded. Open "After the call" and try again.'
+      : 'Loading the follow-ups…';
+
+  const saveAgentFirst = async () => {
+    if (!onEnsureSaved) throw new Error('Save the agent first, with the Save button.');
+    validateFlowGraph();
+    const savedId = await onEnsureSaved(compiledPrompt, currentFlowGraph, getCanvasPayloadExtra());
+    setCurrentAgentId(savedId);
+  };
+
+  const handleBack = async () => {
+    if (followUps.dirty && !(await confirmDialog({ title: 'Leave without saving the follow-ups?', message: 'Your changes to the follow-ups after the call are not saved.', confirmLabel: 'Leave', danger: true }))) return;
+    onBack?.();
   };
 
   // 15 Node Building Blocks for Retell Left Palette
@@ -761,7 +888,7 @@ export default function VisualFlowCanvas({
         <div className="flex items-center gap-3">
           {onBack && (
             <button
-              onClick={onBack}
+              onClick={() => void handleBack()}
               className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition-colors"
               title="Back to agents"
             >
@@ -848,8 +975,58 @@ export default function VisualFlowCanvas({
         </div>
       )}
 
+      {/* During the call (the call flow) | After the call (follow-ups), and the AI assistant */}
+      <div className="h-11 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 md:px-4 flex items-center justify-between gap-2 z-20 flex-shrink-0">
+        <div role="tablist" aria-label="Builder view" className="flex items-center rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 min-w-0">
+          {([['during', 'During the call'], ['after', 'After the call']] as const).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={builderView === id}
+              data-testid={`flow-view-${id}`}
+              onClick={() => setBuilderView(id)}
+              className={`px-2.5 sm:px-3 py-1 text-xs font-semibold rounded-md whitespace-nowrap transition-colors ${builderView === id ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-sm' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'}`}
+            >
+              {label}{id === 'after' && followUps.dirty ? ' •' : ''}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          data-testid="flow-assistant-open"
+          onClick={() => setAssistantOpen((o) => !o)}
+          className={`shrink-0 px-3 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1.5 border transition-colors ${assistantOpen ? 'bg-indigo-600 text-white border-indigo-600' : 'text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100'}`}
+        >
+          <Sparkles className="w-3.5 h-3.5" /> AI assistant
+        </button>
+      </div>
+
       {/* ── 2. MAIN RETELL CANVAS BODY STUDIO ──────────────────────────── */}
       <div className="flex-1 flex overflow-hidden relative">
+        <FlowAssistantPanel
+          open={assistantOpen}
+          onClose={() => setAssistantOpen(false)}
+          allowed={Boolean(access?.assistant)}
+          blockedReason={assistantBlocked}
+          onAsk={askAssistant}
+          undoCount={undoStack.length}
+          onUndo={undoAssistant}
+        />
+        {builderView === 'after' ? (
+          <div className="flex-1 overflow-y-auto bg-slate-50 dark:bg-slate-950" data-testid="flow-after-view">
+            {access ? (
+              <FollowUpsPanel fu={followUps} planAllowed={access.followUps} onSaveAgentFirst={saveAgentFirst} />
+            ) : accessFailed ? (
+              <div className="p-6 text-sm text-slate-600 dark:text-slate-300 space-y-3">
+                <p>This could not be loaded.</p>
+                <button type="button" onClick={loadAccess} className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700">Try again</button>
+              </div>
+            ) : (
+              <p className="p-8 text-sm text-slate-500">Loading…</p>
+            )}
+          </div>
+        ) : (<>
         {/* ── LEFT PALETTE TOOLBAR ──────────────────────────── */}
         <aside className="w-64 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col z-10 flex-shrink-0">
           {/* Tab Switcher: Node vs Subflows */}
@@ -1581,6 +1758,7 @@ export default function VisualFlowCanvas({
             )}
           </div>
         </aside>
+        </>)}
       </div>
 
       {/* ── Test Call Panel Overlay ─────────────────────────────────────── */}

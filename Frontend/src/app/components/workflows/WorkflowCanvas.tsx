@@ -4,12 +4,12 @@ import '@xyflow/react/dist/style.css';
 import type { WorkflowGraph, WorkflowNode } from '../../api';
 import { STEP_INFO, branchLabel, edgeId, stepBranches } from './workflowCatalog';
 
-type StepData = { node: WorkflowNode; issue: boolean; branches: string[] };
+type StepData = { node: WorkflowNode; issue: boolean; changed: boolean; branches: string[] };
 
 function summary(n: WorkflowNode, agentName: (id: string) => string): string {
   const c = n.config || {};
   switch (n.type) {
-    case 'start': return [c.list?.enabled && 'List', c.event?.enabled && 'Event', c.incomingCall?.enabled && 'Incoming call', c.schedule?.enabled && 'Schedule'].filter(Boolean).join(' · ') || 'Choose how it starts';
+    case 'start': return c.event?.enabled ? 'Every call · your systems' : 'Every call of this agent';
     case 'call': return c.agentId ? agentName(c.agentId) : 'Choose an agent';
     case 'whatsapp': return c.templateName || 'Template name needed';
     case 'email': return c.subject || 'Subject needed';
@@ -30,13 +30,13 @@ export function humanMinutes(m: number): string {
 }
 
 function StepNode({ data, selected }: NodeProps<Node<StepData & { summary: string }>>) {
-  const { node, issue } = data;
+  const { node, issue, changed } = data;
   const info = STEP_INFO[node.type];
   const Icon = info.icon;
   const branches = data.branches;
   const native = stepBranches(node);
   return (
-    <div data-testid={`workflow-node-${node.type}`} className={`w-[220px] rounded-xl border bg-white dark:bg-slate-900 shadow-sm transition-shadow ${selected ? 'border-indigo-500 ring-2 ring-indigo-500/30' : issue ? 'border-amber-400' : 'border-slate-200 dark:border-slate-700'}`}>
+    <div data-testid={`workflow-node-${node.type}`} data-changed={changed ? 'true' : undefined} className={`w-[220px] rounded-xl border bg-white dark:bg-slate-900 shadow-sm transition-shadow ${selected ? 'border-indigo-500 ring-2 ring-indigo-500/30' : changed ? 'border-emerald-500 ring-2 ring-emerald-400/40' : issue ? 'border-amber-400' : 'border-slate-200 dark:border-slate-700'}`}>
       {node.type !== 'start' && <Handle type="target" position={Position.Left} className="!w-3 !h-3 !bg-slate-400" />}
       <div className="flex items-center gap-2 px-3 pt-2.5">
         <span className={`shrink-0 rounded-md p-1 ${info.tone}`}><Icon className="w-3.5 h-3.5" /></span>
@@ -62,20 +62,24 @@ function StepNode({ data, selected }: NodeProps<Node<StepData & { summary: strin
 
 const nodeTypes = { step: StepNode };
 
-/** The workflow on a canvas: drag steps, connect an outcome (right dot) to the next step (left dot). */
-export default function WorkflowCanvas({ graph, onChange, selectedId, onSelect, issueIds, agentName }: {
+const NO_IDS = new Set<string>();
+
+/** The follow-ups on a canvas: drag steps, connect an outcome (right dot) to the next step (left dot). */
+export default function WorkflowCanvas({ graph, onChange, selectedId, onSelect, issueIds, agentName, changedIds = NO_IDS }: {
   graph: WorkflowGraph; onChange: (g: WorkflowGraph) => void; selectedId: string | null; onSelect: (id: string | null) => void;
   issueIds: Set<string>; agentName: (id: string) => string;
+  /** Steps the AI assistant just added or changed (shown with a green outline). */
+  changedIds?: Set<string>;
 }) {
   const nodes: Node<StepData & { summary: string }>[] = useMemo(() => graph.nodes.map((n) => ({
     id: n.id, type: 'step', position: n.position || { x: 0, y: 0 }, selected: n.id === selectedId, deletable: n.type !== 'start',
     // A plain "next" link from a step with named outcomes (allowed: "whatever the outcome") gets
     // its own "Otherwise" point, so every saved link is drawn.
     data: {
-      node: n, issue: issueIds.has(n.id), summary: summary(n, agentName),
+      node: n, issue: issueIds.has(n.id), changed: changedIds.has(n.id), summary: summary(n, agentName),
       branches: [...new Set([...stepBranches(n), ...graph.edges.filter((e) => e.from === n.id).map((e) => e.branch)])],
     },
-  })), [graph.nodes, graph.edges, selectedId, issueIds, agentName]);
+  })), [graph.nodes, graph.edges, selectedId, issueIds, agentName, changedIds]);
 
   const edges: Edge[] = useMemo(() => graph.edges.map((e) => {
     const from = graph.nodes.find((n) => n.id === e.from);

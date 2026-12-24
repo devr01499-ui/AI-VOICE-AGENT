@@ -1,13 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Copy, KeyRound, Plus, RefreshCw, Square, Trash2, Upload, XCircle } from 'lucide-react';
+import { CheckCircle2, Copy, KeyRound, Plus, RefreshCw, Square, Trash2, XCircle } from 'lucide-react';
 import {
-  addWorkflowOptOut, deleteWorkflowConnection, importWorkflowList, listWorkflowEvents, listWorkflowRuns, rotateWorkflowHookToken,
-  saveWorkflowConnection, startWorkflowTestRun, stopWorkflowRun, testWorkflowConnection, workflowHookUrl,
-  type WorkflowConnection, type WorkflowConnectionKind, type WorkflowEvent, type WorkflowImportRow, type WorkflowRules, type WorkflowRun, type WorkflowView,
+  addWorkflowOptOut, deleteWorkflowConnection, listWorkflowEvents, listWorkflowRuns, rotateFollowUpsHookToken,
+  saveWorkflowConnection, startFollowUpsTestRun, stopWorkflowRun, testWorkflowConnection, workflowHookUrl,
+  type WorkflowConnection, type WorkflowConnectionKind, type WorkflowEvent, type WorkflowRules, type WorkflowRun, type WorkflowView,
 } from '../../api';
 import { confirmDialog, showErrorDialog } from '../../lib/systemDialog';
 import { Field, inputCls } from './StepEditor';
-import { parseCsv } from './workflowCatalog';
 
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-50';
 export const primaryBtn = `${btn} bg-indigo-600 text-white hover:bg-indigo-700`;
@@ -128,7 +127,7 @@ export function RulesPanel({ rules, onChange }: { rules: WorkflowRules; onChange
   const [newRule, setNewRule] = useState('');
   return (
     <div className="space-y-4 max-w-3xl" data-testid="workflow-rules">
-      <p className="text-sm text-slate-600 dark:text-slate-300">The workflow works by itself inside these rules. Platform limits always apply on top: at most 3 calls and 10 messages per person per day, and opt-outs always win.</p>
+      <p className="text-sm text-slate-600 dark:text-slate-300">The follow-ups work by themselves inside these rules. Platform limits always apply on top: at most 3 calls and 10 messages per person per day, and opt-outs always win.</p>
       <div className={`${card} space-y-3`}>
         <p className="text-sm font-bold text-slate-800 dark:text-slate-100">When people may be contacted</p>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -159,7 +158,7 @@ export function RulesPanel({ rules, onChange }: { rules: WorkflowRules; onChange
       </div>
       <div className={`${card} space-y-3`}>
         <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Rules the agent must follow</p>
-        <p className="text-xs text-slate-500">Given to every call and every AI decision of this workflow, for example “Never offer a discount above 5%”.</p>
+        <p className="text-xs text-slate-500">Given to every call and every AI decision of these follow-ups, for example “Never offer a discount above 5%”.</p>
         <ul className="space-y-2">
           {rules.instructions.map((r, i) => (
             <li key={i} className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
@@ -185,37 +184,17 @@ const STATUS_TONE: Record<string, string> = {
 };
 const fmt = (d: string | null) => (d ? new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 
-function toRows(text: string): { rows: WorkflowImportRow[]; error: string | null } {
-  const { headers, rows } = parseCsv(text, 2000);
-  if (!headers.length) return { rows: [], error: 'The file is empty.' };
-  const lower = headers.map((h) => h.toLowerCase());
-  const find = (...names: string[]) => lower.findIndex((h) => names.includes(h));
-  const iPhone = find('phone', 'mobile', 'phone number', 'number', 'contact');
-  const iEmail = find('email', 'email address', 'e-mail');
-  const iName = find('name', 'full name', 'customer name');
-  const iRef = find('reference', 'id', 'ref');
-  if (iPhone < 0 && iEmail < 0) return { rows: [], error: 'Add a column named phone or email.' };
-  if (rows.length > 2000) return { rows: [], error: 'Up to 2,000 people per upload.' };
-  return {
-    error: null,
-    rows: rows.map((r) => {
-      const vars: Record<string, string> = {};
-      headers.forEach((h, i) => { if (![iPhone, iEmail, iName, iRef].includes(i) && h) vars[h.replace(/[^A-Za-z0-9_]/g, '_')] = String(r[i] ?? '').trim(); });
-      return { phone: iPhone >= 0 ? r[iPhone]?.trim() : undefined, email: iEmail >= 0 ? r[iEmail]?.trim() : undefined, name: iName >= 0 ? r[iName]?.trim() : undefined, reference: iRef >= 0 ? r[iRef]?.trim() : undefined, vars };
-    }),
-  };
-}
+const TRIGGER_NAME: Record<string, string> = { after_call: 'After a call', event: 'Your system', test: 'Test' };
 
 export function ActivityPanel({ workflow, nodeLabel, onChanged }: { workflow: WorkflowView; nodeLabel: (id: string | null) => string; onChanged: () => void }) {
+  const agentId = workflow.agentId;
   const [runs, setRuns] = useState<WorkflowRun[]>([]);
   const [events, setEvents] = useState<WorkflowEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
-  const [upload, setUpload] = useState<{ rows: WorkflowImportRow[]; file: string } | null>(null);
-  const [optIn, setOptIn] = useState(false);
-  const [optInSource, setOptInSource] = useState('');
   const [result, setResult] = useState<string | null>(null);
   const [testPerson, setTestPerson] = useState({ phone: '', email: '', name: '' });
+  const [testOutcome, setTestOutcome] = useState<'answered' | 'not_answered'>('answered');
   const [testOptIn, setTestOptIn] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const [optOut, setOptOut] = useState({ channel: 'all' as 'call' | 'email' | 'whatsapp' | 'all', address: '' });
@@ -223,39 +202,21 @@ export function ActivityPanel({ workflow, nodeLabel, onChanged }: { workflow: Wo
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [r, e] = await Promise.all([listWorkflowRuns(), listWorkflowEvents()]);
+      const [r, e] = await Promise.all([listWorkflowRuns({ agentId }), listWorkflowEvents({ agentId })]);
       setRuns(r); setEvents(e);
     } catch (err) { void showErrorDialog(err); } finally { setLoading(false); }
-  }, []);
+  }, [agentId]);
   useEffect(() => { void load(); }, [load]);
 
-  const onFile = async (f: File | undefined) => {
-    setResult(null);
-    if (!f) return;
-    if (f.size > 2 * 1024 * 1024) { setResult('The file is larger than 2 MB.'); return; }
-    const { rows, error } = toRows(await f.text());
-    if (error) { setResult(error); setUpload(null); return; }
-    setUpload({ rows, file: f.name });
-  };
-  const startUpload = async () => {
-    if (!upload) return;
-    setBusy('upload');
-    try {
-      const r = await importWorkflowList({ rows: upload.rows, whatsappOptIn: optIn, optInSource: optIn ? optInSource.trim() : undefined });
-      setResult(`${r.started} started${r.skippedCount ? `, ${r.skippedCount} skipped (${r.skipped.slice(0, 3).map((s) => `row ${s.row}: ${s.reason}`).join('; ')}${r.skippedCount > 3 ? '; …' : ''})` : ''}.`);
-      setUpload(null);
-      await load(); onChanged();
-    } catch (err) { void showErrorDialog(err); } finally { setBusy(null); }
-  };
   const runTest = async () => {
     setBusy('test');
     try {
-      await startWorkflowTestRun({
-        phone: testPerson.phone || undefined, email: testPerson.email || undefined, name: testPerson.name || undefined,
-        ...(testOptIn && testPerson.phone ? { whatsappOptIn: true, optInSource: 'Account user testing the workflow on their own number' } : {}),
+      await startFollowUpsTestRun(agentId, {
+        phone: testPerson.phone || undefined, email: testPerson.email || undefined, name: testPerson.name || undefined, outcome: testOutcome,
+        ...(testOptIn && testPerson.phone ? { whatsappOptIn: true, optInSource: 'Account user testing the follow-ups on their own number' } : {}),
       });
       setResult('Test started. It follows your rules and hours; watch the log below.');
-      await load();
+      await load(); onChanged();
     } catch (err) { void showErrorDialog(err); } finally { setBusy(null); }
   };
   const stop = async (id: string) => {
@@ -265,11 +226,11 @@ export function ActivityPanel({ workflow, nodeLabel, onChanged }: { workflow: Wo
   const newToken = async () => {
     if (workflow.hookTokenLast4 && !(await confirmDialog({ title: 'Make a new secret?', message: 'The old secret stops working at once. Update your systems with the new one.', confirmLabel: 'Make new secret', danger: true }))) return;
     setBusy('token');
-    try { setToken((await rotateWorkflowHookToken()).token); onChanged(); } catch (err) { void showErrorDialog(err); } finally { setBusy(null); }
+    try { setToken((await rotateFollowUpsHookToken(agentId)).token); onChanged(); } catch (err) { void showErrorDialog(err); } finally { setBusy(null); }
   };
   const saveOptOut = async () => {
     setBusy('optout');
-    try { await addWorkflowOptOut(optOut.channel, optOut.address.trim()); setOptOut({ ...optOut, address: '' }); setResult('Opt-out saved. The workflow will not contact that address on that channel.'); } catch (err) { void showErrorDialog(err); } finally { setBusy(null); }
+    try { await addWorkflowOptOut(optOut.channel, optOut.address.trim()); setOptOut({ ...optOut, address: '' }); setResult('Opt-out saved. Follow-ups will not contact that address on that channel.'); } catch (err) { void showErrorDialog(err); } finally { setBusy(null); }
   };
 
   const start = workflow.graph.nodes.find((n) => n.type === 'start')?.config || {};
@@ -277,44 +238,33 @@ export function ActivityPanel({ workflow, nodeLabel, onChanged }: { workflow: Wo
     <div className="space-y-4" data-testid="workflow-activity">
       <div className="grid gap-4 lg:grid-cols-2">
         <div className={`${card} space-y-3`}>
-          <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Add people (CSV)</p>
-          <p className="text-xs text-slate-500">Columns: phone and/or email, name, and anything your steps use (for example amount_due, loan_id, property_name). Up to 2,000 rows.</p>
-          {!start.list?.enabled && <p className="text-xs text-amber-600">Turn on “Contact list” in the Start step to use uploads.</p>}
-          <label className={`${secondaryBtn} cursor-pointer w-fit`}>
-            <Upload className="w-3.5 h-3.5" />Choose file
-            <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
-          </label>
-          {upload && <p className="text-xs text-slate-600 dark:text-slate-300 break-words">{upload.file}: {upload.rows.length} people</p>}
-          <label className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300">
-            <input type="checkbox" className="mt-0.5" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} />
-            <span>These people agreed to receive WhatsApp messages from us.</span>
-          </label>
-          {optIn && <Field label="Where they agreed" hint="Kept as proof, for example “Website enquiry form with WhatsApp consent box”."><input className={inputCls} value={optInSource} maxLength={300} onChange={(e) => setOptInSource(e.target.value)} /></Field>}
-          <button type="button" className={primaryBtn} disabled={!upload || busy === 'upload' || workflow.status !== 'active' || (optIn && !optInSource.trim())} onClick={startUpload}>{busy === 'upload' ? 'Starting…' : 'Start these people'}</button>
-          {workflow.status !== 'active' && <p className="text-xs text-slate-500">Switch the workflow on to start uploads.</p>}
-        </div>
-
-        <div className={`${card} space-y-3`}>
           <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Test with your own number</p>
-          <p className="text-xs text-slate-500">Runs the saved workflow once for you, even while it is off. Calls use your minutes.</p>
+          <p className="text-xs text-slate-500">Runs the saved follow-ups once for you, even while they are off. No first call is made: choose how that call went. Calls in later steps use your minutes.</p>
           <div className="grid gap-2 sm:grid-cols-3">
             <input className={inputCls} placeholder="Phone" value={testPerson.phone} onChange={(e) => setTestPerson({ ...testPerson, phone: e.target.value })} />
             <input className={inputCls} placeholder="Email" value={testPerson.email} onChange={(e) => setTestPerson({ ...testPerson, email: e.target.value })} />
             <input className={inputCls} placeholder="Name" value={testPerson.name} onChange={(e) => setTestPerson({ ...testPerson, name: e.target.value })} />
           </div>
+          <Field label="The call was">
+            <select data-testid="followups-test-outcome" className={inputCls} value={testOutcome} onChange={(e) => setTestOutcome(e.target.value as 'answered' | 'not_answered')}>
+              <option value="answered">Answered</option>
+              <option value="not_answered">Not answered</option>
+            </select>
+          </Field>
           <label className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300">
             <input type="checkbox" className="mt-0.5" checked={testOptIn} onChange={(e) => setTestOptIn(e.target.checked)} />
-            <span>This is my own number and I agree to receive this workflow's WhatsApp messages on it.</span>
+            <span>This is my own number and I agree to receive these follow-ups' WhatsApp messages on it.</span>
           </label>
-          <button type="button" className={secondaryBtn} disabled={busy === 'test' || !workflow.id || (!testPerson.phone && !testPerson.email)} onClick={runTest}>{busy === 'test' ? 'Starting…' : 'Start test'}</button>
+          <button type="button" data-testid="followups-test-start" className={secondaryBtn} disabled={busy === 'test' || !workflow.id || (!testPerson.phone && !testPerson.email)} onClick={runTest}>{busy === 'test' ? 'Starting…' : 'Start test'}</button>
         </div>
 
         <div className={`${card} space-y-3`}>
-          <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Event address (your CRM, website or app)</p>
-          <p className="text-xs text-slate-500 break-words">POST JSON {'{ "phone": "...", "name": "...", "vars": { ... }, "dedupeKey": "order-123" }'} with the header Authorization: Bearer &lt;secret&gt;. Turn on “Event” in the Start step.</p>
+          <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Event link (your CRM, website or app)</p>
+          <p className="text-xs text-slate-500 break-words">POST JSON {'{ "phone": "...", "name": "...", "vars": { ... }, "dedupeKey": "order-123" }'} with the header Authorization: Bearer &lt;secret&gt;. This agent calls the person first, then the follow-ups run.</p>
+          {!start.event?.enabled && <p className="text-xs text-amber-600">Turn on “Also start from your systems” in the “After the call” step to use it.</p>}
           <div className="flex items-center gap-2 min-w-0">
             <code className="min-w-0 flex-1 truncate rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-1.5 text-xs">{workflowHookUrl()}</code>
-            <button type="button" aria-label="Copy address" className={secondaryBtn} onClick={() => navigator.clipboard?.writeText(workflowHookUrl())}><Copy className="w-3.5 h-3.5" /></button>
+            <button type="button" aria-label="Copy link" className={secondaryBtn} onClick={() => navigator.clipboard?.writeText(workflowHookUrl())}><Copy className="w-3.5 h-3.5" /></button>
           </div>
           {token ? (
             <div className="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/30 p-2">
@@ -344,10 +294,10 @@ export function ActivityPanel({ workflow, nodeLabel, onChanged }: { workflow: Wo
 
       <div className={card}>
         <div className="flex items-center justify-between gap-2 mb-3">
-          <p className="text-sm font-bold text-slate-800 dark:text-slate-100">People in the workflow</p>
+          <p className="text-sm font-bold text-slate-800 dark:text-slate-100">People in the follow-ups</p>
           <button type="button" className={secondaryBtn} onClick={() => void load()} disabled={loading}><RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />Refresh</button>
         </div>
-        {!loading && runs.length === 0 ? <p className="text-sm text-slate-500">Nobody yet. Upload a list, send an event, or start a test.</p> : (
+        {!loading && runs.length === 0 ? <p className="text-sm text-slate-500">Nobody yet. People start here after this agent's calls, from the event link, or with a test.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="text-slate-500"><tr><th className="py-1.5 pr-3">Person</th><th className="pr-3">Status</th><th className="pr-3">Step</th><th className="pr-3">Started by</th><th className="pr-3">Next</th><th /></tr></thead>
@@ -357,7 +307,7 @@ export function ActivityPanel({ workflow, nodeLabel, onChanged }: { workflow: Wo
                     <td className="py-1.5 pr-3 max-w-[200px] truncate">{r.name ? `${r.name} · ` : ''}{r.contactKey}</td>
                     <td className="pr-3"><span className={`rounded-full px-2 py-0.5 font-semibold ${STATUS_TONE[r.status] || ''}`}>{r.status}{r.outcome ? ` · ${r.outcome.replace(/_/g, ' ')}` : ''}</span></td>
                     <td className="pr-3 max-w-[160px] truncate">{nodeLabel(r.nodeId)}</td>
-                    <td className="pr-3">{r.triggerType.replace('_', ' ')}</td>
+                    <td className="pr-3">{TRIGGER_NAME[r.triggerType] || r.triggerType.replace(/_/g, ' ')}</td>
                     <td className="pr-3 whitespace-nowrap">{['pending', 'waiting', 'running'].includes(r.status) ? fmt(r.nextRunAt) : fmt(r.updatedAt)}</td>
                     <td>{['pending', 'waiting', 'running'].includes(r.status) && <button type="button" aria-label="Stop" className="p-1 text-slate-400 hover:text-red-600" disabled={busy === r.id} onClick={() => stop(r.id)}><Square className="w-3.5 h-3.5" /></button>}</td>
                   </tr>
