@@ -15,35 +15,35 @@ datasource db {
 // ─────────────────────────────────────────────
 
 model User {
-  id             String   @id @default(uuid())
-  email          String   @unique
-  passwordHash   String   @map("password_hash")
-  fullName       String   @map("full_name")
-  accountType           String   @default("free") @map("account_type") // free | developer | professional | enterprise | admin
-  billingBalance        Float    @default(100.0) @map("billing_balance")
-  contactNumber         String?  @map("contact_number")
-  geminiApiKey          String?  @map("gemini_api_key")
-  googleCalendarTokens  String?  @map("google_calendar_tokens")
-  callingBalanceMinutes Float    @default(0.0) @map("calling_balance_minutes")
-  minutesRemainingSeconds Float   @default(0.0) @map("minutes_remaining_seconds")
-  totalMinutesConsumed  Float    @default(0.0) @map("total_minutes_consumed")
-  numberLocked          Boolean  @default(false) @map("number_locked")
+  id                      String    @id @default(uuid())
+  email                   String    @unique
+  passwordHash            String    @map("password_hash")
+  fullName                String    @map("full_name")
+  accountType             String    @default("free") @map("account_type") // free | developer | professional | enterprise | admin
+  billingBalance          Float     @default(100.0) @map("billing_balance")
+  contactNumber           String?   @map("contact_number")
+  geminiApiKey            String?   @map("gemini_api_key")
+  googleCalendarTokens    String?   @map("google_calendar_tokens")
+  callingBalanceMinutes   Float     @default(0.0) @map("calling_balance_minutes")
+  minutesRemainingSeconds Float     @default(0.0) @map("minutes_remaining_seconds")
+  totalMinutesConsumed    Float     @default(0.0) @map("total_minutes_consumed")
+  numberLocked            Boolean   @default(false) @map("number_locked")
   /// End of the current plan's validity (purchase + 30 days). Null = bought before validity existed (expires only when minutes run out).
-  planExpiresAt         DateTime? @map("plan_expires_at")
+  planExpiresAt           DateTime? @map("plan_expires_at")
   /// Admin "force sign-out": sessions whose sign-in happened before this time are refused.
-  sessionsRevokedAt     DateTime? @map("sessions_revoked_at")
-  dataRetentionDays     Int?     @map("data_retention_days")
-  allowedIpRanges       String[] @default([]) @map("allowed_ip_ranges")
-  maxConcurrentCalls    Int?     @default(10) @map("max_concurrent_calls")
-  hasConsentedTerms    Boolean  @default(false) @map("has_consented_terms")
-  accountStatus         String   @default("active") @map("account_status") // active | restricted | suspended
-  suspendedAt           DateTime? @map("suspended_at")
-  suspendedReason       String?  @map("suspended_reason")
-  suspendedByStaffId    String?  @map("suspended_by_staff_id")
-  lastSeenAt            DateTime? @map("last_seen_at")
-  companyGstin          String?  @map("company_gstin")
-  createdAt             DateTime @default(now()) @map("created_at")
-  updatedAt             DateTime @updatedAt @map("updated_at")
+  sessionsRevokedAt       DateTime? @map("sessions_revoked_at")
+  dataRetentionDays       Int?      @map("data_retention_days")
+  allowedIpRanges         String[]  @default([]) @map("allowed_ip_ranges")
+  maxConcurrentCalls      Int?      @default(10) @map("max_concurrent_calls")
+  hasConsentedTerms       Boolean   @default(false) @map("has_consented_terms")
+  accountStatus           String    @default("active") @map("account_status") // active | restricted | suspended
+  suspendedAt             DateTime? @map("suspended_at")
+  suspendedReason         String?   @map("suspended_reason")
+  suspendedByStaffId      String?   @map("suspended_by_staff_id")
+  lastSeenAt              DateTime? @map("last_seen_at")
+  companyGstin            String?   @map("company_gstin")
+  createdAt               DateTime  @default(now()) @map("created_at")
+  updatedAt               DateTime  @updatedAt @map("updated_at")
 
   apiKeys              ApiKey[]
   agents               Agent[]
@@ -56,6 +56,11 @@ model User {
   vobizSubAccount      VobizSubAccount?
   plivoSubAccount      PlivoSubAccount?
   carrierConnections   CarrierConnection[]
+  workflow             Workflow?
+  workflowConnections  WorkflowConnection[]
+  workflowRuns         WorkflowRun[]
+  workflowEvents       WorkflowEvent[]
+  workflowOptOuts      WorkflowOptOut[]
   webhooks             Webhook[]
   providerCredentials  ProviderCredential[]
   callSessions         CallSession[]
@@ -65,8 +70,8 @@ model User {
   alertRules           AlertRule[]
   alertIncidents       AlertIncident[]
   integrations         UserIntegration[]
-  ownedTeamMembers     TeamMember[] @relation("WorkspaceOwner")
-  memberOfTeams        TeamMember[] @relation("WorkspaceMember")
+  ownedTeamMembers     TeamMember[]                @relation("WorkspaceOwner")
+  memberOfTeams        TeamMember[]                @relation("WorkspaceMember")
   kycDocuments         KycDocument[]
   consents             UserConsent[]
   invoices             Invoice[]
@@ -93,8 +98,8 @@ model TeamMember {
   role      String   @default("viewer") // viewer | editor
   createdAt DateTime @default(now()) @map("created_at")
 
-  owner     User     @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Cascade)
-  member    User     @relation("WorkspaceMember", fields: [memberId], references: [id], onDelete: Cascade)
+  owner  User @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  member User @relation("WorkspaceMember", fields: [memberId], references: [id], onDelete: Cascade)
 
   @@unique([ownerId, memberId])
   @@index([ownerId])
@@ -103,16 +108,16 @@ model TeamMember {
 }
 
 model ApiKey {
-  id          String    @id @default(uuid())
-  userId      String    @map("user_id")
-  keyHash     String    @map("key_hash")
-  keyPrefix   String    @map("key_prefix") // blna_live_ | blna_test_ | sa_
-  name        String    @default("Default API Key")
-  scopes      String    @default("[]") // JSON array of permission scopes
-  lastUsedAt  DateTime? @map("last_used_at")
-  expiresAt   DateTime? @map("expires_at")
-  isActive    Boolean   @default(true) @map("is_active")
-  createdAt   DateTime  @default(now()) @map("created_at")
+  id         String    @id @default(uuid())
+  userId     String    @map("user_id")
+  keyHash    String    @map("key_hash")
+  keyPrefix  String    @map("key_prefix") // blna_live_ | blna_test_ | sa_
+  name       String    @default("Default API Key")
+  scopes     String    @default("[]") // JSON array of permission scopes
+  lastUsedAt DateTime? @map("last_used_at")
+  expiresAt  DateTime? @map("expires_at")
+  isActive   Boolean   @default(true) @map("is_active")
+  createdAt  DateTime  @default(now()) @map("created_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -126,41 +131,41 @@ model ApiKey {
 // ─────────────────────────────────────────────
 
 model Agent {
-  id             String   @id @default(uuid())
-  userId         String   @map("user_id")
-  name           String
-  description    String?
-  agentType      String   @default("conversational") @map("agent_type") // conversational | task_oriented
-  status         String   @default("draft") // draft | active | inactive
-  agentConfig    String   @default("{}") @map("agent_config") // JSON: voice_config, llm_config, asr_config, etc.
-  workspaceId    String?  @map("workspace_id")
-  model          String?
-  voiceName      String?  @map("voice_name")
-  systemVoice    String   @default("Puck") @map("system_voice")
-  languageMode   String   @default("auto") @map("language_mode")
-  industry       String?  @default("auto") @map("industry") // auto | sales | support | bfsi | healthcare | real_estate | other
-  direction      String?  @default("outbound") @map("direction") // inbound | outbound | both
-  temperature    Float?   @default(0.7)
-  systemPrompt   String?  @map("system_prompt")
-  firstMessage   String?  @map("first_message")
-  version        Int      @default(1)
-  tags           String   @default("[]") // JSON array
-  flowGraph      String?  @map("flow_graph")
-  isPiiRedactionEnabled Boolean @default(false) @map("is_pii_redaction_enabled")
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @updatedAt @map("updated_at")
+  id                    String   @id @default(uuid())
+  userId                String   @map("user_id")
+  name                  String
+  description           String?
+  agentType             String   @default("conversational") @map("agent_type") // conversational | task_oriented
+  status                String   @default("draft") // draft | active | inactive
+  agentConfig           String   @default("{}") @map("agent_config") // JSON: voice_config, llm_config, asr_config, etc.
+  workspaceId           String?  @map("workspace_id")
+  model                 String?
+  voiceName             String?  @map("voice_name")
+  systemVoice           String   @default("Puck") @map("system_voice")
+  languageMode          String   @default("auto") @map("language_mode")
+  industry              String?  @default("auto") @map("industry") // auto | sales | support | bfsi | healthcare | real_estate | other
+  direction             String?  @default("outbound") @map("direction") // inbound | outbound | both
+  temperature           Float?   @default(0.7)
+  systemPrompt          String?  @map("system_prompt")
+  firstMessage          String?  @map("first_message")
+  version               Int      @default(1)
+  tags                  String   @default("[]") // JSON array
+  flowGraph             String?  @map("flow_graph")
+  isPiiRedactionEnabled Boolean  @default(false) @map("is_pii_redaction_enabled")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
 
-  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  versions       AgentVersion[]
-  calls          Call[]
-  phoneNumbers   PhoneNumber[]
-  batches        Batch[]
-  inboundConfigs InboundConfig[]
-  voiceSessions  VoiceSession[]
-  callSessions   CallSession[]
-  chatMessages   ChatMessage[]
-  kbLinks        AgentKnowledgeBase[]
-  schedulingRule AgentSchedulingRule?
+  user             User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  versions         AgentVersion[]
+  calls            Call[]
+  phoneNumbers     PhoneNumber[]
+  batches          Batch[]
+  inboundConfigs   InboundConfig[]
+  voiceSessions    VoiceSession[]
+  callSessions     CallSession[]
+  chatMessages     ChatMessage[]
+  kbLinks          AgentKnowledgeBase[]
+  schedulingRule   AgentSchedulingRule?
   calendarBookings CalendarBooking[]
 
   // Knowledge base relationships stored as JSON array of IDs in agentConfig
@@ -217,9 +222,9 @@ model Call {
   endDetail            String?   @map("end_detail")
   createdAt            DateTime  @default(now()) @map("created_at")
 
-  agent              Agent              @relation(fields: [agentId], references: [id], onDelete: Cascade)
-  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  batch              Batch?             @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  agent              Agent               @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  batch              Batch?              @relation(fields: [batchId], references: [id], onDelete: SetNull)
   execution          Execution?
   voiceSessions      VoiceSession[]
   transcriptSegments TranscriptSegment[]
@@ -241,15 +246,15 @@ model Call {
 }
 
 model Execution {
-  id            String   @id @default(uuid())
-  callId        String   @unique @map("call_id")
-  transcript    String   @default("[]") // JSON array of transcript turns
-  recordingUrl  String?  @map("recording_url")
-  sentimentScore Float?  @map("sentiment_score")
-  outcome       String?  // successful | unsuccessful | unknown
-  costBreakdown String   @default("{}") @map("cost_breakdown") // JSON
-  metadata      String   @default("{}") // JSON
-  createdAt     DateTime @default(now()) @map("created_at")
+  id             String   @id @default(uuid())
+  callId         String   @unique @map("call_id")
+  transcript     String   @default("[]") // JSON array of transcript turns
+  recordingUrl   String?  @map("recording_url")
+  sentimentScore Float?   @map("sentiment_score")
+  outcome        String? // successful | unsuccessful | unknown
+  costBreakdown  String   @default("{}") @map("cost_breakdown") // JSON
+  metadata       String   @default("{}") // JSON
+  createdAt      DateTime @default(now()) @map("created_at")
 
   call Call @relation(fields: [callId], references: [id], onDelete: Cascade)
 
@@ -262,36 +267,36 @@ model Execution {
 // ─────────────────────────────────────────────
 
 model PhoneNumber {
-  id                    String    @id @default(uuid())
-  phoneNumber           String    @unique @map("phone_number") // E.164 format
-  userId                String    @map("user_id")
-  assignedAgentId       String?   @map("assigned_agent_id")
+  id                String    @id @default(uuid())
+  phoneNumber       String    @unique @map("phone_number") // E.164 format
+  userId            String    @map("user_id")
+  assignedAgentId   String?   @map("assigned_agent_id")
   /// Inbound calls accepted on this number (audit #79: the inbound switch used to set status
   /// "inactive", which also blocked outbound calls).
-  inboundEnabled        Boolean   @default(true) @map("inbound_enabled")
+  inboundEnabled    Boolean   @default(true) @map("inbound_enabled")
   /// When the carrier confirmed this number is attached to Claritiy's inbound application (Vobiz),
   /// so calls to it reach the answer webhook. Null = not attached yet (retried by a background job).
-  inboundLinkedAt       DateTime? @map("inbound_linked_at")
-  countryCode           String    @map("country_code")
-  region                String?   // e.g. "California" or area code
-  type                  String    @default("local") // local | toll_free
-  telephonyProvider     String    @map("telephony_provider") // vobiz | twilio | plivo | exotel
-  capabilities          String    @default("[\"voice\"]") // JSON array
-  status                String    @default("active") // active | inactive
-  kycStatus             String    @default("pending") @map("kyc_status") // pending | verified | failed
-  monthlyCost           Float     @default(1.0) @map("monthly_cost")
-  setupFee              Float     @default(0.0) @map("setup_fee")
-  currency              String    @default("USD")
-  aadhaarRequired       Boolean   @default(false) @map("aadhaar_required")
-  vobizNumberId         String?   @map("vobiz_number_id") // ID from Vobiz inventory
-  plivoNumberId         String?   @map("plivo_number_id") // Number/ID from Plivo inventory
-  plivoSubAuthId        String?   @map("plivo_sub_auth_id") // Subaccount Auth ID
-  nextBillingDate       DateTime? @map("next_billing_date")
-  purchasedAt           DateTime  @default(now()) @map("purchased_at")
+  inboundLinkedAt   DateTime? @map("inbound_linked_at")
+  countryCode       String    @map("country_code")
+  region            String? // e.g. "California" or area code
+  type              String    @default("local") // local | toll_free
+  telephonyProvider String    @map("telephony_provider") // vobiz | twilio | plivo | exotel
+  capabilities      String    @default("[\"voice\"]") // JSON array
+  status            String    @default("active") // active | inactive
+  kycStatus         String    @default("pending") @map("kyc_status") // pending | verified | failed
+  monthlyCost       Float     @default(1.0) @map("monthly_cost")
+  setupFee          Float     @default(0.0) @map("setup_fee")
+  currency          String    @default("USD")
+  aadhaarRequired   Boolean   @default(false) @map("aadhaar_required")
+  vobizNumberId     String?   @map("vobiz_number_id") // ID from Vobiz inventory
+  plivoNumberId     String?   @map("plivo_number_id") // Number/ID from Plivo inventory
+  plivoSubAuthId    String?   @map("plivo_sub_auth_id") // Subaccount Auth ID
+  nextBillingDate   DateTime? @map("next_billing_date")
+  purchasedAt       DateTime  @default(now()) @map("purchased_at")
   /// managed = bought by Claritiy on its carrier account (old flow); byoc = the customer's own number
   /// on their own carrier account, connected through a CarrierConnection (docs/BYOC_VOBIZ_ARCHITECTURE.md).
-  source                String    @default("managed")
-  connectionId          String?   @map("connection_id")
+  source            String    @default("managed")
+  connectionId      String?   @map("connection_id")
 
   user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   agent      Agent?             @relation(fields: [assignedAgentId], references: [id], onDelete: SetNull)
@@ -311,9 +316,9 @@ model PhoneNumber {
 // ─────────────────────────────────────────────
 
 model KnowledgeBase {
-  id          String   @id @default(uuid())
-  name        String
-  contentText String   @map("content_text")
+  id           String   @id @default(uuid())
+  name         String
+  contentText  String   @map("content_text")
   sizeChars    Int      @default(0) @map("size_chars")
   status       String   @default("ready")
   progress     Int      @default(100)
@@ -321,8 +326,8 @@ model KnowledgeBase {
   userId       String   @map("user_id")
   createdAt    DateTime @default(now()) @map("created_at")
 
-  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  kbChunks KnowledgeBaseChunk[]
+  user       User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kbChunks   KnowledgeBaseChunk[]
   agentLinks AgentKnowledgeBase[]
 
   @@index([userId])
@@ -345,12 +350,12 @@ model AgentKnowledgeBase {
 }
 
 model KnowledgeBaseChunk {
-  id        String   @id @default(uuid())
-  kbId      String   @map("kb_id")
-  content   String   @map("content")
+  id        String                       @id @default(uuid())
+  kbId      String                       @map("kb_id")
+  content   String                       @map("content")
   embedding Unsupported("vector(3072)")?
-  metadata  String   @default("{}") @map("metadata")
-  createdAt DateTime @default(now()) @map("created_at")
+  metadata  String                       @default("{}") @map("metadata")
+  createdAt DateTime                     @default(now()) @map("created_at")
 
   kb KnowledgeBase @relation(fields: [kbId], references: [id], onDelete: Cascade)
 
@@ -363,35 +368,35 @@ model KnowledgeBaseChunk {
 // ─────────────────────────────────────────────
 
 model Batch {
-  id                String    @id @default(uuid())
-  userId            String    @map("user_id")
-  agentId           String    @map("agent_id")
-  fromPhoneNumberId String?   @map("from_phone_number_id")
-  name              String
-  status            String    @default("scheduled") // scheduled | running | paused | completed | cancelled | failed
-  statusReason      String?   @map("status_reason")
+  id                    String    @id @default(uuid())
+  userId                String    @map("user_id")
+  agentId               String    @map("agent_id")
+  fromPhoneNumberId     String?   @map("from_phone_number_id")
+  name                  String
+  status                String    @default("scheduled") // scheduled | running | paused | completed | cancelled | failed
+  statusReason          String?   @map("status_reason")
   /// When a "schedule for later" campaign starts (audit #80). Null = start immediately.
-  scheduledAt       DateTime? @map("scheduled_at")
-  lockedBy          String?   @map("locked_by")
-  lockedAt          DateTime? @map("locked_at")
-  idempotencyKey    String?   @map("idempotency_key")
-  consentConfirmed  Boolean   @default(false) @map("consent_confirmed")
-  consentConfirmedBy String?  @map("consent_confirmed_by")
-  consentConfirmedAt DateTime? @map("consent_confirmed_at")
-  estimatedMinutes  Int?      @map("estimated_minutes")
-  totalRecipients   Int       @default(0) @map("total_recipients")
-  completedCount    Int       @default(0) @map("completed_count")
-  failedCount       Int       @default(0) @map("failed_count")
-  scheduleConfig    String    @default("{}") @map("schedule_config") // JSON
-  throttleConfig    String    @default("{}") @map("throttle_config") // JSON
-  retryConfig       String    @default("{}") @map("retry_config") // JSON
-  dialMode          String    @default("sequential") @map("dial_mode") // sequential | parallel
-  interCallDelaySeconds Int   @default(10) @map("inter_call_delay_seconds")
-  nextDispatchAt    DateTime? @map("next_dispatch_at")
-  consentListHash   String?   @map("consent_list_hash")
-  createdAt         DateTime  @default(now()) @map("created_at")
-  startedAt         DateTime? @map("started_at")
-  completedAt       DateTime? @map("completed_at")
+  scheduledAt           DateTime? @map("scheduled_at")
+  lockedBy              String?   @map("locked_by")
+  lockedAt              DateTime? @map("locked_at")
+  idempotencyKey        String?   @map("idempotency_key")
+  consentConfirmed      Boolean   @default(false) @map("consent_confirmed")
+  consentConfirmedBy    String?   @map("consent_confirmed_by")
+  consentConfirmedAt    DateTime? @map("consent_confirmed_at")
+  estimatedMinutes      Int?      @map("estimated_minutes")
+  totalRecipients       Int       @default(0) @map("total_recipients")
+  completedCount        Int       @default(0) @map("completed_count")
+  failedCount           Int       @default(0) @map("failed_count")
+  scheduleConfig        String    @default("{}") @map("schedule_config") // JSON
+  throttleConfig        String    @default("{}") @map("throttle_config") // JSON
+  retryConfig           String    @default("{}") @map("retry_config") // JSON
+  dialMode              String    @default("sequential") @map("dial_mode") // sequential | parallel
+  interCallDelaySeconds Int       @default(10) @map("inter_call_delay_seconds")
+  nextDispatchAt        DateTime? @map("next_dispatch_at")
+  consentListHash       String?   @map("consent_list_hash")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  startedAt             DateTime? @map("started_at")
+  completedAt           DateTime? @map("completed_at")
 
   user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   agent           Agent            @relation(fields: [agentId], references: [id], onDelete: Cascade)
@@ -436,17 +441,17 @@ model BatchRecipient {
 // ─────────────────────────────────────────────
 
 model SubAccount {
-  id            String   @id @default(uuid())
-  parentUserId  String   @map("parent_user_id")
-  name          String
-  email         String
-  apiKeyHash    String?  @map("api_key_hash")
-  quotaLimits   String   @default("{}") @map("quota_limits") // JSON
-  currentUsage  String   @default("{}") @map("current_usage") // JSON
-  billingMode   String   @default("parent_pays") @map("billing_mode") // parent_pays | self_pays
-  webhookUrl    String?  @map("webhook_url")
-  status        String   @default("active") // active | suspended
-  createdAt     DateTime @default(now()) @map("created_at")
+  id           String   @id @default(uuid())
+  parentUserId String   @map("parent_user_id")
+  name         String
+  email        String
+  apiKeyHash   String?  @map("api_key_hash")
+  quotaLimits  String   @default("{}") @map("quota_limits") // JSON
+  currentUsage String   @default("{}") @map("current_usage") // JSON
+  billingMode  String   @default("parent_pays") @map("billing_mode") // parent_pays | self_pays
+  webhookUrl   String?  @map("webhook_url")
+  status       String   @default("active") // active | suspended
+  createdAt    DateTime @default(now()) @map("created_at")
 
   parentUser User @relation(fields: [parentUserId], references: [id], onDelete: Cascade)
 
@@ -461,7 +466,7 @@ model SubAccount {
 model CarrierConnection {
   id              String    @id @default(uuid())
   userId          String    @map("user_id")
-  provider        String    // vobiz
+  provider        String // vobiz
   authId          String    @map("auth_id")
   authTokenEnc    String    @map("auth_token_enc") // EncryptionService; emptied on disconnect
   tokenLast4      String    @map("token_last4")
@@ -487,20 +492,20 @@ model CarrierConnection {
 }
 
 model VobizSubAccount {
-  id            String    @id @default(uuid())
-  userId        String    @unique @map("user_id")
-  authId        String    @map("auth_id")
-  authToken     String    @map("auth_token") // Encrypted
-  kycMode       String    @default("customer_use") @map("kyc_mode")
-  kycStatus     String    @default("pending") @map("kyc_status") // pending | verified | failed
-  businessType    String    @default("individual") @map("business_type") // individual | company
-  kycCallsBlocked Boolean   @default(true) @map("kyc_calls_blocked")
-  kycVerifiedAt   DateTime? @map("kyc_verified_at")
-  kycCheckedAt    DateTime? @map("kyc_checked_at") // last time the carrier answered (refreshKyc)
-  kycVerifications Json?    @map("kyc_verifications") // carrier's per-document result { pan, gst, aadhaar, cin }
-  walletFundedAt DateTime? @map("wallet_funded_at")
-  createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
+  id               String    @id @default(uuid())
+  userId           String    @unique @map("user_id")
+  authId           String    @map("auth_id")
+  authToken        String    @map("auth_token") // Encrypted
+  kycMode          String    @default("customer_use") @map("kyc_mode")
+  kycStatus        String    @default("pending") @map("kyc_status") // pending | verified | failed
+  businessType     String    @default("individual") @map("business_type") // individual | company
+  kycCallsBlocked  Boolean   @default(true) @map("kyc_calls_blocked")
+  kycVerifiedAt    DateTime? @map("kyc_verified_at")
+  kycCheckedAt     DateTime? @map("kyc_checked_at") // last time the carrier answered (refreshKyc)
+  kycVerifications Json?     @map("kyc_verifications") // carrier's per-document result { pan, gst, aadhaar, cin }
+  walletFundedAt   DateTime? @map("wallet_funded_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -508,14 +513,14 @@ model VobizSubAccount {
 }
 
 model PlivoSubAccount {
-  id            String    @id @default(uuid())
-  userId        String    @unique @map("user_id")
-  authId        String    @unique @map("auth_id") // Subaccount Auth ID (e.g. SAxxxxxxxx)
-  authToken     String    @map("auth_token") // Encrypted using EncryptionService
-  name          String    @map("name")
-  enabled       Boolean   @default(true)
-  createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
+  id        String   @id @default(uuid())
+  userId    String   @unique @map("user_id")
+  authId    String   @unique @map("auth_id") // Subaccount Auth ID (e.g. SAxxxxxxxx)
+  authToken String   @map("auth_token") // Encrypted using EncryptionService
+  name      String   @map("name")
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -550,19 +555,19 @@ model KycDocument {
 }
 
 model UserConsent {
-  id                  String    @id @default(uuid())
-  userId              String?   @map("user_id")
-  email               String
-  fullName            String?   @map("full_name")
-  termsAndConditions  Boolean   @default(true) @map("terms_and_conditions")
-  termsOfUse          Boolean   @default(true) @map("terms_of_use")
-  privacyPolicy       Boolean   @default(true) @map("privacy_policy")
-  consentVersion      String    @default("v1.0") @map("consent_version")
-  ipAddress           String?   @map("ip_address")
-  userAgent           String?   @map("user_agent")
-  consentedAt         DateTime  @default(now()) @map("consented_at")
+  id                 String   @id @default(uuid())
+  userId             String?  @map("user_id")
+  email              String
+  fullName           String?  @map("full_name")
+  termsAndConditions Boolean  @default(true) @map("terms_and_conditions")
+  termsOfUse         Boolean  @default(true) @map("terms_of_use")
+  privacyPolicy      Boolean  @default(true) @map("privacy_policy")
+  consentVersion     String   @default("v1.0") @map("consent_version")
+  ipAddress          String?  @map("ip_address")
+  userAgent          String?  @map("user_agent")
+  consentedAt        DateTime @default(now()) @map("consented_at")
 
-  user                User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([email])
@@ -582,7 +587,7 @@ model Webhook {
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at")
 
-  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   logs WebhookLog[]
 
   @@index([userId])
@@ -594,7 +599,7 @@ model WebhookLog {
   id             String   @id @default(uuid())
   webhookId      String   @map("webhook_id")
   eventId        String   @map("event_id")
-  status         String   // success | failed
+  status         String // success | failed
   httpStatus     Int?     @map("http_status")
   responseTimeMs Int?     @map("response_time_ms")
   errorMessage   String?  @map("error_message")
@@ -613,17 +618,17 @@ model WebhookLog {
 // ─────────────────────────────────────────────
 
 model SipTrunk {
-  id             String   @id @default(uuid())
-  userId         String   @map("user_id")
-  name           String
-  sipUri         String   @map("sip_uri")
-  username       String?
-  password       String?  // encrypted
-  outboundProxy  String?  @map("outbound_proxy")
-  codecs         String   @default("[\"PCMU\",\"PCMA\"]") // JSON array
-  dtmfMode       String   @default("rfc2833") @map("dtmf_mode")
-  status         String   @default("active") // active | inactive
-  createdAt      DateTime @default(now()) @map("created_at")
+  id            String   @id @default(uuid())
+  userId        String   @map("user_id")
+  name          String
+  sipUri        String   @map("sip_uri")
+  username      String?
+  password      String? // encrypted
+  outboundProxy String?  @map("outbound_proxy")
+  codecs        String   @default("[\"PCMU\",\"PCMA\"]") // JSON array
+  dtmfMode      String   @default("rfc2833") @map("dtmf_mode")
+  status        String   @default("active") // active | inactive
+  createdAt     DateTime @default(now()) @map("created_at")
 
   @@index([userId])
   @@map("sip_trunks")
@@ -634,15 +639,15 @@ model SipTrunk {
 // ─────────────────────────────────────────────
 
 model InboundConfig {
-  id                  String   @id @default(uuid())
-  phoneNumberId       String   @map("phone_number_id")
-  agentId             String   @map("agent_id")
-  businessHours       String   @default("{}") @map("business_hours") // JSON
-  outsideHoursAction  String   @default("voicemail") @map("outside_hours_action") // voicemail | forward_to | agent
-  voicemailConfig     String   @default("{}") @map("voicemail_config") // JSON
-  callRouting         String   @default("{}") @map("call_routing") // JSON
-  createdAt           DateTime @default(now()) @map("created_at")
-  updatedAt           DateTime @updatedAt @map("updated_at")
+  id                 String   @id @default(uuid())
+  phoneNumberId      String   @map("phone_number_id")
+  agentId            String   @map("agent_id")
+  businessHours      String   @default("{}") @map("business_hours") // JSON
+  outsideHoursAction String   @default("voicemail") @map("outside_hours_action") // voicemail | forward_to | agent
+  voicemailConfig    String   @default("{}") @map("voicemail_config") // JSON
+  callRouting        String   @default("{}") @map("call_routing") // JSON
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
 
   phoneNumber PhoneNumber @relation(fields: [phoneNumberId], references: [id], onDelete: Cascade)
   agent       Agent       @relation(fields: [agentId], references: [id], onDelete: Cascade)
@@ -685,12 +690,12 @@ model VoiceSession {
 model TranscriptSegment {
   id             String   @id @default(uuid())
   callId         String   @map("call_id")
-  speaker        String   // agent | user
+  speaker        String // agent | user
   content        String
   startTime      Float    @map("start_time") // seconds from call start
   endTime        Float?   @map("end_time")
   sequenceNumber Int      @map("sequence_number")
-  confidence     Float?   // ASR confidence
+  confidence     Float? // ASR confidence
   metadata       String   @default("{}") // JSON
   createdAt      DateTime @default(now()) @map("created_at")
 
@@ -719,7 +724,7 @@ model ProviderCredential {
   id           String    @id @default(uuid())
   userId       String    @map("user_id")
   providerType String    @map("provider_type") // vobiz | openai | deepgram | elevenlabs
-  credentials  String    // encrypted JSON
+  credentials  String // encrypted JSON
   isActive     Boolean   @default(true) @map("is_active")
   lastTestedAt DateTime? @map("last_tested_at")
   healthStatus String    @default("unknown") @map("health_status") // healthy | degraded | down | unknown
@@ -735,13 +740,13 @@ model ProviderCredential {
 }
 
 model RuntimeMetric {
-  id          String   @id @default(uuid())
-  callId      String?  @map("call_id")
-  metricType  String   @map("metric_type") // latency | audio_quality | error_rate
-  value       Float
-  unit        String   // ms | percent | count
-  tags        String   @default("{}") // JSON key-value pairs
-  recordedAt  DateTime @default(now()) @map("recorded_at")
+  id         String   @id @default(uuid())
+  callId     String?  @map("call_id")
+  metricType String   @map("metric_type") // latency | audio_quality | error_rate
+  value      Float
+  unit       String // ms | percent | count
+  tags       String   @default("{}") // JSON key-value pairs
+  recordedAt DateTime @default(now()) @map("recorded_at")
 
   @@index([metricType])
   @@index([callId])
@@ -749,21 +754,20 @@ model RuntimeMetric {
   @@map("runtime_metrics")
 }
 
-
 model CallSession {
-  id             String    @id @default(uuid())
-  userId         String    @map("user_id")
-  agentId        String    @map("agent_id")
-  callId         String    @unique @map("call_id")
-  status         String    @default("queued")
-  transcript     String    @default("[]") @map("transcript") // JSON array of timestamps and content
-  userSentiment  String?   @map("user_sentiment")
-  recordingUrl   String?   @map("recording_url")
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime  @updatedAt @map("updated_at")
+  id            String   @id @default(uuid())
+  userId        String   @map("user_id")
+  agentId       String   @map("agent_id")
+  callId        String   @unique @map("call_id")
+  status        String   @default("queued")
+  transcript    String   @default("[]") @map("transcript") // JSON array of timestamps and content
+  userSentiment String?  @map("user_sentiment")
+  recordingUrl  String?  @map("recording_url")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
-  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  agent          Agent     @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agent Agent @relation(fields: [agentId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@map("call_sessions")
@@ -774,21 +778,21 @@ model CallSession {
 // ─────────────────────────────────────────────
 
 model PhoneNumberOrder {
-  id                    String    @id @default(uuid())
+  id                     String   @id @default(uuid())
   internalOrganizationId String   @map("internal_organization_id")
-  userId                String    @map("user_id")
-  selectedNumber        String    @map("selected_number")
-  vobizNumberId         String?   @map("vobiz_number_id")
-  priceSnapshot         Float     @map("price_snapshot")
-  currency              String    @default("USD")
-  paymentStatus         String    @default("pending") @map("payment_status") // pending | paid | failed
-  providerStatus        String    @default("pending") @map("provider_status") // pending | success | failed
-  orderStatus           String    @default("created") @map("order_status") // created | validating | purchase_pending | success | failed | reconciliation_required
-  idempotencyKey        String    @unique @map("idempotency_key")
-  providerRequestId     String?   @map("provider_request_id")
-  failureReason         String?   @map("failure_reason")
-  createdAt             DateTime  @default(now()) @map("created_at")
-  updatedAt             DateTime  @updatedAt @map("updated_at")
+  userId                 String   @map("user_id")
+  selectedNumber         String   @map("selected_number")
+  vobizNumberId          String?  @map("vobiz_number_id")
+  priceSnapshot          Float    @map("price_snapshot")
+  currency               String   @default("USD")
+  paymentStatus          String   @default("pending") @map("payment_status") // pending | paid | failed
+  providerStatus         String   @default("pending") @map("provider_status") // pending | success | failed
+  orderStatus            String   @default("created") @map("order_status") // created | validating | purchase_pending | success | failed | reconciliation_required
+  idempotencyKey         String   @unique @map("idempotency_key")
+  providerRequestId      String?  @map("provider_request_id")
+  failureReason          String?  @map("failure_reason")
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
 
   @@index([userId])
   @@index([idempotencyKey])
@@ -799,12 +803,12 @@ model IntegrationAuditLog {
   id                 String   @id @default(uuid())
   organizationId     String?  @map("organization_id")
   userId             String?  @map("user_id")
-  provider           String   // e.g. "vobiz"
-  operation          String   // e.g. "purchase_number", "fetch_inventory"
+  provider           String // e.g. "vobiz"
+  operation          String // e.g. "purchase_number", "fetch_inventory"
   internalResourceId String?  @map("internal_resource_id")
   providerResourceId String?  @map("provider_resource_id")
   requestId          String?  @map("request_id") // ID from provider
-  status             String   // success | failed
+  status             String // success | failed
   errorCode          String?  @map("error_code")
   errorMessage       String?  @map("error_message")
   createdAt          DateTime @default(now()) @map("created_at")
@@ -819,27 +823,27 @@ model IntegrationAuditLog {
 // ─────────────────────────────────────────────
 
 model ProgrammaticPage {
-  id              String   @id @default(cuid())
+  id              String    @id @default(cuid())
   templateType    String
-  slug            String   @unique
+  slug            String    @unique
   category        String
   variableData    Json
   title           String
   metaDescription String
   h1              String
-  bodyContent     String   @db.Text
+  bodyContent     String    @db.Text
   faqItems        Json
   schemaMarkup    Json
-  status          String   @default("draft") // draft | published | archived
-  notionPageId    String?  @unique
+  status          String    @default("draft") // draft | published | archived
+  notionPageId    String?   @unique
   publishedAt     DateTime?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-  gscImpressions  Int?     @default(0)
-  gscClicks       Int?     @default(0)
-  gscAvgPosition  Float?
-  gscLastSynced   DateTime?
+  gscImpressions Int?      @default(0)
+  gscClicks      Int?      @default(0)
+  gscAvgPosition Float?
+  gscLastSynced  DateTime?
 
   @@index([status])
   @@index([category])
@@ -850,22 +854,22 @@ model ProgrammaticPage {
 // ─────────────────────────────────────────────
 
 model ScheduledCall {
-  id                String   @id @default(cuid())
-  source            String   // "ai_booked" | "manual" | "batch"
-  agentId           String
-  phoneNumber       String
-  scheduledAtUtc    DateTime
-  timezone          String   // IANA tz string, e.g. "Asia/Kolkata"
-  status            String   @default("scheduled") // scheduled | in_progress | completed | failed | canceled | rescheduled
-  batchId           String?  // set if part of a batch campaign
-  idempotencyKey    String   @unique
-  attemptCount      Int      @default(0)
-  maxAttempts       Int      @default(3)
-  lastAttemptAt     DateTime?
-  originCallId      String?  // the original call session that generated this booking, if AI-booked
-  notes             String?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id             String    @id @default(cuid())
+  source         String // "ai_booked" | "manual" | "batch"
+  agentId        String
+  phoneNumber    String
+  scheduledAtUtc DateTime
+  timezone       String // IANA tz string, e.g. "Asia/Kolkata"
+  status         String    @default("scheduled") // scheduled | in_progress | completed | failed | canceled | rescheduled
+  batchId        String? // set if part of a batch campaign
+  idempotencyKey String    @unique
+  attemptCount   Int       @default(0)
+  maxAttempts    Int       @default(3)
+  lastAttemptAt  DateTime?
+  originCallId   String? // the original call session that generated this booking, if AI-booked
+  notes          String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@index([status])
   @@index([scheduledAtUtc])
@@ -873,19 +877,19 @@ model ScheduledCall {
 }
 
 model BatchCampaign {
-  id                String   @id @default(cuid())
-  name              String
-  agentId           String
-  startAtUtc        DateTime
-  timezone          String
-  pacingPerMinute   Int      @default(5)
-  maxConcurrent     Int      @default(2)
-  status            String   @default("scheduled") // scheduled | running | paused | completed | canceled
-  totalContacts     Int      @default(0)
-  completedCount    Int      @default(0)
-  failedCount       Int      @default(0)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id              String   @id @default(cuid())
+  name            String
+  agentId         String
+  startAtUtc      DateTime
+  timezone        String
+  pacingPerMinute Int      @default(5)
+  maxConcurrent   Int      @default(2)
+  status          String   @default("scheduled") // scheduled | running | paused | completed | canceled
+  totalContacts   Int      @default(0)
+  completedCount  Int      @default(0)
+  failedCount     Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   @@index([status])
 }
@@ -931,35 +935,35 @@ model AgentSchedulingRule {
   createdAt                DateTime @default(now()) @map("created_at")
   updatedAt                DateTime @updatedAt @map("updated_at")
 
-  agent                    Agent               @relation(fields: [agentId], references: [id], onDelete: Cascade)
-  calendarConnection       CalendarConnection? @relation(fields: [calendarConnectionId], references: [id], onDelete: SetNull)
+  agent              Agent               @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  calendarConnection CalendarConnection? @relation(fields: [calendarConnectionId], references: [id], onDelete: SetNull)
 
   @@map("agent_scheduling_rules")
 }
 
 model CalendarBooking {
-  id                   String    @id @default(uuid())
-  workspaceId          String    @map("workspace_id")
-  agentId              String    @map("agent_id")
-  callId               String?   @map("call_id")
-  calendarConnectionId String?   @map("calendar_connection_id")
-  googleEventId        String?   @map("google_event_id")
-  calendarId           String    @default("primary") @map("calendar_id")
-  startUtc             DateTime  @map("start_utc")
-  endUtc               DateTime  @map("end_utc")
-  timeZone             String    @default("Asia/Kolkata") @map("time_zone")
-  status               String    @default("confirmed") // confirmed | cancelled | rescheduled | failed
-  callerName           String?   @map("caller_name")
-  callerPhone          String?   @map("caller_phone")
-  callerEmail          String?   @map("caller_email")
+  id                   String   @id @default(uuid())
+  workspaceId          String   @map("workspace_id")
+  agentId              String   @map("agent_id")
+  callId               String?  @map("call_id")
+  calendarConnectionId String?  @map("calendar_connection_id")
+  googleEventId        String?  @map("google_event_id")
+  calendarId           String   @default("primary") @map("calendar_id")
+  startUtc             DateTime @map("start_utc")
+  endUtc               DateTime @map("end_utc")
+  timeZone             String   @default("Asia/Kolkata") @map("time_zone")
+  status               String   @default("confirmed") // confirmed | cancelled | rescheduled | failed
+  callerName           String?  @map("caller_name")
+  callerPhone          String?  @map("caller_phone")
+  callerEmail          String?  @map("caller_email")
   notes                String?
-  idempotencyKey       String    @unique @map("idempotency_key")
-  createdAt            DateTime  @default(now()) @map("created_at")
-  updatedAt            DateTime  @updatedAt @map("updated_at")
+  idempotencyKey       String   @unique @map("idempotency_key")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
 
-  user                 User                @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  agent                Agent               @relation(fields: [agentId], references: [id], onDelete: Cascade)
-  calendarConnection   CalendarConnection? @relation(fields: [calendarConnectionId], references: [id], onDelete: SetNull)
+  user               User                @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  agent              Agent               @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  calendarConnection CalendarConnection? @relation(fields: [calendarConnectionId], references: [id], onDelete: SetNull)
 
   @@index([workspaceId])
   @@index([agentId])
@@ -1047,17 +1051,17 @@ model QaCohort {
 }
 
 model CallQaResult {
-  id                 String   @id @default(uuid())
-  cohortId           String   @map("cohort_id")
-  callId             String   @map("call_id")
-  overallScore       Int      @default(100) @map("overall_score") // 0 - 100
-  passed             Boolean  @default(true)
-  hallucinationFlag  Boolean  @default(false) @map("hallucination_flag")
-  resolutionFlag     Boolean  @default(true) @map("resolution_flag")
-  latencyGapMs       Int      @default(0) @map("latency_gap_ms")
-  flaggedIssues      String   @default("[]") @map("flagged_issues") // JSON array of string issue descriptions
-  evaluationSummary  String?  @map("evaluation_summary")
-  createdAt          DateTime @default(now()) @map("created_at")
+  id                String   @id @default(uuid())
+  cohortId          String   @map("cohort_id")
+  callId            String   @map("call_id")
+  overallScore      Int      @default(100) @map("overall_score") // 0 - 100
+  passed            Boolean  @default(true)
+  hallucinationFlag Boolean  @default(false) @map("hallucination_flag")
+  resolutionFlag    Boolean  @default(true) @map("resolution_flag")
+  latencyGapMs      Int      @default(0) @map("latency_gap_ms")
+  flaggedIssues     String   @default("[]") @map("flagged_issues") // JSON array of string issue descriptions
+  evaluationSummary String?  @map("evaluation_summary")
+  createdAt         DateTime @default(now()) @map("created_at")
 
   cohort QaCohort @relation(fields: [cohortId], references: [id], onDelete: Cascade)
   call   Call     @relation(fields: [callId], references: [id], onDelete: Cascade)
@@ -1076,13 +1080,13 @@ model AlertRule {
   id                     String    @id @default(uuid())
   userId                 String    @map("user_id")
   name                   String
-  metric                 String    // call_volume | error_rate | success_rate | cost | sentiment_score
-  comparator             String    // greater_than | less_than | equals
+  metric                 String // call_volume | error_rate | success_rate | cost | sentiment_score
+  comparator             String // greater_than | less_than | equals
   thresholdValue         Float     @map("threshold_value")
   evaluationWindowMins   Int       @default(60) @map("evaluation_window_mins")
   checkFrequencyMins     Int       @default(5) @map("check_frequency_mins")
   notificationEmail      String?   @map("notification_email")
-  notificationWebhookUrl  String?   @map("notification_webhook_url")
+  notificationWebhookUrl String?   @map("notification_webhook_url")
   webhookSecret          String?   @map("webhook_secret")
   enabled                Boolean   @default(true)
   lastEvaluatedAt        DateTime? @map("last_evaluated_at")
@@ -1123,7 +1127,7 @@ model AlertIncident {
 model UserIntegration {
   id        String   @id @default(uuid())
   userId    String   @map("user_id")
-  type      String   // slack | generic_webhook | google_sheets | zapier
+  type      String // slack | generic_webhook | google_sheets | zapier
   name      String
   config    String   @default("{}") // JSON: webhookUrl, channel, secret, headers, events
   enabled   Boolean  @default(true)
@@ -1138,21 +1142,21 @@ model UserIntegration {
 }
 
 model PaymentTransaction {
-  id                String   @id @default(uuid())
-  userId            String   @map("user_id")
-  orderId           String   @unique @map("order_id")
-  paymentId         String   @unique @map("payment_id")
-  planName          String   @map("plan_name")
-  amount            Float?
-  currency          String   @default("INR")
-  status            String   @default("completed")
-  source            String   @default("self_serve") // self_serve | admin
-  refundedAmount    Float    @default(0.0) @map("refunded_amount")
-  invoiceNo         String?  @map("invoice_no")
-  createdByStaffId  String?  @map("created_by_staff_id")
-  razorpayLinkId    String?  @map("razorpay_link_id")
-  invoice           Invoice?
-  createdAt         DateTime @default(now()) @map("created_at")
+  id               String   @id @default(uuid())
+  userId           String   @map("user_id")
+  orderId          String   @unique @map("order_id")
+  paymentId        String   @unique @map("payment_id")
+  planName         String   @map("plan_name")
+  amount           Float?
+  currency         String   @default("INR")
+  status           String   @default("completed")
+  source           String   @default("self_serve") // self_serve | admin
+  refundedAmount   Float    @default(0.0) @map("refunded_amount")
+  invoiceNo        String?  @map("invoice_no")
+  createdByStaffId String?  @map("created_by_staff_id")
+  razorpayLinkId   String?  @map("razorpay_link_id")
+  invoice          Invoice?
+  createdAt        DateTime @default(now()) @map("created_at")
 
   @@index([userId])
   @@index([status])
@@ -1183,7 +1187,7 @@ model StaffUser {
   id          String    @id @default(uuid())
   email       String    @unique
   name        String
-  role        String    // owner | admin | sales | support | finance
+  role        String // owner | admin | sales | support | finance
   status      String    @default("invited") // invited | active | disabled
   lastLoginAt DateTime? @map("last_login_at")
   createdBy   String?   @map("created_by")
@@ -1255,7 +1259,7 @@ model MinutesLedger {
   id                  String   @id @default(uuid())
   userId              String   @map("user_id")
   deltaSeconds        Int      @map("delta_seconds")
-  reason              String   // plan_purchase | admin_grant | admin_deduct | call_usage | refund | opening_balance | adjustment
+  reason              String // plan_purchase | admin_grant | admin_deduct | call_usage | refund | opening_balance | adjustment
   refType             String?  @map("ref_type")
   refId               String?  @map("ref_id")
   note                String?
@@ -1338,37 +1342,37 @@ model FollowUp {
 }
 
 model Invoice {
-  id                   String   @id @default(uuid())
-  invoiceNumber        String   @unique @map("invoice_number")
+  id                   String    @id @default(uuid())
+  invoiceNumber        String    @unique @map("invoice_number")
   /// Null only for a proforma paid by a lead who has no account yet (docs/INVOICING.md).
-  userId               String?  @map("user_id")
-  paymentTransactionId String?  @unique @map("payment_transaction_id")
-  amountInr            Float    @map("amount_inr")
-  gstRate              Float    @default(18.0) @map("gst_rate")
-  gstAmountInr         Float    @default(0.0) @map("gst_amount_inr")
-  subtotalInr          Float    @map("subtotal_inr")
-  buyerGstin           String?  @map("buyer_gstin")
-  buyerName            String   @map("buyer_name")
-  buyerEmail           String   @map("buyer_email")
-  sellerGstin          String?  @map("seller_gstin")
-  planKey              String   @map("plan_key")
-  planName             String   @map("plan_name")
-  minutesCredited      Float    @map("minutes_credited")
-  status               String   @default("paid") // paid | refunded
-  pdfUrl               String?  @map("pdf_url")
+  userId               String?   @map("user_id")
+  paymentTransactionId String?   @unique @map("payment_transaction_id")
+  amountInr            Float     @map("amount_inr")
+  gstRate              Float     @default(18.0) @map("gst_rate")
+  gstAmountInr         Float     @default(0.0) @map("gst_amount_inr")
+  subtotalInr          Float     @map("subtotal_inr")
+  buyerGstin           String?   @map("buyer_gstin")
+  buyerName            String    @map("buyer_name")
+  buyerEmail           String    @map("buyer_email")
+  sellerGstin          String?   @map("seller_gstin")
+  planKey              String    @map("plan_key")
+  planName             String    @map("plan_name")
+  minutesCredited      Float     @map("minutes_credited")
+  status               String    @default("paid") // paid | refunded
+  pdfUrl               String?   @map("pdf_url")
   /// Set when this tax invoice was issued for a paid proforma (docs/INVOICING.md).
-  proformaId           String?  @unique @map("proforma_id")
+  proformaId           String?   @unique @map("proforma_id")
   /// Line items of a proforma-based invoice; website plan invoices keep planName only.
   lines                Json?
-  buyerCompany         String?  @map("buyer_company")
-  buyerAddress         String?  @map("buyer_address")
+  buyerCompany         String?   @map("buyer_company")
+  buyerAddress         String?   @map("buyer_address")
   /// Two-digit GST state code of the place of supply.
-  buyerStateCode       String?  @map("buyer_state_code")
+  buyerStateCode       String?   @map("buyer_state_code")
   /// Seller details as printed (legal name, address, GSTIN) at the time of issue.
-  sellerSnapshot       Json?    @map("seller_snapshot")
+  sellerSnapshot       Json?     @map("seller_snapshot")
   /// razorpay | bank_transfer | upi | cheque | cash
-  paymentMethod        String?  @map("payment_method")
-  paymentReference     String?  @map("payment_reference")
+  paymentMethod        String?   @map("payment_method")
+  paymentReference     String?   @map("payment_reference")
   /// Emailing the invoice to the buyer: pending | sending | sent | failed | not_sent (issued before
   /// invoices were emailed automatically, 2026-12-12). docs/INVOICING.md.
   emailStatus          String?   @map("email_status")
@@ -1376,7 +1380,7 @@ model Invoice {
   emailError           String?   @map("email_error")
   emailAttempts        Int       @default(0) @map("email_attempts")
   emailLastAttemptAt   DateTime? @map("email_last_attempt_at")
-  createdAt            DateTime @default(now()) @map("created_at")
+  createdAt            DateTime  @default(now()) @map("created_at")
 
   user               User?               @relation(fields: [userId], references: [id], onDelete: Cascade)
   proforma           ProformaInvoice?    @relation(fields: [proformaId], references: [id], onDelete: SetNull)
@@ -1482,6 +1486,7 @@ model DailyMetric {
 
   @@map("daily_metrics")
 }
+
 model SystemAlert {
   id         String   @id @default(uuid())
   userId     String?  @map("user_id")
@@ -1524,20 +1529,20 @@ model NotificationReceipt {
 // ─────────────────────────────────────────────
 
 model AnalysisJob {
-  id           String    @id @default(uuid())
-  callId       String    @unique @map("call_id")
-  workspaceId  String    @map("workspace_id")
-  agentId      String?   @map("agent_id")
-  status       String    @default("pending") // pending | processing | completed | failed
-  attempts     Int       @default(0)
-  maxAttempts  Int       @default(5) @map("max_attempts")
-  lockedAt     DateTime? @map("locked_at")
-  lockedBy     String?   @map("locked_by")
-  nextRunAt    DateTime  @default(now()) @map("next_run_at")
-  lastError    String?   @map("last_error")
-  lastErrorCode String?  @map("last_error_code")
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at")
+  id            String    @id @default(uuid())
+  callId        String    @unique @map("call_id")
+  workspaceId   String    @map("workspace_id")
+  agentId       String?   @map("agent_id")
+  status        String    @default("pending") // pending | processing | completed | failed
+  attempts      Int       @default(0)
+  maxAttempts   Int       @default(5) @map("max_attempts")
+  lockedAt      DateTime? @map("locked_at")
+  lockedBy      String?   @map("locked_by")
+  nextRunAt     DateTime  @default(now()) @map("next_run_at")
+  lastError     String?   @map("last_error")
+  lastErrorCode String?   @map("last_error_code")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at")
 
   call Call @relation(fields: [callId], references: [id], onDelete: Cascade)
 
@@ -1549,10 +1554,10 @@ model AnalysisJob {
 model KycEmailLog {
   id         String   @id @default(cuid())
   userId     String
-  eventType  String   // 'full_kyc_approved' | 'document_approved' | 'document_rejected' | 'kyc_rejected' | 'action_required'
-  documentId String?  // for document-level events
+  eventType  String // 'full_kyc_approved' | 'document_approved' | 'document_rejected' | 'kyc_rejected' | 'action_required'
+  documentId String? // for document-level events
   sentAt     DateTime @default(now())
-  resendId   String?  // Resend message ID for reference
+  resendId   String? // Resend message ID for reference
 
   @@unique([userId, eventType, documentId], name: "unique_kyc_email_event")
   @@map("kyc_email_logs")
@@ -1576,36 +1581,36 @@ model ReportReanalysisRun {
 }
 
 model CallResult {
-  id               String    @id @default(uuid())
-  callId           String    @unique @map("call_id")
-  workspaceId      String    @map("workspace_id")
-  agentId          String?   @map("agent_id")
-  batchId          String?   @map("batch_id")
-  status           String    @default("completed") // completed | needs_review | failed
-  resultLabel      String    @map("result_label")
-  score            Float?
-  confidence       Float
-  summary          String?
-  sentiment        String?
-  fields           Json      @default("{}")
-  evidence         Json      @default("{}")
-  blueprintVersion String?   @map("blueprint_version")
-  promptVersion    String?   @map("prompt_version")
-  model            String?
-  reviewStatus     String    @default("unreviewed") @map("review_status") // unreviewed | accepted | corrected
-  correctedBy      String?   @map("corrected_by")
-  correctedAt      DateTime? @map("corrected_at")
-  correctionNotes  String?   @map("correction_notes")
-  inputHash        String?   @map("input_hash")
-  language         String?
-  transcriptQuality String?  @map("transcript_quality")
-  promptTokens     Int?      @map("prompt_tokens")
-  completionTokens Int?      @map("completion_tokens")
-  totalTokens      Int?      @map("total_tokens")
-  latencyMs        Int?      @map("latency_ms")
-  errorCode        String?   @map("error_code")
-  createdAt        DateTime  @default(now()) @map("created_at")
-  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at")
+  id                String    @id @default(uuid())
+  callId            String    @unique @map("call_id")
+  workspaceId       String    @map("workspace_id")
+  agentId           String?   @map("agent_id")
+  batchId           String?   @map("batch_id")
+  status            String    @default("completed") // completed | needs_review | failed
+  resultLabel       String    @map("result_label")
+  score             Float?
+  confidence        Float
+  summary           String?
+  sentiment         String?
+  fields            Json      @default("{}")
+  evidence          Json      @default("{}")
+  blueprintVersion  String?   @map("blueprint_version")
+  promptVersion     String?   @map("prompt_version")
+  model             String?
+  reviewStatus      String    @default("unreviewed") @map("review_status") // unreviewed | accepted | corrected
+  correctedBy       String?   @map("corrected_by")
+  correctedAt       DateTime? @map("corrected_at")
+  correctionNotes   String?   @map("correction_notes")
+  inputHash         String?   @map("input_hash")
+  language          String?
+  transcriptQuality String?   @map("transcript_quality")
+  promptTokens      Int?      @map("prompt_tokens")
+  completionTokens  Int?      @map("completion_tokens")
+  totalTokens       Int?      @map("total_tokens")
+  latencyMs         Int?      @map("latency_ms")
+  errorCode         String?   @map("error_code")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at")
 
   call Call @relation(fields: [callId], references: [id], onDelete: Cascade)
 
@@ -1619,7 +1624,6 @@ model CallResult {
   @@index([fields], type: Gin, map: "call_results_fields_gin_idx")
   @@map("call_results")
 }
-
 
 /// One Test Lab run: an agent's real prompt tested against simulated callers by the AI model.
 /// Results (per persona: transcript, scores, issues) are stored as JSON. Only the latest 20 runs
@@ -1942,23 +1946,23 @@ model CrmAppointment {
 /// Sales asks for an invoice; owner/admin/finance approve it. Approval creates a Razorpay payment
 /// link priced by the server from the plan; the GST tax invoice is issued only when it is paid.
 model CrmInvoiceRequest {
-  id                String    @id @default(uuid())
-  dealId            String    @map("deal_id")
-  requestedByStaffId String   @map("requested_by_staff_id")
-  requestedByEmail  String    @map("requested_by_email")
-  planKey           String    @map("plan_key")
-  discountPercent   Float     @default(0) @map("discount_percent")
-  note              String?
+  id                 String    @id @default(uuid())
+  dealId             String    @map("deal_id")
+  requestedByStaffId String    @map("requested_by_staff_id")
+  requestedByEmail   String    @map("requested_by_email")
+  planKey            String    @map("plan_key")
+  discountPercent    Float     @default(0) @map("discount_percent")
+  note               String?
   /// pending | approved | rejected | cancelled
-  status            String    @default("pending")
-  decidedByStaffId  String?   @map("decided_by_staff_id")
-  decidedByEmail    String?   @map("decided_by_email")
-  decidedAt         DateTime? @map("decided_at")
-  decisionNote      String?   @map("decision_note")
-  paymentLinkId     String?   @map("payment_link_id")
-  idempotencyKey    String    @unique @map("idempotency_key")
-  createdAt         DateTime  @default(now()) @map("created_at")
-  updatedAt         DateTime  @updatedAt @map("updated_at")
+  status             String    @default("pending")
+  decidedByStaffId   String?   @map("decided_by_staff_id")
+  decidedByEmail     String?   @map("decided_by_email")
+  decidedAt          DateTime? @map("decided_at")
+  decisionNote       String?   @map("decision_note")
+  paymentLinkId      String?   @map("payment_link_id")
+  idempotencyKey     String    @unique @map("idempotency_key")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
 
   deal CrmDeal @relation(fields: [dealId], references: [id], onDelete: Cascade)
 
@@ -1982,4 +1986,124 @@ model VoidedPayment {
 
   @@index([orderId])
   @@map("voided_payments")
+}
+
+/// Workflows, the AI employee (docs/WORKFLOWS_DESIGN.md): one per account, Enterprise plan only.
+model Workflow {
+  id             String    @id @default(uuid())
+  userId         String    @unique @map("user_id")
+  name           String
+  description    String    @default("") // the customer's own step-by-step description
+  status         String    @default("draft") // draft | active | paused
+  graph          Json      @default("{}") // steps and links (server/src/workflows/types.ts)
+  rules          Json      @default("{}") // the customer's rules (calling hours, caps, stop words)
+  version        Int       @default(1)
+  hookTokenHash  String?   @map("hook_token_hash") // event trigger: sha256 of the token (shown once)
+  hookTokenLast4 String?   @map("hook_token_last4")
+  activatedAt    DateTime? @map("activated_at")
+  lastScheduleAt DateTime? @map("last_schedule_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  runs WorkflowRun[]
+
+  @@map("workflows")
+}
+
+/// The customer's own app credentials for workflows. secretEnc is EncryptionService output, never returned.
+model WorkflowConnection {
+  id           String    @id @default(uuid())
+  userId       String    @map("user_id")
+  kind         String // email_smtp | razorpay | google_sheets | http
+  label        String
+  config       Json      @default("{}") // non-secret settings (host, port, sender, key id, base URL)
+  secretEnc    String    @map("secret_enc")
+  secretLast4  String    @default("") @map("secret_last4")
+  status       String    @default("untested") // untested | ok | failed
+  lastError    String?   @map("last_error")
+  lastTestedAt DateTime? @map("last_tested_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, label])
+  @@index([userId])
+  @@map("workflow_connections")
+}
+
+/// One person (and one branch) going through a workflow. The engine acts when nextRunAt has passed.
+model WorkflowRun {
+  id          String    @id @default(uuid())
+  workflowId  String    @map("workflow_id")
+  userId      String    @map("user_id")
+  parentRunId String?   @map("parent_run_id") // a parallel branch started from another run
+  contactKey  String    @map("contact_key") // normalised phone, else lower-case email
+  phone       String?
+  email       String?
+  name        String?
+  vars        Json      @default("{}")
+  status      String    @default("pending") // pending | waiting | running | done | failed | stopped
+  nodeId      String?   @map("node_id")
+  nextRunAt   DateTime? @map("next_run_at")
+  waitFor     Json?     @map("wait_for")
+  attempts    Int       @default(0)
+  steps       Int       @default(0)
+  lockedBy    String?   @map("locked_by")
+  lockedAt    DateTime? @map("locked_at")
+  triggerType String    @map("trigger_type") // list | event | schedule | incoming_call | test
+  dedupeKey   String?   @map("dedupe_key")
+  outcome     String?
+  lastError   String?   @map("last_error")
+  completedAt DateTime? @map("completed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  workflow Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workflowId, dedupeKey])
+  @@index([status, nextRunAt])
+  @@index([userId, createdAt])
+  @@index([workflowId, contactKey])
+  @@map("workflow_runs")
+}
+
+/// The activity log: everything a workflow did, per person and step.
+model WorkflowEvent {
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  workflowId String   @map("workflow_id")
+  runId      String?  @map("run_id")
+  nodeId     String?  @map("node_id")
+  contactKey String?  @map("contact_key") // the person, for daily caps
+  channel    String? // call | whatsapp | email (counted toward the person's daily caps)
+  kind       String // trigger | step | wait | limit | optout | error | end
+  status     String   @default("ok") // ok | failed | skipped
+  message    String
+  detail     Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([runId, createdAt])
+  @@index([userId, contactKey, createdAt])
+  @@map("workflow_events")
+}
+
+/// A person who asked not to be contacted on a channel by this account's workflows.
+model WorkflowOptOut {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  channel   String // call | email | whatsapp | all
+  address   String // normalised phone or lower-case email
+  source    String   @default("dashboard") // dashboard | email_unsubscribe | call | event
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, channel, address])
+  @@map("workflow_opt_outs")
 }

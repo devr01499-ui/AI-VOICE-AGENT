@@ -306,6 +306,9 @@ export function buildFinalSystemInstruction(
     if (callContext.contactDetails && !result.includes('[CONTACT DETAILS FOR THIS CALL]')) {
       result += contactDetailsBlock(callContext.contactDetails);
     }
+    if (callContext.contactDetails && !result.includes('[GOAL OF THIS CALL, SET BY THE BUSINESS]')) {
+      result += workflowGoalBlock(callContext.contactDetails);
+    }
     if (callContext.hasKbDocs && !result.includes('[KNOWLEDGE BASE GATES & RETRIEVAL GUIDELINES]')) {
       result += `\n\n${knowledgeBaseGatesBlock(callContext.kbDocumentNames)}`;
     }
@@ -535,10 +538,27 @@ export function buildFinalSystemInstruction(
     isFlow,
   });
 
-  return finalInstruction + contactDetailsBlock(callContext.contactDetails);
+  return finalInstruction + contactDetailsBlock(callContext.contactDetails) + workflowGoalBlock(callContext.contactDetails);
 }
 
-const CONTACT_INTERNAL_KEYS = new Set(['phone', 'phonenumber', 'mobile', 'contact', 'to', 'from']);
+const CONTACT_INTERNAL_KEYS = new Set(['phone', 'phonenumber', 'mobile', 'contact', 'to', 'from', 'workflowgoal', 'workflowrules']);
+
+/**
+ * A workflow call (docs/WORKFLOWS_DESIGN.md): the business wrote what this call must achieve and the
+ * rules its workflow follows. Written by the business (like the agent prompt), so given as its goal,
+ * below the agent's own instructions and the platform rules. Stored in call.userData as
+ * workflow_goal / workflow_rules; never shown as contact details.
+ */
+export function workflowGoalBlock(userData: unknown): string {
+  let data: any = userData;
+  if (typeof data === 'string') { try { data = JSON.parse(data); } catch { return ''; } }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return '';
+  const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\r\t]+/g, ' ').replace(/[\[\]{}<>]/g, '').trim().slice(0, max) : '');
+  const goal = clean(data.workflow_goal, 1500);
+  const rules = clean(data.workflow_rules, 1500);
+  if (!goal && !rules) return '';
+  return `\n\n[GOAL OF THIS CALL, SET BY THE BUSINESS]\nThis call is one step of the business's workflow. Work towards this goal within your instructions above and the platform rules; never invent facts, prices or promises.${goal ? `\nGoal: ${goal}` : ''}${rules ? `\nBusiness rules: ${rules}` : ''}`;
+}
 
 /**
  * Prompt block with the details the business gave for this call (audit #144). Values are treated as

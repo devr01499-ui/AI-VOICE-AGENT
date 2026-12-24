@@ -300,6 +300,85 @@ export class WhatsAppService {
     }
   }
 
+  /**
+   * A workflow step (docs/WORKFLOWS_DESIGN.md). Same Meta rules as a call: approved template only, an
+   * opt-in must already exist for this person (given on a call, a WhatsApp reply, or attested by the
+   * business when it added the person), opt-out wins, and the per-person daily cap applies. One message
+   * per run and step (idempotency key), so a retried step never sends twice.
+   */
+  static async sendFromWorkflow(input: {
+    userId: string; runId: string; nodeId: string; recipient: string;
+    templateName: string; language?: string | null; variables: string[];
+  }): Promise<{ ok: true; status: 'sent' | 'already_sent'; body: string } | { ok: false; code: string; message: string; retry?: boolean }> {
+    const { userId } = input;
+    const phone = normalizePhoneNumber(input.recipient);
+    if (!phone.ok) return { ok: false, code: 'INVALID_RECIPIENT', message: 'Not sent: the number is not a valid mobile number for WhatsApp.' };
+    const to = phone.e164;
+    const account = await prisma.whatsAppAccount.findUnique({ where: { userId } });
+    if (!account || account.status !== 'connected') return { ok: false, code: 'NOT_CONNECTED', message: 'Not sent: connect your WhatsApp Business number first (Integrations).' };
+    const consent = await prisma.whatsAppConsent.findUnique({ where: { userId_phoneNumber: { userId, phoneNumber: to } } });
+    if (consent?.status === 'opted_out') return { ok: false, code: 'OPTED_OUT', message: 'Not sent: this person opted out of WhatsApp messages.' };
+    if (consent?.status !== 'opted_in') return { ok: false, code: 'CONSENT_REQUIRED', message: 'Not sent: no WhatsApp opt-in for this person. Get it on a call first, or mark the person as opted in (with the source) when you add them.' };
+
+    let templates: AnalysedTemplate[] = [];
+    try { templates = JSON.parse(account.templates || '[]'); } catch { templates = []; }
+    const tpl = templates.find((t) => t.name === input.templateName && (!input.language || t.language === input.language));
+    if (!tpl || !tpl.usable) return { ok: false, code: 'TEMPLATE_UNAVAILABLE', message: `Not sent: the template "${input.templateName}" is not approved or not usable. Sync templates in Integrations.` };
+    const values: Array<{ value: string; name?: string }> = [];
+    const missing: number[] = [];
+    tpl.variables.forEach((v, i) => {
+      const value = cleanTemplateVariable(input.variables[i]);
+      if (!value) missing.push(i + 1);
+      values.push(v.named ? { value, name: v.key } : { value });
+    });
+    if (missing.length) return { ok: false, code: 'MISSING_VARIABLES', message: `Not sent: template value ${missing.join(', ')} is empty for this person.` };
+
+    const idempotencyKey = `wf:${input.runId}:${input.nodeId}`;
+    const previous = await prisma.whatsAppMessage.findUnique({ where: { idempotencyKey } });
+    if (previous && previous.status !== 'failed') return { ok: true, status: 'already_sent', body: previous.body };
+    const since = new Date(Date.now() - 24 * 3600 * 1000);
+    const perRecipient = await prisma.whatsAppMessage.count({ where: { userId, phoneNumber: to, direction: 'outbound', status: { not: 'failed' }, createdAt: { gte: since } } });
+    if (perRecipient >= MAX_WHATSAPP_PER_RECIPIENT_PER_DAY) return { ok: false, code: 'RECIPIENT_LIMIT', message: 'Waiting: this person already received the daily maximum of WhatsApp messages.', retry: true };
+
+    let preview = tpl.bodyText;
+    tpl.variables.forEach((v, i) => { preview = preview.split(new RegExp(`\\{\\{\\s*${v.key}\\s*\\}\\}`, 'g')).join(values[i].value); });
+    let row;
+    try {
+      row = previous
+        ? await prisma.whatsAppMessage.update({ where: { id: previous.id }, data: { status: 'queued', errorCode: null, errorMessage: null, body: preview.slice(0, 4000) } })
+        : await prisma.whatsAppMessage.create({ data: { userId, direction: 'outbound', phoneNumber: to, templateName: tpl.name, language: tpl.language, body: preview.slice(0, 4000), status: 'queued', idempotencyKey } });
+    } catch (err: any) {
+      if (err?.code === 'P2002') return { ok: true, status: 'already_sent', body: preview };
+      throw err;
+    }
+    try {
+      const wamid = await sendTemplate(account.phoneNumberId, EncryptionService.decrypt(account.accessToken), { to, templateName: tpl.name, language: tpl.language, bodyParams: values });
+      await prisma.whatsAppMessage.update({ where: { id: row.id }, data: { status: 'sent', metaMessageId: wamid } });
+      logger.info('[WHATSAPP] template sent from workflow', { userId, runId: input.runId, template: tpl.name });
+      return { ok: true, status: 'sent', body: preview };
+    } catch (err) {
+      const message = err instanceof WhatsAppApiError ? err.message : 'WhatsApp did not accept the message.';
+      await prisma.whatsAppMessage.update({ where: { id: row.id }, data: { status: 'failed', errorCode: err instanceof WhatsAppApiError ? err.metaCode : 'ERROR', errorMessage: message.slice(0, 500) } }).catch(() => {});
+      return { ok: false, code: 'SEND_FAILED', message: `Not sent: ${message.slice(0, 200)}`, retry: true };
+    }
+  }
+
+  /**
+   * The business confirms this person agreed to WhatsApp messages (workflow list or event, with the
+   * source in its own words). Never overrides an opt-out.
+   */
+  static async recordAttestedOptIn(userId: string, recipient: string, evidence: string): Promise<boolean> {
+    const phone = normalizePhoneNumber(recipient);
+    if (!phone.ok) return false;
+    const existing = await prisma.whatsAppConsent.findUnique({ where: { userId_phoneNumber: { userId, phoneNumber: phone.e164 } } });
+    if (existing?.status === 'opted_out') return false;
+    if (existing?.status === 'opted_in') return true;
+    await prisma.whatsAppConsent.create({
+      data: { userId, phoneNumber: phone.e164, status: 'opted_in', source: 'business_attested', evidence: evidence.slice(0, 2000), optedInAt: new Date() },
+    }).catch((err: any) => { if (err?.code !== 'P2002') throw err; });
+    return true;
+  }
+
   /** GET verification from Meta. Returns the challenge to echo, or null (403). */
   static async verifyWebhook(accountId: string, mode: unknown, token: unknown, challenge: unknown): Promise<string | null> {
     if (mode !== 'subscribe' || typeof token !== 'string' || typeof challenge !== 'string' || challenge.length > 200) return null;
