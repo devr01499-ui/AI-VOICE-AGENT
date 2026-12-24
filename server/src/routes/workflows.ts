@@ -36,7 +36,7 @@ import { generateDraft, templateDraft } from '../workflows/generator';
 import { ConnectionError, deleteConnection, listConnections, saveConnection, testConnection } from '../workflows/connections';
 import {
   addOptOut, assertEnterprise, deleteWorkflow, getWorkflow, handleHook, importList, listEvents, listRuns,
-  rotateHookToken, saveWorkflow, setWorkflowStatus, stopRun, testRun, unsubscribe,
+  rotateHookToken, saveWorkflow, setWorkflowStatus, stopRun, testRun, unsubscribe, unsubscribeLinkValid,
 } from '../workflows/WorkflowService';
 
 const router = Router();
@@ -184,9 +184,13 @@ const page = (title: string, body: string) => `<!DOCTYPE html><html lang="en"><h
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
+const INVALID_LINK_PAGE = page('Link not valid', '<h1>This link is not valid</h1><p>Reply to the email and ask the business to stop, or use the link from the latest email.</p>');
+
 // GET never changes anything (mail scanners open links): it shows a button that POSTs.
 router.get('/unsubscribe', publicLimiter, (req: Request, res: Response) => {
   const q = req.query as Record<string, string>;
+  // A broken or edited link says so instead of offering a button that cannot work.
+  if (!unsubscribeLinkValid(q.u, q.e, q.s)) return res.status(400).type('html').send(INVALID_LINK_PAGE);
   const action = `?u=${encodeURIComponent(String(q.u || ''))}&e=${encodeURIComponent(String(q.e || ''))}&s=${encodeURIComponent(String(q.s || ''))}`;
   res.type('html').send(page('Unsubscribe', `<h1>Stop these emails?</h1><p>${escapeHtml(String(q.e || ''))} will get no more automated emails from this business.</p><form method="post" action="${escapeHtml(action)}"><button type="submit">Unsubscribe</button></form>`));
 });
@@ -197,7 +201,7 @@ router.post('/unsubscribe', publicLimiter, async (req: Request, res: Response, n
     const ok = await unsubscribe(q.u, q.e, q.s);
     res.status(ok ? 200 : 400).type('html').send(ok
       ? page('Unsubscribed', '<h1>You are unsubscribed</h1><p>You will get no more automated emails from this business.</p>')
-      : page('Link not valid', '<h1>This link is not valid</h1><p>Reply to the email and ask the business to stop, or use the link from the latest email.</p>'));
+      : INVALID_LINK_PAGE);
   } catch (err) { next(err); }
 });
 

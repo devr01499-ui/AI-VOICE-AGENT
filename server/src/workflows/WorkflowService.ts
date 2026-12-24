@@ -280,11 +280,17 @@ export async function handleHook(token: string, body: StartInput): Promise<Start
 }
 
 /** Email unsubscribe link (signed per account and address). */
+/** True when an unsubscribe link carries a signature this platform made for that account and address. */
+export function unsubscribeLinkValid(userId: unknown, email: unknown, signature: unknown): boolean {
+  const u = String(userId || ''); const e = String(email || '').trim().toLowerCase(); const s = String(signature || '').toLowerCase();
+  // Only 32 hex characters can match; anything else (empty, edited, odd characters) is refused before comparing.
+  if (!u || !e || !/^[0-9a-f]{32}$/.test(s)) return false;
+  return crypto.timingSafeEqual(Buffer.from(unsubscribeSignature(u, e)), Buffer.from(s));
+}
+
 export async function unsubscribe(userId: unknown, email: unknown, signature: unknown): Promise<boolean> {
-  const u = String(userId || ''); const e = String(email || '').trim().toLowerCase(); const s = String(signature || '');
-  if (!u || !e || s.length !== 32) return false;
-  const expected = unsubscribeSignature(u, e);
-  if (!crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(s.padEnd(32).slice(0, 32)))) return false;
+  if (!unsubscribeLinkValid(userId, email, signature)) return false;
+  const u = String(userId); const e = String(email).trim().toLowerCase();
   await prisma.workflowOptOut.upsert({
     where: { userId_channel_address: { userId: u, channel: 'email', address: e } },
     create: { userId: u, channel: 'email', address: e, source: 'email_unsubscribe' },
