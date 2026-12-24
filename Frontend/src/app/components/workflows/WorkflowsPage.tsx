@@ -158,7 +158,15 @@ export default function WorkflowsPage() {
     changeGraph({ nodes: [...graph.nodes, node], edges });
     setSelectedId(id);
   };
-  const updateNode = (n: WorkflowNode) => changeGraph({ ...graph, nodes: graph.nodes.map((x) => (x.id === n.id ? n : x)) });
+  // A step whose outcomes changed (AI answers renamed, sheet action or wait type switched) loses the
+  // links from outcomes it no longer has, so the canvas never shows a link the server would refuse.
+  const updateNode = (n: WorkflowNode) => {
+    const branches = new Set(stepBranches(n));
+    changeGraph({
+      nodes: graph.nodes.map((x) => (x.id === n.id ? n : x)),
+      edges: graph.edges.filter((e) => e.from !== n.id || e.branch === 'next' || branches.has(e.branch)),
+    });
+  };
   const deleteNode = (id: string) => { changeGraph({ nodes: graph.nodes.filter((n) => n.id !== id), edges: graph.edges.filter((e) => e.from !== id && e.to !== id) }); setSelectedId(null); };
 
   if (loading) return <div className="p-8 text-sm text-slate-500" data-testid="workflow-loading">Loading workflow…</div>;

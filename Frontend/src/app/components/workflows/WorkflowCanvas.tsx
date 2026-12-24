@@ -4,7 +4,7 @@ import '@xyflow/react/dist/style.css';
 import type { WorkflowGraph, WorkflowNode } from '../../api';
 import { STEP_INFO, branchLabel, edgeId, stepBranches } from './workflowCatalog';
 
-type StepData = { node: WorkflowNode; issue: boolean };
+type StepData = { node: WorkflowNode; issue: boolean; branches: string[] };
 
 function summary(n: WorkflowNode, agentName: (id: string) => string): string {
   const c = n.config || {};
@@ -33,7 +33,8 @@ function StepNode({ data, selected }: NodeProps<Node<StepData & { summary: strin
   const { node, issue } = data;
   const info = STEP_INFO[node.type];
   const Icon = info.icon;
-  const branches = stepBranches(node);
+  const branches = data.branches;
+  const native = stepBranches(node);
   return (
     <div data-testid={`workflow-node-${node.type}`} className={`w-[220px] rounded-xl border bg-white dark:bg-slate-900 shadow-sm transition-shadow ${selected ? 'border-indigo-500 ring-2 ring-indigo-500/30' : issue ? 'border-amber-400' : 'border-slate-200 dark:border-slate-700'}`}>
       {node.type !== 'start' && <Handle type="target" position={Position.Left} className="!w-3 !h-3 !bg-slate-400" />}
@@ -49,7 +50,7 @@ function StepNode({ data, selected }: NodeProps<Node<StepData & { summary: strin
         <div className="border-t border-slate-100 dark:border-slate-800">
           {branches.map((b) => (
             <div key={b} className="relative flex items-center justify-end px-3 py-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-              {branchLabel(node, b)}
+              {b === 'next' && !native.includes('next') ? 'Otherwise' : branchLabel(node, b)}
               <Handle id={b} type="source" position={Position.Right} className="!w-3 !h-3 !bg-indigo-500" style={{ top: '50%' }} />
             </div>
           ))}
@@ -68,13 +69,19 @@ export default function WorkflowCanvas({ graph, onChange, selectedId, onSelect, 
 }) {
   const nodes: Node<StepData & { summary: string }>[] = useMemo(() => graph.nodes.map((n) => ({
     id: n.id, type: 'step', position: n.position || { x: 0, y: 0 }, selected: n.id === selectedId, deletable: n.type !== 'start',
-    data: { node: n, issue: issueIds.has(n.id), summary: summary(n, agentName) },
-  })), [graph.nodes, selectedId, issueIds, agentName]);
+    // A plain "next" link from a step with named outcomes (allowed: "whatever the outcome") gets
+    // its own "Otherwise" point, so every saved link is drawn.
+    data: {
+      node: n, issue: issueIds.has(n.id), summary: summary(n, agentName),
+      branches: [...new Set([...stepBranches(n), ...graph.edges.filter((e) => e.from === n.id).map((e) => e.branch)])],
+    },
+  })), [graph.nodes, graph.edges, selectedId, issueIds, agentName]);
 
   const edges: Edge[] = useMemo(() => graph.edges.map((e) => {
     const from = graph.nodes.find((n) => n.id === e.from);
     return {
-      id: e.id, source: e.from, target: e.to, sourceHandle: e.branch, label: e.branch === 'next' ? undefined : branchLabel(from, e.branch),
+      id: e.id, source: e.from, target: e.to, sourceHandle: e.branch,
+      label: e.branch === 'next' ? (from && !stepBranches(from).includes('next') ? 'Otherwise' : undefined) : branchLabel(from, e.branch),
       markerEnd: { type: MarkerType.ArrowClosed }, style: { strokeWidth: 1.5 }, labelStyle: { fontSize: 10, fontWeight: 600 },
     };
   }), [graph.edges, graph.nodes]);

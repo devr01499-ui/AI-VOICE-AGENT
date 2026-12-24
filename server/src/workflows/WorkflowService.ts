@@ -348,6 +348,7 @@ export async function runSchedules(now: Date = new Date()): Promise<number> {
   const workflows = await prisma.workflow.findMany({ where: { status: 'active' }, take: 500 });
   let started = 0;
   for (const w of workflows) {
+    let startedHere = 0;
     try {
       const start = startOptions(w);
       const s = start.schedule;
@@ -371,9 +372,9 @@ export async function runSchedules(now: Date = new Date()): Promise<number> {
         const o = rowObject(headers, r);
         const pick = (...names: string[]) => { const k = Object.keys(o).find((x) => names.includes(x.trim().toLowerCase())); return k ? o[k] : ''; };
         const res = await startRun(w, { phone: pick('phone', 'mobile', 'phone number', 'number'), email: pick('email', 'email address'), name: pick('name', 'full name'), vars: o, dedupeKey: `${today}:${pick('phone', 'mobile', 'phone number', 'number') || pick('email', 'email address')}` }, 'schedule');
-        if (res.ok) started++;
+        if (res.ok) { started++; startedHere++; }
       }
-      await prisma.workflowEvent.create({ data: { userId: w.userId, workflowId: w.id, kind: 'trigger', message: `Schedule ran: ${started} started.` } });
+      await prisma.workflowEvent.create({ data: { userId: w.userId, workflowId: w.id, kind: 'trigger', message: `Schedule ran: ${startedHere} started.` } });
     } catch (err: any) {
       await prisma.workflowEvent.create({ data: { userId: w.userId, workflowId: w.id, kind: 'error', status: 'failed', message: `Schedule could not read the sheet: ${String(err?.message || err).slice(0, 300)}` } }).catch(() => {});
       logger.warn('Workflow: schedule failed', { workflowId: w.id, error: String(err?.message || err) });

@@ -156,7 +156,7 @@ Step kinds (type) and their config:
 - notify: { "message": "text for the business's team" }.
 - end: { "outcome": "short_snake_case" }.
 Variables: {{name}}, {{phone}}, {{email}}, any column of the business's list (e.g. {{amount_due}}), {{call.summary}}, {{call.result}}, {{call.answered}}, {{row.<Column>}} after a sheet lookup, {{payment_link_url}} after a payment link.
-Links: edges {"from": id, "to": id, "branch": "next" or a branch name}. Every step must be reachable from start. Two links with the same branch from one step run in parallel.
+Links: edges {"from": id, "to": id, "branch": "next" or a branch name}. Every step must be reachable from start. Two links with the same branch from one step run in parallel. If a step that can fail (whatsapp, email, payment_link, sheets, http) has no "failed" link, a failure stops that person\'s run: add a "failed" link wherever the process should go on (for example, WhatsApp failed -> call instead).
 Rules: { "timezone": "Asia/Kolkata", "callWindow": {"start": "09:00", "end": "21:00", "days": [1,2,3,4,5,6]}, "messageWindow": {"start": "08:00", "end": "21:00"}, "maxCallsPerPersonPerDay": 1-3, "maxActionsPerPersonPerDay": 1-10, "stopWords": [...], "instructions": ["plain-language rules the agent must follow"] }.
 Keep it as small as the process allows (at most 25 steps). Ids: short, letters/numbers/_ only. Labels: short and clear, in the business's language.
 Answer only JSON: {"name": "...", "nodes": [{"id","type","label","config"}], "edges": [...], "rules": {...}, "notes": ["what the business still has to set up, e.g. which WhatsApp templates to get approved"]}`;
@@ -223,8 +223,8 @@ export async function templateDraft(userId: string, templateId: string): Promise
       edges: [
         e('start', 'qualify'), e('qualify', 'interest', 'answered'), e('qualify', 'missed', 'not_answered'),
         e('interest', 'details', 'interested'), e('interest', 'team', 'interested'), e('interest', 'closed', 'not_interested'), e('interest', 'closed', 'other'),
-        e('details', 'wait2d'), e('wait2d', 'followup', 'done'), e('followup', 'done', 'answered'), e('followup', 'done', 'not_answered'),
-        e('missed', 'wait1d'), e('wait1d', 'retry', 'done'), e('retry', 'interest', 'answered'), e('retry', 'closed', 'not_answered'),
+        e('details', 'wait2d'), e('details', 'wait2d', 'failed'), e('wait2d', 'followup', 'done'), e('followup', 'done', 'answered'), e('followup', 'done', 'not_answered'),
+        e('missed', 'wait1d'), e('missed', 'wait1d', 'failed'), e('wait1d', 'retry', 'done'), e('retry', 'interest', 'answered'), e('retry', 'closed', 'not_answered'),
       ],
     }, {
       name: 'Real estate: enquiry to site visit',
@@ -277,7 +277,7 @@ export async function templateDraft(userId: string, templateId: string): Promise
       edges: [
         e('start', 'need'), e('need', 'lookup', 'status_update'), e('need', 'reschedule', 'reschedule'), e('need', 'unknown', 'other'),
         e('lookup', 'status', 'found'), e('lookup', 'unknown', 'not_found'), e('lookup', 'unknown', 'failed'),
-        e('status', 'done'), e('reschedule', 'done'), e('unknown', 'done'),
+        e('status', 'done'), e('status', 'unknown', 'failed'), e('reschedule', 'done'), e('unknown', 'done'),
       ],
     }, {
       name: 'HR: candidate call-backs',

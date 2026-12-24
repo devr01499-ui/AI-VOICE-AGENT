@@ -72,5 +72,5 @@ inside the 24-hour reply window, Gmail/Outlook sign-in (OAuth) instead of an app
 webhooks (status is polled instead), SMS.
 
 ## Status (2026-12-24)
-- Stages 1-5 built on feat/workflows-engine: engine, connections, all four triggers, AI builder and templates, dashboard page, docs. Tests: npm run test:workflows (22), Frontend/e2e/workflows.spec.ts (6).
+- Stages 1-5 built on feat/workflows-engine: engine, connections, all four triggers, AI builder and templates, dashboard page, docs. Tests: npm run test:workflows (27), Frontend/e2e/workflows.spec.ts (7).
 - Still v2 (not built): WhatsApp media headers (photos/videos/locations go as links today), Gmail/Outlook sign-in instead of SMTP app passwords, Razorpay webhooks instead of polling for "until paid", SMS.

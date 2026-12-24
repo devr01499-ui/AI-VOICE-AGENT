@@ -117,6 +117,32 @@ test('by hand: a step added after the selected one is linked to it, edited, and 
   await expect(page.locator('.react-flow__edge')).toHaveCount(1);
 });
 
+test('every saved link is drawn: a plain link from a call step shows as "Otherwise"; renamed AI answers drop their old links', async ({ page }) => {
+  const draft = {
+    ...DRAFT,
+    graph: {
+      nodes: [
+        DRAFT.graph.nodes[0], DRAFT.graph.nodes[1],
+        { id: 'pick', type: 'decide', label: 'Interested?', config: { mode: 'ai', question: 'Interested?', options: ['hot', 'cold'] }, position: { x: 600, y: 0 } },
+        DRAFT.graph.nodes[3],
+      ],
+      edges: [
+        { id: 'e1', from: 'start', to: 'qualify', branch: 'next' },
+        { id: 'e2', from: 'qualify', to: 'pick', branch: 'next' },
+        { id: 'e3', from: 'pick', to: 'missed', branch: 'hot' },
+      ],
+    },
+  };
+  await openWorkflows(page, true, { '/api/v2/workflows/templates/hr': (route) => ok(route, draft) });
+  await expect(page.getByTestId('workflows-page')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('workflow-template-hr').click();
+  await expect(page.locator('.react-flow__edge')).toHaveCount(3);
+  await expect(page.getByTestId('workflow-node-call')).toContainText('Otherwise');
+  await page.getByTestId('workflow-node-decide').click();
+  await page.getByTestId('workflow-step-editor').getByPlaceholder('interested, not_interested, call_later').fill('warm, cold');
+  await expect(page.locator('.react-flow__edge')).toHaveCount(2);
+});
+
 test('Create agent offers Workflow next to single prompt and conversational flow', async ({ page }) => {
   await openWorkflows(page, true);
   await page.goto('/dashboard');

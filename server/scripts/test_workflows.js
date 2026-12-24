@@ -505,6 +505,77 @@ async function main() {
     assert.ok(!msgs.includes('old') && msgs.includes('new'));
   });
 
+  await test('a step that fails with no "If it fails" link stops the run; it never carries on as if it worked', async () => {
+    const u = await newUser();
+    const rzp = await conns.saveConnection(u, { kind: 'razorpay', label: 'R', config: { keyId: 'rzp_test_abcdefgh' }, secret: 'rzp-secret-2222' });
+    await activeWorkflow(u, {
+      nodes: [node('s', 'start'), node('p', 'payment_link', { connectionId: rzp.id, amount: '{{amount_due}}', description: 'Dues' }), node('n', 'notify', { message: 'Pay here {{payment_link_url}}' })],
+      edges: [edge('s', 'p'), edge('p', 'n')],
+    });
+    const run = await listRun(u, { phone: '9812345640', vars: { amount_due: 'not a number' } });
+    await step(run.id, WED_NOON);
+    const r = await step(run.id, WED_NOON);
+    assert.strictEqual(r.status, 'failed');
+    assert.strictEqual(r.outcome, 'step_failed');
+    assert.strictEqual(r.nodeId, 'p', 'the next step was not reached');
+    assert.strictEqual(await prisma.systemAlert.count({ where: { userId: u } }), 0, 'no message with an empty link');
+  });
+
+  await test('with an "If it fails" link, a failed step takes it', async () => {
+    const u = await newUser();
+    const rzp = await conns.saveConnection(u, { kind: 'razorpay', label: 'R', config: { keyId: 'rzp_test_abcdefgh' }, secret: 'rzp-secret-3333' });
+    await activeWorkflow(u, {
+      nodes: [node('s', 'start'), node('p', 'payment_link', { connectionId: rzp.id, amount: '{{amount_due}}', description: 'Dues' }), node('n', 'notify', { message: 'ok' }), node('t', 'notify', { message: 'Team: no link for {{name}}' })],
+      edges: [edge('s', 'p'), edge('p', 'n'), edge('p', 't', 'failed')],
+    });
+    const run = await listRun(u, { phone: '9812345641', vars: { amount_due: '' } });
+    await step(run.id, WED_NOON);
+    const r = await step(run.id, WED_NOON);
+    assert.strictEqual(r.nodeId, 't');
+  });
+
+  await test('an opt-out on a step with no "If it fails" link stops the run as opted out', async () => {
+    const u = await newUser();
+    await activeWorkflow(u, {
+      nodes: [node('s', 'start'), node('w', 'whatsapp', { templateName: 'hello', variables: [] }), node('n', 'notify', { message: 'after' })],
+      edges: [edge('s', 'w'), edge('w', 'n')],
+    });
+    await svc.addOptOut(u, { channel: 'whatsapp', address: '9812345642' });
+    const run = await listRun(u, { phone: '9812345642' });
+    await step(run.id, WED_NOON);
+    const r = await step(run.id, WED_NOON);
+    assert.strictEqual(r.status, 'stopped');
+    assert.strictEqual(r.outcome, 'opted_out');
+  });
+
+  await test('a call the platform refuses (no minutes left) shows the reason and nobody is dialled', async () => {
+    const u = await newUser('enterprise', { minutesRemainingSeconds: 0, callingBalanceMinutes: 0 });
+    const agent = await newAgent(u);
+    await activeWorkflow(u, { nodes: [node('s', 'start'), node('c', 'call', { agentId: agent.id, goal: 'x' })], edges: [edge('s', 'c')] });
+    const run = await listRun(u, { phone: '9812345643' });
+    await step(run.id, WED_NOON);
+    const r = await step(run.id, WED_NOON);
+    assert.strictEqual(r.status, 'waiting', 'retried later');
+    assert.match(r.lastError || '', /The call was not placed: .*minutes/i);
+    assert.strictEqual(await prisma.call.count({ where: { userId: u } }), 0);
+  });
+
+  await test('no email is sent without a working unsubscribe link', async () => {
+    const u = await newUser();
+    const mail = await conns.saveConnection(u, { kind: 'email_smtp', label: 'M', config: { host: 'smtp.example.com', port: 587, username: 'a@example.com', fromEmail: 'a@example.com' }, secret: 'pw-1234' });
+    await activeWorkflow(u, { nodes: [node('s', 'start'), node('e', 'email', { connectionId: mail.id, subject: 'Hi', body: 'Hello' })], edges: [edge('s', 'e')] });
+    const run = await listRun(u, { email: 'person@example.com' });
+    const saved = process.env.PUBLIC_URL;
+    const { env } = require('../dist/config/env');
+    const before = env.PUBLIC_URL;
+    env.PUBLIC_URL = '';
+    try {
+      await step(run.id, WED_NOON);
+      const r = await step(run.id, WED_NOON);
+      assert.match(r.lastError || '', /unsubscribe/);
+    } finally { env.PUBLIC_URL = before; process.env.PUBLIC_URL = saved; }
+  });
+
   console.log(`\n${passed}/${total} passed`);
   await prisma.$disconnect();
   process.exit(passed === total ? 0 : 1);
