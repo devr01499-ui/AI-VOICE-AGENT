@@ -488,6 +488,23 @@ async function main() {
     } finally { setTextModelTransportForTests(null); }
   });
 
+  await test('data retention removes finished runs and old log entries, keeps runs in progress', async () => {
+    const { DataRetentionJob } = require('../dist/services/DataRetentionJob');
+    const u = await newUser('enterprise', { dataRetentionDays: 30 });
+    await activeWorkflow(u, { nodes: [node('s', 'start'), node('w', 'wait', { minutes: 60 })], edges: [edge('s', 'w')] });
+    const w = await prisma.workflow.findUnique({ where: { userId: u } });
+    const old = new Date(Date.now() - 40 * 86400_000);
+    const done = await prisma.workflowRun.create({ data: { workflowId: w.id, userId: u, contactKey: '+919812345630', status: 'done', completedAt: old, createdAt: old, triggerType: 'list' } });
+    const live = await prisma.workflowRun.create({ data: { workflowId: w.id, userId: u, contactKey: '+919812345631', status: 'waiting', createdAt: old, nextRunAt: new Date(), triggerType: 'list' } });
+    await prisma.workflowEvent.create({ data: { userId: u, workflowId: w.id, kind: 'step', message: 'old', createdAt: old } });
+    await prisma.workflowEvent.create({ data: { userId: u, workflowId: w.id, kind: 'step', message: 'new' } });
+    await DataRetentionJob.purgeAllExpiredData();
+    assert.strictEqual(await prisma.workflowRun.count({ where: { id: done.id } }), 0);
+    assert.strictEqual(await prisma.workflowRun.count({ where: { id: live.id } }), 1);
+    const msgs = (await prisma.workflowEvent.findMany({ where: { userId: u } })).map((e) => e.message);
+    assert.ok(!msgs.includes('old') && msgs.includes('new'));
+  });
+
   console.log(`\n${passed}/${total} passed`);
   await prisma.$disconnect();
   process.exit(passed === total ? 0 : 1);

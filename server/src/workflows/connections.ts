@@ -83,7 +83,7 @@ export async function saveConnection(userId: string, input: { id?: unknown; kind
   const label = String(input.label || '').trim().slice(0, 60);
   if (!label) throw badRequest('Give the connection a name.');
   let secret = typeof input.secret === 'string' ? input.secret.trim() : '';
-  let configInput: any = input.config && typeof input.config === 'object' ? { ...(input.config as any) } : {};
+  const configInput: any = input.config && typeof input.config === 'object' ? { ...(input.config as any) } : {};
   if (kind === 'google_sheets' && secret) {
     const g = splitGoogleKey(secret);
     if (!g) throw badRequest('Paste the whole service-account key file (JSON) from Google Cloud.');

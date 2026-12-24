@@ -25,6 +25,13 @@ import { getPath, nextInWindow, renderTemplate, startOfLocalDay } from './helper
  */
 
 export const TICK_MS = 10_000;
+
+/** "11 Jan, 09:00" in the workflow's time zone, for the activity log. */
+function localStamp(d: Date, timeZone: string): string {
+  try {
+    return d.toLocaleString('en-IN', { timeZone, day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+  } catch { return d.toISOString(); }
+}
 const CLAIM_BATCH = 25;
 const LOCK_STALE_MS = 5 * 60 * 1000;
 const RETRY_DELAYS_MIN = [2, 10, 30];
@@ -441,13 +448,13 @@ export async function processRun(runId: string, workerId: string, now: Date = ne
     const open = nextInWindow(now, rules.timezone, windowFor(ctx, channel));
     if (open.getTime() > now.getTime()) {
       await release({ status: 'waiting', nextRunAt: open });
-      await logEvent(ctx, { nodeId: node.id, kind: 'wait', message: `Outside ${channel === 'call' ? 'calling' : 'message'} hours: "${node.label}" moves to ${open.toISOString()}.` });
+      await logEvent(ctx, { nodeId: node.id, kind: 'wait', message: `Outside ${channel === 'call' ? 'calling' : 'message'} hours: "${node.label}" moves to ${localStamp(open, rules.timezone)}.` });
       return;
     }
     if (await capReached(ctx, channel)) {
       const tomorrow = nextInWindow(new Date(startOfLocalDay(now, rules.timezone).getTime() + 24 * 3600_000), rules.timezone, windowFor(ctx, channel));
       await release({ status: 'waiting', nextRunAt: tomorrow });
-      await logEvent(ctx, { nodeId: node.id, kind: 'limit', message: `Daily limit for this person reached: "${node.label}" moves to ${tomorrow.toISOString()}.` });
+      await logEvent(ctx, { nodeId: node.id, kind: 'limit', message: `Daily limit for this person reached: "${node.label}" moves to ${localStamp(tomorrow, rules.timezone)}.` });
       return;
     }
   }

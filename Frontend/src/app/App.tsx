@@ -10,7 +10,7 @@ import { takeGuideReturn } from "./lib/signInIntent";
 import { readPendingPlan, clearPendingPlan } from "./lib/pendingPlan";
 import { planDisplayName } from "./lib/planNames";
 import SEO_PAGES_FILE from "./data/seoPages.json";
-import { showErrorDialog, confirmDialog, notify, showDialog } from './lib/systemDialog';
+import { showErrorDialog, confirmDialog, notify, showDialog, goTo } from './lib/systemDialog';
 import { useNumberSourcing } from './lib/numberSourcing';
 const SEO_PAGES = SEO_PAGES_FILE.pages;
 import { Session } from "@supabase/supabase-js";
@@ -37,7 +37,7 @@ import {
   Eye, RefreshCw, Trash2,
   Edit3, Download, Send, PlayCircle, PauseCircle, StopCircle,
   CheckCircle2, AlertCircle, Info, 
-  Users, Key, Sliders, CreditCard, Sparkles, ShieldCheck, HelpCircle, Copy,
+  Users, Key, Sliders, CreditCard, Sparkles, ShieldCheck, HelpCircle, Copy, Workflow,
 } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from "./components/ui/popover";
 import Navbar from "./components/layout/Navbar";
@@ -91,6 +91,7 @@ const DASHBOARD_PARTS = {
   kyc: () => import('./components/kyc/KycComplianceSettings'),
   reports: () => import('./components/reports/ReportsHome'),
   realCall: () => import('./components/calls/RealCallModal'),
+  workflows: () => import('./components/workflows/WorkflowsPage'),
 };
 function deferred<T extends React.ComponentType<any>>(load: () => Promise<T>, fallback: React.ReactNode = <SectionLoading />) {
   const Lazy = lazy(() => load().then((C) => ({ default: C })));
@@ -127,6 +128,7 @@ const DashIntegrations = deferred(() => DASHBOARD_PARTS.integrations().then((m) 
 const KycComplianceSettings = deferred(() => DASHBOARD_PARTS.kyc().then((m) => m.KycComplianceSettings));
 const ReportsHome = deferred(() => DASHBOARD_PARTS.reports().then((m) => m.ReportsHome));
 const RealCallModal = deferred(() => DASHBOARD_PARTS.realCall().then((m) => m.RealCallModal), null);
+const WorkflowsPage = deferred(() => DASHBOARD_PARTS.workflows().then((m) => m.default));
 const Home = lazy(() => import("./pages/Home"));
 const Solutions = lazy(() => import("./pages/Solutions"));
 const HowItWorks = lazy(() => import("./pages/HowItWorks"));
@@ -157,8 +159,8 @@ const ContentPage = lazy(() => import("./pages/ContentPage"));
 
 
 // ─── Dashboard ────────────────────────────────────────────────────────────────
-type DashSection = "agents"|"calling"|"batch"|"calls"|"numbers"|"knowledge"|"voices"|"calendar"|"settings"|"billing"|"companion"|"chat_history"|"contacts"|"analytics"|"live_monitoring"|"qa"|"alerting"|"integrations"|"reports";
-const DASH_SECTIONS: readonly DashSection[] = ["agents","calling","batch","calls","numbers","knowledge","voices","calendar","settings","billing","companion","chat_history","contacts","analytics","live_monitoring","qa","alerting","integrations","reports"];
+type DashSection = "agents"|"calling"|"batch"|"calls"|"numbers"|"knowledge"|"voices"|"calendar"|"settings"|"billing"|"companion"|"chat_history"|"contacts"|"analytics"|"live_monitoring"|"qa"|"alerting"|"integrations"|"reports"|"workflows";
+const DASH_SECTIONS: readonly DashSection[] = ["agents","calling","batch","calls","numbers","knowledge","voices","calendar","settings","billing","companion","chat_history","contacts","analytics","live_monitoring","qa","alerting","integrations","reports","workflows"];
 /** Notification/batch links pass plain strings: only known sections are opened (unknown -> agents). */
 function toDashSection(value: string): DashSection {
   return (DASH_SECTIONS as readonly string[]).includes(value) ? (value as DashSection) : "agents";
@@ -1446,7 +1448,7 @@ function DashAgents({ session, profile, setApiAgents, setStudioAgent, setSingleP
           {/* Type Selection Cards */}
           <div className="space-y-2 shrink-0 pt-3">
             <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Type</p>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
               <button
                 onClick={() => setCreateType('prompt')}
                 className={`p-3.5 rounded-xl border text-left transition-all ${
@@ -1475,6 +1477,23 @@ function DashAgents({ session, profile, setApiAgents, setStudioAgent, setSingleP
                   <span className="font-bold text-sm text-slate-800 dark:text-slate-200">Conversational flow</span>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400">Production-ready, deterministic conversations.</p>
+              </button>
+
+              <button
+                data-testid="create-type-workflow"
+                onClick={() => {
+                  setView("list");
+                  setSelectedTemplate(null);
+                  setTemplateSearch("");
+                  goTo({ section: 'workflows' });
+                }}
+                className="p-3.5 rounded-xl border text-left transition-all border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+              >
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="p-1 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-bold text-xs">Enterprise</span>
+                  <span className="font-bold text-sm text-slate-800 dark:text-slate-200">Workflow</span>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">A whole process: calls, WhatsApp, email, payment links and your apps, run by itself.</p>
               </button>
             </div>
           </div>
@@ -5813,6 +5832,7 @@ function DashboardPage({ session }: { session: Session }) {
       label: "WORKSPACE",
       items: [
         { id: "agents", icon: Bot, label: "Agents" },
+        { id: "workflows", icon: Workflow, label: "Workflows" },
         { id: "knowledge", icon: BookOpen, label: "Knowledge Base" },
       ]
     },
@@ -6034,6 +6054,7 @@ function DashboardPage({ session }: { session: Session }) {
               {section==="reports"&&<ReportsHome userRole={profile?.workspaceRole || 'owner'} />}
               {section==="alerting"&&<DashAlerting />}
               {section==="integrations"&&<DashIntegrations />}
+              {section==="workflows"&&<WorkflowsPage />}
             </motion.div>
           </AnimatePresence>
         </div>
