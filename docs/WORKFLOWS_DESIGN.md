@@ -135,7 +135,7 @@ Same tables as before (`workflows`, `workflow_connections`, `workflow_runs`, `wo
 
 ## Tests
 - Server: `npm run test:workflows` (38), part of `test:security`.
-- Browser: `Frontend/e2e/flow-followups-assistant.spec.ts` (15). Screenshots in `docs/proof/flow-*.png`.
+- Browser: `Frontend/e2e/flow-followups-assistant.spec.ts` (16). Screenshots in `docs/proof/flow-*.png`.
 
 ## Not built (later, on request)
 WhatsApp media headers (photos, videos and locations go as links), Gmail/Outlook sign-in instead of

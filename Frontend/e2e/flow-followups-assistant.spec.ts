@@ -338,6 +338,25 @@ test('Enterprise: an answer taking much longer than usual says so and that hand 
   await expect(page.getByTestId('flow-assistant-reply')).toContainText('Which step do you mean', { timeout: 10_000 });
 });
 
+test('Enterprise: closing and reopening the assistant while it works keeps the time counting, and the estimate stays the one for the message sent', async ({ page }) => {
+  await openBuilder(page, { followUps: true, assistant: true }, {
+    '/api/v2/workflows/assistant': delayed(4000, QUESTION),
+  }, { access: { assistantUsage: { used: 0, limit: 25 }, assistantEstimate: { baseMs: 4000, perStepMs: 500, measured: true } } });
+  await page.getByTestId('flow-assistant-open').click();
+  await page.getByTestId('flow-assistant-input').fill('Change the greeting');
+  await page.getByTestId('flow-assistant-send').click();
+  await expect(page.getByTestId('flow-assistant-eta')).toContainText('usually about 6 s');
+  await page.getByRole('button', { name: 'Close the assistant' }).click();
+  // A step added meanwhile does not change the estimate of the message already sent.
+  await page.getByRole('button', { name: /^Ending/ }).first().click();
+  await page.waitForTimeout(2200);
+  await page.getByTestId('flow-assistant-open').click();
+  const eta = await page.getByTestId('flow-assistant-eta').innerText();
+  expect(Number(eta.match(/^(\d+) s/)?.[1])).toBeGreaterThanOrEqual(2);
+  expect(eta).toContain('usually about 6 s');
+  await expect(page.getByTestId('flow-assistant-reply')).toContainText('Which step do you mean', { timeout: 10_000 });
+});
+
 test('Enterprise: the daily limit: the server\'s reason shows, sending stops; at 25 used the builder opens with sending blocked', async ({ page }) => {
   const reason = "You have used today's 25 assistant messages. They come back at midnight (India time). You can still change the flow by hand.";
   const seen = await openBuilder(page, { followUps: true, assistant: true }, {

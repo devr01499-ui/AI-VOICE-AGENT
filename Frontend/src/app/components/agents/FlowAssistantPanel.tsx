@@ -15,13 +15,14 @@ const seconds = (ms: number) => Math.max(1, Math.round(ms / 1000));
  * Shown while the assistant works: moving dots, a bar that fills towards the estimate, the seconds
  * passed and the usual time. The bar never reaches the end before the answer arrives.
  */
-function WorkingIndicator({ estimateMs, measured }: { estimateMs: number; measured: boolean }) {
-  const [elapsed, setElapsed] = useState(0);
+function WorkingIndicator({ startedAt, estimateMs, measured }: { startedAt: number; estimateMs: number; measured: boolean }) {
+  // Counted from when the message was sent, so closing and reopening the panel keeps the right time.
+  const [elapsed, setElapsed] = useState(() => Date.now() - startedAt);
   useEffect(() => {
-    const started = Date.now();
-    const timer = window.setInterval(() => setElapsed(Date.now() - started), 250);
+    setElapsed(Date.now() - startedAt);
+    const timer = window.setInterval(() => setElapsed(Date.now() - startedAt), 250);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [startedAt]);
   const share = elapsed / Math.max(1, estimateMs);
   // 0 → 85 % over the estimate, then slowly on towards 95 %.
   const width = share <= 1 ? share * 85 : 85 + 10 * (1 - Math.exp(-(share - 1)));
@@ -84,6 +85,9 @@ export default function FlowAssistantPanel({ open, onClose, allowed, blockedReas
   const [entries, setEntries] = useState<ChatEntry[]>([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [busySince, setBusySince] = useState(0);
+  // The estimate for the message being answered (fixed when it was sent, even if the flow changes meanwhile).
+  const [busyEstimateMs, setBusyEstimateMs] = useState(0);
   const [usage, setUsage] = useState<AssistantUsage | null>(usageIn);
   const [estimate, setEstimate] = useState<AssistantEstimate>(estimateIn || DEFAULT_ESTIMATE);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -106,6 +110,8 @@ export default function FlowAssistantPanel({ open, onClose, allowed, blockedReas
     const history: FlowAssistantMessage[] = entries.filter((e) => !e.error).map((e) => ({ role: e.role, text: e.text })).slice(-6);
     setEntries((list) => [...list, { role: 'user', text: message }]);
     setText('');
+    setBusySince(Date.now());
+    setBusyEstimateMs(estimateMs);
     setBusy(true);
     try {
       const r = await onAsk(message, history);
@@ -168,7 +174,7 @@ export default function FlowAssistantPanel({ open, onClose, allowed, blockedReas
                 </div>
               </div>
             ))}
-            {busy && <WorkingIndicator estimateMs={estimateMs} measured={estimate.measured} />}
+            {busy && <WorkingIndicator startedAt={busySince} estimateMs={busyEstimateMs} measured={estimate.measured} />}
           </div>
           <form className="border-t border-slate-200 dark:border-slate-800 p-2.5 space-y-1.5" onSubmit={(ev) => { ev.preventDefault(); void send(text); }}>
             {sendBlocked && <p className="text-xs text-amber-700 dark:text-amber-300" data-testid="flow-assistant-blocked">{sendBlocked}</p>}
