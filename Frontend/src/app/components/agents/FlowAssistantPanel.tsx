@@ -26,7 +26,6 @@ function WorkingIndicator({ startedAt, estimateMs }: { startedAt: number; estima
   // 0 → 85 % over the estimate, then slowly on towards 95 %.
   const width = share <= 1 ? share * 85 : 85 + 10 * (1 - Math.exp(-(share - 1)));
   const stage = share < 0.25 ? 'Reading your flow and knowledge base' : share < 0.8 ? 'Writing the changes' : 'Checking the changes';
-  const slow = share > 1.5;
   return (
     <div className="flex justify-start" data-testid="flow-assistant-thinking">
       <div className="w-[90%] rounded-xl px-3 py-2.5 bg-slate-100 dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200">
@@ -42,9 +41,6 @@ function WorkingIndicator({ startedAt, estimateMs }: { startedAt: number; estima
         <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700" aria-hidden="true">
           <div className="h-full rounded-full bg-indigo-500 transition-[width] duration-300 ease-linear motion-safe:animate-pulse" style={{ width: `${width.toFixed(1)}%` }} data-testid="flow-assistant-progress" />
         </div>
-        {slow && (
-          <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300" data-testid="flow-assistant-slow">Taking longer than usual. Big flows take more time. You can keep editing; the answer will not overwrite your edits.</p>
-        )}
       </div>
     </div>
   );

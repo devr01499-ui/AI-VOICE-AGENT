@@ -78,8 +78,8 @@ Owner decisions (2026-12-24):
   end before the answer). No time is shown (owner 2026-12-26: the seconds, "usually about N s" and
   "Took N s" were removed). The bar is paced by the estimate: 4 s + 0.5 s per step (call flow +
   follow-ups; the answer repeats the flow), scaled by how fast the last 7 days of answers on the
-  platform really were once at least 5 exist. Past 1.5 times the estimate it says the answer is
-  taking longer and that hand edits are safe (a late answer is never applied over them).
+  platform really were once at least 5 exist. No "taking longer than usual" note either (owner
+  2026-12-26, removed); a late answer is still never applied over hand edits made meanwhile.
 
 ## How a run starts
 - **After a call**: every minute a job looks at the calls of agents with follow-ups switched on (since
