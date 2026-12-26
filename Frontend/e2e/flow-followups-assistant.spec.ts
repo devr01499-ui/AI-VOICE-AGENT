@@ -325,14 +325,20 @@ test('Enterprise: while the assistant works it shows moving dots, what it is doi
   await expect(page.getByTestId('flow-assistant-left')).toHaveText('21 of 25 messages left today · each message counts');
 });
 
-test('Enterprise: an answer taking much longer than usual says so and that hand edits are safe', async ({ page }) => {
+test('Enterprise: an answer taking much longer than usual keeps the plain animation, with no extra note, and the bar never reaches the end', async ({ page }) => {
   await openBuilder(page, { followUps: true, assistant: true }, {
     '/api/v2/workflows/assistant': delayed(2500, QUESTION),
   }, { access: { assistantUsage: { used: 0, limit: 25 }, assistantEstimate: { baseMs: 300, perStepMs: 0, measured: false } } });
   await page.getByTestId('flow-assistant-open').click();
   await page.getByTestId('flow-assistant-input').fill('Change the greeting');
   await page.getByTestId('flow-assistant-send').click();
-  await expect(page.getByTestId('flow-assistant-slow')).toContainText('Taking longer than usual');
+  const working = page.getByTestId('flow-assistant-thinking');
+  await expect(page.getByTestId('flow-assistant-stage')).toContainText('Checking the changes');
+  await page.waitForTimeout(1200); // well past 1.5 times the 300 ms estimate
+  await expect(working).toBeVisible();
+  await expect(working).not.toContainText(/longer than usual|keep editing/i);
+  const width = await page.getByTestId('flow-assistant-progress').evaluate((el) => parseFloat((el as HTMLElement).style.width));
+  expect(width).toBeLessThan(95.1);
   await expect(page.getByTestId('flow-assistant-reply')).toContainText('Which step do you mean', { timeout: 10_000 });
 });
 
