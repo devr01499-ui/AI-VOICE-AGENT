@@ -37,13 +37,13 @@ const SAVED_GRAPH = {
 
 type Plan = { followUps: boolean; assistant: boolean };
 
-async function openBuilder(page: Page, plan: Plan, extra: Record<string, StubHandler> = {}, opts: { activeElsewhere?: number; saved?: Record<string, unknown>; size?: { width: number; height: number } } = {}) {
+async function openBuilder(page: Page, plan: Plan, extra: Record<string, StubHandler> = {}, opts: { activeElsewhere?: number; saved?: Record<string, unknown>; size?: { width: number; height: number }; access?: Record<string, unknown> } = {}) {
   await page.setViewportSize(opts.size || { width: 1440, height: 900 });
   await loginAsTestUser(page);
   const base = `/api/v2/workflows/agents/${AGENT.id}`;
   const seen = await stubBackend(page, {
     ...extra,
-    '/api/v2/workflows/access': (route) => ok(route, { ...plan, maxActiveFollowUps: 5 }),
+    '/api/v2/workflows/access': (route) => ok(route, { ...plan, maxActiveFollowUps: 5, ...(opts.access || {}) }),
     [`${base}/test`]: (route) => ok(route, { ok: true, runId: 'run1' }),
     [`${base}/status`]: (route, req) => ok(route, view({ ...(opts.saved || {}), id: 'wf1', version: 1, status: req.body?.status === 'active' ? 'active' : 'paused' })),
     [base]: (route, req) => (req.method === 'PUT'
@@ -293,6 +293,77 @@ test('Enterprise: a step added by hand while the assistant is answering is kept;
   await expect(page.getByTestId('flow-assistant-undo')).toBeDisabled();
 });
 
+const QUESTION = { reply: 'Which step do you mean, the welcome or the goodbye?', changes: [], notes: [], callFlow: null, followUps: null };
+const delayed = (ms: number, body: Record<string, unknown>): StubHandler => (route) => new Promise<void>((done) => { setTimeout(() => { void ok(route, body).then(() => done()); }, ms); });
+
+test('Enterprise: while the assistant works it shows moving dots, a filling bar, the seconds passed and the usual time; then how long it took and the messages left', async ({ page }) => {
+  const answer = { ...QUESTION, usage: { used: 4, limit: 25, tookMs: 2400 }, estimate: { baseMs: 4000, perStepMs: 500, measured: true } };
+  await openBuilder(page, { followUps: true, assistant: true }, {
+    '/api/v2/workflows/assistant': delayed(2500, answer),
+  }, { access: { assistantUsage: { used: 3, limit: 25 }, assistantEstimate: { baseMs: 4000, perStepMs: 500, measured: true } } });
+  await page.getByTestId('flow-assistant-open').click();
+  await expect(page.getByTestId('flow-assistant-left')).toHaveText('22 of 25 messages left today · each message counts');
+  await page.getByTestId('flow-assistant-input').fill('Change the greeting');
+  await page.getByTestId('flow-assistant-send').click();
+  const working = page.getByTestId('flow-assistant-thinking');
+  await expect(working).toBeVisible();
+  await expect(working.getByRole('status')).toContainText('Working on it');
+  await expect(working.locator('.motion-safe\\:animate-bounce')).toHaveCount(3);
+  // 2 steps on the canvas + 1 in the follow-ups: 4 s + 3 × 0.5 s = 5.5 s, shown as "about 6 s" (measured, so no "(estimate)").
+  await expect(page.getByTestId('flow-assistant-eta')).toContainText('usually about 6 s');
+  await expect(page.getByTestId('flow-assistant-eta')).not.toContainText('(estimate)');
+  await expect(page.getByTestId('flow-assistant-stage')).toContainText('…');
+  const widthOf = () => page.getByTestId('flow-assistant-progress').evaluate((el) => parseFloat((el as HTMLElement).style.width));
+  const first = await widthOf();
+  await page.waitForTimeout(900);
+  expect(await widthOf()).toBeGreaterThan(first);
+  expect(await widthOf()).toBeLessThan(85);
+  await expect(page.getByTestId('flow-assistant-send')).toBeDisabled();
+  await page.screenshot({ path: '../docs/proof/flow-assistant-working-1440.png' });
+  await expect(page.getByTestId('flow-assistant-reply')).toContainText('Which step do you mean', { timeout: 10_000 });
+  await expect(working).toHaveCount(0);
+  await expect(page.getByTestId('flow-assistant-took')).toHaveText('Took 2 s');
+  await expect(page.getByTestId('flow-assistant-left')).toHaveText('21 of 25 messages left today · each message counts');
+});
+
+test('Enterprise: an answer taking much longer than usual says so and that hand edits are safe', async ({ page }) => {
+  await openBuilder(page, { followUps: true, assistant: true }, {
+    '/api/v2/workflows/assistant': delayed(2500, QUESTION),
+  }, { access: { assistantUsage: { used: 0, limit: 25 }, assistantEstimate: { baseMs: 300, perStepMs: 0, measured: false } } });
+  await page.getByTestId('flow-assistant-open').click();
+  await page.getByTestId('flow-assistant-input').fill('Change the greeting');
+  await page.getByTestId('flow-assistant-send').click();
+  await expect(page.getByTestId('flow-assistant-eta')).toContainText('(estimate)');
+  await expect(page.getByTestId('flow-assistant-slow')).toContainText('Taking longer than usual');
+  await expect(page.getByTestId('flow-assistant-reply')).toContainText('Which step do you mean', { timeout: 10_000 });
+});
+
+test('Enterprise: the daily limit: the server\'s reason shows, sending stops; at 25 used the builder opens with sending blocked', async ({ page }) => {
+  const reason = "You have used today's 25 assistant messages. They come back at midnight (India time). You can still change the flow by hand.";
+  const seen = await openBuilder(page, { followUps: true, assistant: true }, {
+    '/api/v2/workflows/assistant': (route) => json(route, 429, { success: false, error: { code: 'ASSISTANT_DAILY_LIMIT', message: reason } }),
+  }, { access: { assistantUsage: { used: 24, limit: 25 }, assistantEstimate: { baseMs: 4000, perStepMs: 500, measured: false } } });
+  await page.getByTestId('flow-assistant-open').click();
+  await expect(page.getByTestId('flow-assistant-left')).toHaveText('1 of 25 messages left today · each message counts');
+  await page.getByTestId('flow-assistant-input').fill('Change the greeting');
+  await page.getByTestId('flow-assistant-send').click();
+  await expect(page.getByTestId('flow-assistant-reply')).toHaveText(reason);
+  await expect(page.getByTestId('flow-assistant-blocked')).toHaveText(reason);
+  await expect(page.getByTestId('flow-assistant-left')).toHaveText('0 of 25 messages left today · each message counts');
+  await page.getByTestId('flow-assistant-input').fill('Try again');
+  await expect(page.getByTestId('flow-assistant-send')).toBeDisabled();
+  await page.getByTestId('flow-assistant-input').press('Enter');
+  expect(seen.filter((r) => r.url.includes('/workflows/assistant'))).toHaveLength(1);
+});
+
+test('Enterprise: opening the builder with all 25 used blocks sending and says when they come back', async ({ page }) => {
+  await openBuilder(page, { followUps: true, assistant: true }, {}, { access: { assistantUsage: { used: 25, limit: 25 }, assistantEstimate: null } });
+  await page.getByTestId('flow-assistant-open').click();
+  await expect(page.getByTestId('flow-assistant-blocked')).toContainText('midnight (India time)');
+  await page.getByTestId('flow-assistant-input').fill('Change the greeting');
+  await expect(page.getByTestId('flow-assistant-send')).toBeDisabled();
+});
+
 test('Enterprise: an error from the assistant shows in the chat and changes nothing', async ({ page }) => {
   await openBuilder(page, { followUps: true, assistant: true }, {
     '/api/v2/workflows/assistant': (route) => json(route, 502, { success: false, error: { code: 'AI_BAD_OUTPUT', message: 'The assistant could not make that change. Try saying it another way, one change at a time.' } }),
@@ -317,4 +388,18 @@ test('390 px: the view switch, the assistant and the follow-ups fit the phone sc
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   await page.screenshot({ path: '../docs/proof/flow-followups-390.png' });
+});
+
+test('390 px: the working indicator fits the phone screen', async ({ page }) => {
+  await openBuilder(page, { followUps: true, assistant: true }, {
+    '/api/v2/workflows/assistant': delayed(3000, QUESTION),
+  }, { size: { width: 390, height: 844 }, access: { assistantUsage: { used: 3, limit: 25 }, assistantEstimate: { baseMs: 4000, perStepMs: 500, measured: true } } });
+  await page.getByTestId('flow-assistant-open').click();
+  await page.getByTestId('flow-assistant-input').fill('Change the greeting');
+  await page.getByTestId('flow-assistant-send').click();
+  const box = await page.getByTestId('flow-assistant-thinking').boundingBox();
+  expect(box && box.x + box.width).toBeLessThanOrEqual(390);
+  await expect(page.getByTestId('flow-assistant-eta')).toBeVisible();
+  await page.screenshot({ path: '../docs/proof/flow-assistant-working-390.png' });
+  await expect(page.getByTestId('flow-assistant-reply')).toContainText('Which step do you mean', { timeout: 10_000 });
 });

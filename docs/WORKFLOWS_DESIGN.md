@@ -59,8 +59,27 @@ Owner decisions (2026-12-24):
   notes, **Undo** restores the state before each change (20 kept), nothing is saved until Save. The
   saved follow-ups are always sent with the message (the chat waits until they are loaded), so the
   assistant never plans over an empty set.
-- Rate limits: 40 messages per hour per account plus the platform's AI-feature limit. Each use is
-  written to the audit log.
+- Daily limit (owner 2026-12-26): **25 messages per account per day** (India time), every message
+  counts whatever the answer. Checked and counted in one SQL statement on `flow_assistant_daily`
+  (`server/src/workflows/assistantQuota.ts`), so simultaneous messages never pass it and a restart
+  does not reset it. Not counted: a message refused before the model (empty, too long, wrong agent,
+  plan) or one that fails on the platform's side (the AI service times out, is down, or answers
+  twice with something unusable): it is given back. Admin accounts are not limited. At the limit the
+  server answers 429 `ASSISTANT_DAILY_LIMIT` before calling the model; the panel shows "N of 25
+  messages left today" and blocks sending at 0.
+- Cost (measured 2026-12-26 with the production prompt builder, about 4 characters a token): a small
+  flow (5 steps) about 2.9k tokens in and 0.4k out, a typical one (12 steps, follow-ups, 6 earlier
+  messages) about 3.8k in and 1.1k out, a large one (40 steps) about 5.1k in and 3.5k out; a retry
+  doubles it. Tokens are recorded under `flow_assistant` in the admin console's AI usage, where the
+  owner's price list turns them into rupees.
+- Also: 40 messages per hour per account and the platform's AI-feature limit (30 per hour, shared
+  with Prompt Coach and Test Lab). Each use is written to the audit log.
+- While it works: moving dots, the stage, a bar that fills towards the estimate (never to the end
+  before the answer), the seconds passed and "usually about N s"; each answer shows how long it took.
+  The estimate is 4 s + 0.5 s per step (call flow + follow-ups; the answer repeats the flow), scaled
+  by how fast the last 7 days of answers on the platform really were once at least 5 exist; until
+  then it is marked "(estimate)". Past 1.5 times the estimate it says the answer is taking longer and
+  that hand edits are safe (a late answer is never applied over them).
 
 ## How a run starts
 - **After a call**: every minute a job looks at the calls of agents with follow-ups switched on (since
@@ -110,10 +129,13 @@ Same tables as before (`workflows`, `workflow_connections`, `workflow_runs`, `wo
   SQL), because Render does not run `migrate deploy`.
 - Rollback: drop the `(user_id, agent_id)` index and the column; re-creating the old unique index
   needs at most one row per account first.
+- `flow_assistant_daily` (migration `20261226120000_flow_assistant_daily`): per account and IST day,
+  messages counted, answers, and the time they took (for the estimate). Deleted with the account.
+  Rollback: drop the table.
 
 ## Tests
-- Server: `npm run test:workflows` (36), part of `test:security`.
-- Browser: `Frontend/e2e/flow-followups-assistant.spec.ts` (10). Screenshots in `docs/proof/flow-*.png`.
+- Server: `npm run test:workflows` (38), part of `test:security`.
+- Browser: `Frontend/e2e/flow-followups-assistant.spec.ts` (15). Screenshots in `docs/proof/flow-*.png`.
 
 ## Not built (later, on request)
 WhatsApp media headers (photos, videos and locations go as links), Gmail/Outlook sign-in instead of

@@ -21,11 +21,12 @@ export type GeminiUsageSource =
   | 'kb_search'
   | 'website_chat_text'
   | 'website_chat_voice'
+  | 'flow_assistant'
   | 'other';
 
 export const USAGE_SOURCES: readonly GeminiUsageSource[] = [
   'voice_call', 'browser_test', 'call_report', 'prompt_coach', 'test_lab', 'agent_builder',
-  'kb_indexing', 'kb_search', 'website_chat_text', 'website_chat_voice', 'other',
+  'kb_indexing', 'kb_search', 'website_chat_text', 'website_chat_voice', 'flow_assistant', 'other',
 ];
 
 export type KeyOwner = 'platform' | 'customer';

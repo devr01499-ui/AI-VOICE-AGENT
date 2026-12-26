@@ -57,6 +57,7 @@ model User {
   plivoSubAccount      PlivoSubAccount?
   carrierConnections   CarrierConnection[]
   workflows            Workflow[]
+  flowAssistantDays    FlowAssistantDaily[]
   workflowConnections  WorkflowConnection[]
   workflowRuns         WorkflowRun[]
   workflowEvents       WorkflowEvent[]
@@ -1802,6 +1803,27 @@ model SiteChatDaily {
   updatedAt     DateTime @default(now()) @updatedAt @map("updated_at")
 
   @@map("site_chat_daily")
+}
+
+/// The flow builder's AI assistant, per account and IST day (owner 2026-12-26: 25 messages a day).
+/// "messages" is checked AND counted in one statement, so simultaneous messages never pass the limit;
+/// a message that fails on the platform's side is given back. answered/answerMs/modelMs feed the
+/// "usually about N s" estimate shown while the assistant works.
+model FlowAssistantDaily {
+  userId    String   @map("user_id")
+  day       String // YYYY-MM-DD in Asia/Kolkata
+  messages  Int      @default(0)
+  answered  Int      @default(0)
+  /// Sum of the time the answered messages took (ms).
+  answerMs  Int      @default(0) @map("answer_ms")
+  /// Sum of the default estimate for the same messages (ms); answerMs / modelMs = observed speed.
+  modelMs   Int      @default(0) @map("model_ms")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@index([day])
+  @@map("flow_assistant_daily")
 }
 
 /// A website visitor who asked to be contacted, with the consent they gave (DPDP Act 2023).

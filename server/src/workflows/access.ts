@@ -31,6 +31,11 @@ export function followUpsPlanAllowed(user: PlanUser, now: Date = new Date()): bo
   return allowedFor(FOLLOW_UP_TYPES, user, now);
 }
 
+/** Admin accounts (support and demos): not held to the assistant's daily limit. */
+export function isAdminAccount(user: PlanUser): boolean {
+  return Boolean(user && (user.email === ADMIN_EMAIL || String(user.accountType || '').toLowerCase() === 'admin'));
+}
+
 export function assistantPlanAllowed(user: PlanUser, now: Date = new Date()): boolean {
   return allowedFor(ASSISTANT_TYPES, user, now);
 }

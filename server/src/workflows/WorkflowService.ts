@@ -6,7 +6,8 @@ import { WhatsAppService } from '../services/whatsapp/WhatsAppService';
 import { emptyGraph, GraphError, parseGraph, parseRules, WfGraph, WfRules } from './types';
 import { contactKeyOf } from './helpers';
 import { startWorkflowEngine, stopWorkflowEngine, unsubscribeSignature } from './WorkflowEngine';
-import { assistantPlanAllowed, followUpsPlanAllowed, FOLLOW_UPS_PLAN_MESSAGE, MAX_ACTIVE_FOLLOW_UPS } from './access';
+import { assistantPlanAllowed, followUpsPlanAllowed, FOLLOW_UPS_PLAN_MESSAGE, isAdminAccount, MAX_ACTIVE_FOLLOW_UPS } from './access';
+import { ASSISTANT_DAILY_LIMIT, AssistantEstimate, AssistantUsage, assistantEstimate, assistantUsage } from './assistantQuota';
 
 /**
  * "After the call" follow-ups of a conversational agent (docs/WORKFLOWS_DESIGN.md, owner 2026-12-24):
@@ -30,9 +31,13 @@ export async function assertFollowUpsPlan(userId: string): Promise<void> {
 }
 
 /** What the flow builder may offer this account (decided here, shown by the browser). */
-export async function builderAccess(userId: string): Promise<{ followUps: boolean; assistant: boolean; maxActiveFollowUps: number }> {
+export async function builderAccess(userId: string): Promise<{ followUps: boolean; assistant: boolean; maxActiveFollowUps: number; assistantUsage: AssistantUsage | null; assistantEstimate: AssistantEstimate | null }> {
   const owner = await ownerOf(userId);
-  return { followUps: followUpsPlanAllowed(owner), assistant: assistantPlanAllowed(owner), maxActiveFollowUps: MAX_ACTIVE_FOLLOW_UPS };
+  const assistant = assistantPlanAllowed(owner);
+  const [usage, estimate] = assistant
+    ? await Promise.all([assistantUsage(userId, isAdminAccount(owner) ? null : ASSISTANT_DAILY_LIMIT), assistantEstimate()])
+    : [null, null];
+  return { followUps: followUpsPlanAllowed(owner), assistant, maxActiveFollowUps: MAX_ACTIVE_FOLLOW_UPS, assistantUsage: usage, assistantEstimate: estimate };
 }
 
 /** The agent, only if it belongs to this account. */

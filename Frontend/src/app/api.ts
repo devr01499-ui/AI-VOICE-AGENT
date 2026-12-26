@@ -369,9 +369,15 @@ async function apiFetchWithMeta<T>(
   if (res.status === 429) {
     const body = await res.clone().json().catch(() => null) as any;
     const retryAfterSec = Number(res.headers.get('retry-after')) || undefined;
-    const code = typeof body?.code === 'string' ? body.code : typeof body?.error === 'string' && /^[A-Z_]+$/.test(body.error) ? body.error : 'RATE_LIMITED';
+    // Rate limiters answer { code, error | message }; the app's own limits (AppError) answer { error: { code, message } }.
+    const nested = body?.error && typeof body.error === 'object' ? body.error : null;
+    const code = typeof body?.code === 'string' ? body.code
+      : typeof nested?.code === 'string' ? nested.code
+        : typeof body?.error === 'string' && /^[A-Z_]+$/.test(body.error) ? body.error : 'RATE_LIMITED';
     const err = new ApiError('Too many requests right now. Please wait a few seconds and try again.', { code, status: 429, requestId: res.headers.get('x-request-id'), retryAfterSec });
-    const text = typeof body?.message === 'string' ? body.message : typeof body?.error === 'string' && !/^[A-Z_]+$/.test(body.error) ? body.error : '';
+    const text = typeof body?.message === 'string' ? body.message
+      : typeof nested?.message === 'string' ? nested.message
+        : typeof body?.error === 'string' && !/^[A-Z_]+$/.test(body.error) ? body.error : '';
     if (text) (err as ApiError & { detail?: string }).detail = text;
     throw err;
   }
@@ -1540,7 +1546,13 @@ export interface WorkflowRun {
   nextRunAt: string | null; triggerType: string; outcome: string | null; lastError: string | null; createdAt: string; updatedAt: string; parentRunId: string | null;
 }
 export interface WorkflowEvent { id: string; runId: string | null; nodeId: string | null; kind: string; status: string; channel: string | null; message: string; createdAt: string }
-export interface BuilderAccess { followUps: boolean; assistant: boolean; maxActiveFollowUps: number }
+/** Today's assistant messages (limit null = not limited) and the time estimate (ms = base + per step × steps). */
+export interface AssistantUsage { used: number; limit: number | null }
+export interface AssistantEstimate { baseMs: number; perStepMs: number; measured: boolean }
+export interface BuilderAccess {
+  followUps: boolean; assistant: boolean; maxActiveFollowUps: number;
+  assistantUsage?: AssistantUsage | null; assistantEstimate?: AssistantEstimate | null;
+}
 export interface FollowUpsState { allowed: boolean; activeElsewhere: number; maxActive: number; followUps: WorkflowView }
 
 const agentPath = (agentId: string) => `/api/v2/workflows/agents/${encodeURIComponent(agentId)}`;
@@ -1595,6 +1607,8 @@ export interface FlowAssistantResult {
   reply: string; changes: string[]; notes: string[];
   callFlow: CallFlowGraph | null;
   followUps: { graph: WorkflowGraph; rules: WorkflowRules; issues: string[] } | null;
+  usage?: AssistantUsage & { tookMs: number };
+  estimate?: AssistantEstimate;
 }
 /** Asks the assistant for a change. It proposes; nothing is saved until the business saves the agent. */
 export const askFlowAssistant = (body: { agentId?: string; message: string; history: FlowAssistantMessage[]; callFlow: CallFlowGraph; followUps: { graph: WorkflowGraph; rules: WorkflowRules } | null }) =>

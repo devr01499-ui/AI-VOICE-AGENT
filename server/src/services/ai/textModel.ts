@@ -137,6 +137,7 @@ export function usageSourceForPurpose(purpose: string): GeminiUsageSource {
   const p = String(purpose || '').toLowerCase();
   if (p === 'call_report') return 'call_report';
   if (p === 'prompt-coach') return 'prompt_coach';
+  if (p === 'flow-assistant') return 'flow_assistant';
   if (p.startsWith('test-lab')) return 'test_lab';
   if (p === 'agent-builder' || p === 'agent-chat' || p === 'test-llm') return 'agent_builder';
   return 'other';
