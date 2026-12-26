@@ -74,12 +74,12 @@ Owner decisions (2026-12-24):
   owner's price list turns them into rupees.
 - Also: 40 messages per hour per account and the platform's AI-feature limit (30 per hour, shared
   with Prompt Coach and Test Lab). Each use is written to the audit log.
-- While it works: moving dots, the stage, a bar that fills towards the estimate (never to the end
-  before the answer), the seconds passed and "usually about N s"; each answer shows how long it took.
-  The estimate is 4 s + 0.5 s per step (call flow + follow-ups; the answer repeats the flow), scaled
-  by how fast the last 7 days of answers on the platform really were once at least 5 exist; until
-  then it is marked "(estimate)". Past 1.5 times the estimate it says the answer is taking longer and
-  that hand edits are safe (a late answer is never applied over them).
+- While it works: moving dots, "Working on it", the stage, and a bar that moves along (never to the
+  end before the answer). No time is shown (owner 2026-12-26: the seconds, "usually about N s" and
+  "Took N s" were removed). The bar is paced by the estimate: 4 s + 0.5 s per step (call flow +
+  follow-ups; the answer repeats the flow), scaled by how fast the last 7 days of answers on the
+  platform really were once at least 5 exist. Past 1.5 times the estimate it says the answer is
+  taking longer and that hand edits are safe (a late answer is never applied over them).
 
 ## How a run starts
 - **After a call**: every minute a job looks at the calls of agents with follow-ups switched on (since

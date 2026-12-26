@@ -3,19 +3,18 @@ import { AlertTriangle, CheckCircle2, Lock, Send, Sparkles, Undo2, X } from 'luc
 import type { AssistantEstimate, AssistantUsage, FlowAssistantMessage, FlowAssistantResult } from '../../api';
 import { goTo } from '../../lib/systemDialog';
 
-type ChatEntry = FlowAssistantMessage & { changes?: string[]; notes?: string[]; issues?: string[]; error?: boolean; tookMs?: number };
+type ChatEntry = FlowAssistantMessage & { changes?: string[]; notes?: string[]; issues?: string[]; error?: boolean };
 
 /** Used before the server has measured real answers: a fixed start plus time per step (the answer repeats the flow). */
 const DEFAULT_ESTIMATE: AssistantEstimate = { baseMs: 4000, perStepMs: 500, measured: false };
 const LIMIT_REACHED = (limit: number) => `You have used today's ${limit} assistant messages. They come back at midnight (India time). You can still change the flow by hand.`;
 
-const seconds = (ms: number) => Math.max(1, Math.round(ms / 1000));
-
 /**
- * Shown while the assistant works: moving dots, a bar that fills towards the estimate, the seconds
- * passed and the usual time. The bar never reaches the end before the answer arrives.
+ * Shown while the assistant works: moving dots, what it is doing, and a bar that moves along (paced by
+ * the server's estimate, but no time is shown: owner 2026-12-26). The bar never reaches the end
+ * before the answer arrives.
  */
-function WorkingIndicator({ startedAt, estimateMs, measured }: { startedAt: number; estimateMs: number; measured: boolean }) {
+function WorkingIndicator({ startedAt, estimateMs }: { startedAt: number; estimateMs: number }) {
   // Counted from when the message was sent, so closing and reopening the panel keeps the right time.
   const [elapsed, setElapsed] = useState(() => Date.now() - startedAt);
   useEffect(() => {
@@ -38,15 +37,11 @@ function WorkingIndicator({ startedAt, estimateMs, measured }: { startedAt: numb
             ))}
           </span>
           <span className="font-semibold">Working on it</span>
-          <span className="sr-only">. Usually about {seconds(estimateMs)} seconds.</span>
         </div>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400" aria-hidden="true" data-testid="flow-assistant-stage">{stage}…</p>
         <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700" aria-hidden="true">
           <div className="h-full rounded-full bg-indigo-500 transition-[width] duration-300 ease-linear motion-safe:animate-pulse" style={{ width: `${width.toFixed(1)}%` }} data-testid="flow-assistant-progress" />
         </div>
-        <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400" aria-hidden="true" data-testid="flow-assistant-eta">
-          {seconds(elapsed)} s · usually about {seconds(estimateMs)} s{measured ? '' : ' (estimate)'}
-        </p>
         {slow && (
           <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300" data-testid="flow-assistant-slow">Taking longer than usual. Big flows take more time. You can keep editing; the answer will not overwrite your edits.</p>
         )}
@@ -115,7 +110,7 @@ export default function FlowAssistantPanel({ open, onClose, allowed, blockedReas
     setBusy(true);
     try {
       const r = await onAsk(message, history);
-      setEntries((list) => [...list, { role: 'assistant', text: r.reply, changes: r.changes, notes: r.notes, issues: r.followUps?.issues, tookMs: r.usage?.tookMs }]);
+      setEntries((list) => [...list, { role: 'assistant', text: r.reply, changes: r.changes, notes: r.notes, issues: r.followUps?.issues }]);
       if (r.usage) setUsage({ used: r.usage.used, limit: r.usage.limit });
       if (r.estimate) setEstimate(r.estimate);
     } catch (err: any) {
@@ -170,11 +165,10 @@ export default function FlowAssistantPanel({ open, onClose, allowed, blockedReas
                       {[...(e.notes || []), ...(e.issues || [])].map((n, k) => <li key={k} className="flex gap-1.5 text-xs text-amber-700 dark:text-amber-300"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" /><span className="min-w-0">{n}</span></li>)}
                     </ul>
                   )}
-                  {typeof e.tookMs === 'number' && <p className="mt-1.5 text-[11px] text-slate-400" data-testid="flow-assistant-took">Took {seconds(e.tookMs)} s</p>}
                 </div>
               </div>
             ))}
-            {busy && <WorkingIndicator startedAt={busySince} estimateMs={busyEstimateMs} measured={estimate.measured} />}
+            {busy && <WorkingIndicator startedAt={busySince} estimateMs={busyEstimateMs} />}
           </div>
           <form className="border-t border-slate-200 dark:border-slate-800 p-2.5 space-y-1.5" onSubmit={(ev) => { ev.preventDefault(); void send(text); }}>
             {sendBlocked && <p className="text-xs text-amber-700 dark:text-amber-300" data-testid="flow-assistant-blocked">{sendBlocked}</p>}

@@ -296,7 +296,7 @@ test('Enterprise: a step added by hand while the assistant is answering is kept;
 const QUESTION = { reply: 'Which step do you mean, the welcome or the goodbye?', changes: [], notes: [], callFlow: null, followUps: null };
 const delayed = (ms: number, body: Record<string, unknown>): StubHandler => (route) => new Promise<void>((done) => { setTimeout(() => { void ok(route, body).then(() => done()); }, ms); });
 
-test('Enterprise: while the assistant works it shows moving dots, a filling bar, the seconds passed and the usual time; then how long it took and the messages left', async ({ page }) => {
+test('Enterprise: while the assistant works it shows moving dots, what it is doing and a moving bar, with no time shown; then the messages left', async ({ page }) => {
   const answer = { ...QUESTION, usage: { used: 4, limit: 25, tookMs: 2400 }, estimate: { baseMs: 4000, perStepMs: 500, measured: true } };
   await openBuilder(page, { followUps: true, assistant: true }, {
     '/api/v2/workflows/assistant': delayed(2500, answer),
@@ -309,10 +309,9 @@ test('Enterprise: while the assistant works it shows moving dots, a filling bar,
   await expect(working).toBeVisible();
   await expect(working.getByRole('status')).toContainText('Working on it');
   await expect(working.locator('.motion-safe\\:animate-bounce')).toHaveCount(3);
-  // 2 steps on the canvas + 1 in the follow-ups: 4 s + 3 × 0.5 s = 5.5 s, shown as "about 6 s" (measured, so no "(estimate)").
-  await expect(page.getByTestId('flow-assistant-eta')).toContainText('usually about 6 s');
-  await expect(page.getByTestId('flow-assistant-eta')).not.toContainText('(estimate)');
   await expect(page.getByTestId('flow-assistant-stage')).toContainText('…');
+  // No time is shown (owner 2026-12-26): no seconds, no "usually about".
+  await expect(working).not.toContainText(/\d+\s*s\b|usually|estimate/i);
   const widthOf = () => page.getByTestId('flow-assistant-progress').evaluate((el) => parseFloat((el as HTMLElement).style.width));
   const first = await widthOf();
   await page.waitForTimeout(900);
@@ -322,7 +321,7 @@ test('Enterprise: while the assistant works it shows moving dots, a filling bar,
   await page.screenshot({ path: '../docs/proof/flow-assistant-working-1440.png' });
   await expect(page.getByTestId('flow-assistant-reply')).toContainText('Which step do you mean', { timeout: 10_000 });
   await expect(working).toHaveCount(0);
-  await expect(page.getByTestId('flow-assistant-took')).toHaveText('Took 2 s');
+  await expect(page.getByTestId('flow-assistant-reply')).not.toContainText(/took \d+/i);
   await expect(page.getByTestId('flow-assistant-left')).toHaveText('21 of 25 messages left today · each message counts');
 });
 
@@ -333,27 +332,25 @@ test('Enterprise: an answer taking much longer than usual says so and that hand 
   await page.getByTestId('flow-assistant-open').click();
   await page.getByTestId('flow-assistant-input').fill('Change the greeting');
   await page.getByTestId('flow-assistant-send').click();
-  await expect(page.getByTestId('flow-assistant-eta')).toContainText('(estimate)');
   await expect(page.getByTestId('flow-assistant-slow')).toContainText('Taking longer than usual');
   await expect(page.getByTestId('flow-assistant-reply')).toContainText('Which step do you mean', { timeout: 10_000 });
 });
 
-test('Enterprise: closing and reopening the assistant while it works keeps the time counting, and the estimate stays the one for the message sent', async ({ page }) => {
+test('Enterprise: closing and reopening the assistant while it works keeps the bar where it was, not back at the start', async ({ page }) => {
   await openBuilder(page, { followUps: true, assistant: true }, {
     '/api/v2/workflows/assistant': delayed(4000, QUESTION),
   }, { access: { assistantUsage: { used: 0, limit: 25 }, assistantEstimate: { baseMs: 4000, perStepMs: 500, measured: true } } });
   await page.getByTestId('flow-assistant-open').click();
   await page.getByTestId('flow-assistant-input').fill('Change the greeting');
   await page.getByTestId('flow-assistant-send').click();
-  await expect(page.getByTestId('flow-assistant-eta')).toContainText('usually about 6 s');
+  await expect(page.getByTestId('flow-assistant-thinking')).toBeVisible();
   await page.getByRole('button', { name: 'Close the assistant' }).click();
-  // A step added meanwhile does not change the estimate of the message already sent.
   await page.getByRole('button', { name: /^Ending/ }).first().click();
   await page.waitForTimeout(2200);
   await page.getByTestId('flow-assistant-open').click();
-  const eta = await page.getByTestId('flow-assistant-eta').innerText();
-  expect(Number(eta.match(/^(\d+) s/)?.[1])).toBeGreaterThanOrEqual(2);
-  expect(eta).toContain('usually about 6 s');
+  // Paced over about 5.5 s (3 steps when sent): after 2.2 s or more it is well past a third, not back at 0.
+  const width = await page.getByTestId('flow-assistant-progress').evaluate((el) => parseFloat((el as HTMLElement).style.width));
+  expect(width).toBeGreaterThanOrEqual(30);
   await expect(page.getByTestId('flow-assistant-reply')).toContainText('Which step do you mean', { timeout: 10_000 });
 });
 
@@ -418,7 +415,7 @@ test('390 px: the working indicator fits the phone screen', async ({ page }) => 
   await page.getByTestId('flow-assistant-send').click();
   const box = await page.getByTestId('flow-assistant-thinking').boundingBox();
   expect(box && box.x + box.width).toBeLessThanOrEqual(390);
-  await expect(page.getByTestId('flow-assistant-eta')).toBeVisible();
+  await expect(page.getByTestId('flow-assistant-progress')).toBeVisible();
   await page.screenshot({ path: '../docs/proof/flow-assistant-working-390.png' });
   await expect(page.getByTestId('flow-assistant-reply')).toContainText('Which step do you mean', { timeout: 10_000 });
 });

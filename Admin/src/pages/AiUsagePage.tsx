@@ -57,6 +57,7 @@ const SOURCE_LABELS: Record<string, string> = {
   kb_search: 'Knowledge base search',
   website_chat_text: 'Website chatbot (text)',
   website_chat_voice: 'Website chatbot (voice)',
+  flow_assistant: 'Flow builder AI assistant',
   other: 'Other',
 };
 const label = (s: string) => SOURCE_LABELS[s] || s;
