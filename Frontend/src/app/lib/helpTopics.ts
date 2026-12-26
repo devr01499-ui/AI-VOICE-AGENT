@@ -327,7 +327,7 @@ const FLOW_TOPICS = {
       'Steps marked "Soon" cannot be used on live calls yet.',
       'The canvas works best on a desktop screen.',
       '"After the call" (Growth plan and above) holds the follow-ups that run by themselves after every call of this agent: WhatsApp, email, payment links, Google Sheets, call backs and notes to your team. Up to 5 agents per account can have them switched on.',
-      'AI assistant (Enterprise plan): write what you want in plain words and it changes the call flow or the follow-ups, using this agent\'s knowledge base. Each change shows with a green outline and can be undone; nothing is saved until you press Save.',
+      'AI assistant (Enterprise plan): write what you want in plain words and it changes the call flow or the follow-ups, using this agent\'s knowledge base. Each change shows with a green outline and can be undone; nothing is saved until you press Save. Up to 25 messages a day; the panel shows how many are left.',
     ],
   },
   'flow.direction': PROMPT_TOPICS['prompt.direction'],

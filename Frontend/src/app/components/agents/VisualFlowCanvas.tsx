@@ -1032,6 +1032,9 @@ export default function VisualFlowCanvas({
           onAsk={askAssistant}
           undoCount={undoStack.length}
           onUndo={undoAssistant}
+          usage={access?.assistantUsage ?? null}
+          estimate={access?.assistantEstimate ?? null}
+          steps={nodes.length + (followUpsInPlay && followUps.status === 'ready' ? followUps.graph.nodes.length : 0)}
         />
         {builderView === 'after' ? (
           <div className="flex-1 overflow-y-auto bg-slate-50 dark:bg-slate-950" data-testid="flow-after-view">

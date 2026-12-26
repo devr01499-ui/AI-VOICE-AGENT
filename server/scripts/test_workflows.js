@@ -659,7 +659,7 @@ async function main() {
     const searches = [];
     const realSearch = HybridSearchService.search;
     HybridSearchService.search = async (opts) => { searches.push(opts); return { results: kb, queryRewritten: opts.query, latencyMs: 1, embeddingMs: 0, dbQueryMs: 0 }; };
-    setTextModelTransportForTests({ async generate(req) { calls.push(req); const a = answers.shift(); return typeof a === 'string' ? a : JSON.stringify(a); } });
+    setTextModelTransportForTests({ async generate(req) { calls.push(req); const a = answers.shift(); if (a instanceof Error) throw a; return typeof a === 'string' ? a : JSON.stringify(a); } });
     try { return await fn(calls, searches); } finally { setTextModelTransportForTests(null); HybridSearchService.search = realSearch; }
   }
   const fnode = (id, type, data, x, y) => ({ id, type, position: { x, y }, data: { label: id, ...data } });
@@ -844,6 +844,90 @@ async function main() {
     });
     assert.strictEqual(r2.followUps, null);
     assert.ok(r2.notes.some((x) => /Save the agent first/.test(x)));
+  });
+
+  await test('assistant daily limit: 25 a day, every message counts, the 26th is refused before the model; our failures are given back; simultaneous messages never pass it; admins unlimited', async () => {
+    const quota = require('../dist/workflows/assistantQuota');
+    const today = quota.istDay();
+    const setUsed = (userId, n) => prisma.flowAssistantDaily.upsert({ where: { userId_day: { userId, day: today } }, create: { userId, day: today, messages: n }, update: { messages: n } });
+    const usedOf = async (userId) => (await prisma.flowAssistantDaily.findUnique({ where: { userId_day: { userId, day: today } } }))?.messages ?? 0;
+    const question = { reply: 'Which step do you mean?', callFlow: null, followUps: null };
+    const u = await newUser();
+    assert.strictEqual(quota.ASSISTANT_DAILY_LIMIT, 25);
+    // A message answered with only a question still counts; the answer reports the count and the time.
+    const r1 = await withModel([question], () => fa.assistFlow(u, { message: 'change that one', callFlow: baseFlow() }));
+    assert.deepStrictEqual([r1.usage.used, r1.usage.limit], [1, 25]);
+    assert.ok(r1.usage.tookMs >= 0 && r1.estimate.baseMs > 0 && r1.estimate.perStepMs > 0);
+    assert.strictEqual(await usedOf(u), 1);
+    // Its tokens are recorded under the assistant's own name in the admin console's AI usage.
+    await require('../dist/services/usage/GeminiUsageMeter').GeminiUsageMeter.flush();
+    const usage = await prisma.geminiUsageEvent.findFirst({ where: { userId: u, source: 'flow_assistant' } });
+    assert.ok(usage, 'usage recorded as flow_assistant');
+    // The 25th is allowed; the 26th is refused and the model is never asked.
+    await setUsed(u, 24);
+    const r25 = await withModel([question], () => fa.assistFlow(u, { message: 'change that one', callFlow: baseFlow() }));
+    assert.strictEqual(r25.usage.used, 25);
+    await withModel([question], async (calls) => {
+      await assert.rejects(fa.assistFlow(u, { message: 'change that one', callFlow: baseFlow() }), (e) => e.code === 'ASSISTANT_DAILY_LIMIT' && e.statusCode === 429 && /midnight/.test(e.message));
+      assert.strictEqual(calls.length, 0, 'no AI tokens spent on a refused message');
+    });
+    assert.strictEqual(await usedOf(u), 25);
+    // A request refused before the model (empty message) is not counted.
+    const v = await newUser();
+    await assert.rejects(fa.assistFlow(v, { message: '  ', callFlow: baseFlow() }), (e) => e.code === 'MESSAGE_REQUIRED');
+    assert.strictEqual(await usedOf(v), 0);
+    // The AI service failing, or answering twice with something unusable, gives the message back.
+    await setUsed(v, 10);
+    const { TextModelError } = require('../dist/services/ai/textModel');
+    await withModel([new TextModelError('timeout', 'slow')], () => assert.rejects(fa.assistFlow(v, { message: 'add a note', callFlow: baseFlow() })));
+    assert.strictEqual(await usedOf(v), 10, 'timeout given back');
+    await withModel(['not json', 'still not json'], () => assert.rejects(fa.assistFlow(v, { message: 'add a note', callFlow: baseFlow() }), (e) => e.code === 'AI_BAD_OUTPUT'));
+    assert.strictEqual(await usedOf(v), 10, 'unusable answers given back');
+    // Five messages at the same moment with 2 left: exactly 2 go through.
+    const w = await newUser();
+    await setUsed(w, 23);
+    const settled = await withModel(Array.from({ length: 5 }, () => question), () => Promise.allSettled(Array.from({ length: 5 }, () => fa.assistFlow(w, { message: 'change that one', callFlow: baseFlow() }))));
+    assert.strictEqual(settled.filter((x) => x.status === 'fulfilled').length, 2);
+    assert.ok(settled.filter((x) => x.status === 'rejected').every((x) => x.reason.code === 'ASSISTANT_DAILY_LIMIT'));
+    assert.strictEqual(await usedOf(w), 25);
+    // A new day (India time) starts again.
+    const tomorrow = new Date(Date.now() + 86400_000);
+    assert.strictEqual((await quota.takeAssistantMessage(u, 25, tomorrow)).used, 1);
+    // Admin accounts are not limited.
+    const admin = await newUser('admin');
+    await setUsed(admin, 25);
+    const ra = await withModel([question], () => fa.assistFlow(admin, { message: 'change that one', callFlow: baseFlow() }));
+    assert.deepStrictEqual([ra.usage.used, ra.usage.limit], [26, null]);
+    // The builder learns the count when it opens.
+    const acc = await svc.builderAccess(u);
+    assert.deepStrictEqual(acc.assistantUsage, { used: 25, limit: 25 });
+    assert.ok(acc.assistantEstimate && acc.assistantEstimate.baseMs > 0);
+    assert.strictEqual((await svc.builderAccess(await newUser('professional'))).assistantUsage, null, 'no assistant, no count');
+  });
+
+  await test('assistant time estimate: a default until 5 answers exist, then scaled by how fast the last 7 days really were', async () => {
+    const quota = require('../dist/workflows/assistantQuota');
+    // A day far ahead, so other tests' answers are not in the window.
+    const now = new Date('2031-03-10T06:30:00.000Z');
+    const day = quota.istDay(now);
+    // Rows of an earlier run on a reused test database (test database only, days years ahead).
+    await prisma.flowAssistantDaily.deleteMany({ where: { day: { gte: '2031-03-01', lte: '2031-03-31' } } });
+    assert.strictEqual(quota.defaultEstimateMs(0), 4000);
+    assert.strictEqual(quota.defaultEstimateMs(12), 10000);
+    assert.strictEqual(quota.defaultEstimateMs(10_000), quota.defaultEstimateMs(120), 'capped');
+    const u = await newUser();
+    await prisma.flowAssistantDaily.create({ data: { userId: u, day, messages: 4, answered: 4, answerMs: 4 * 20000, modelMs: 4 * 10000 } });
+    assert.deepStrictEqual(await quota.assistantEstimate(now), { baseMs: 4000, perStepMs: 500, measured: false }, 'not enough answers yet');
+    const v = await newUser();
+    await prisma.flowAssistantDaily.create({ data: { userId: v, day, messages: 6, answered: 6, answerMs: 6 * 20000, modelMs: 6 * 10000 } });
+    assert.deepStrictEqual(await quota.assistantEstimate(now), { baseMs: 8000, perStepMs: 1000, measured: true }, 'answers took twice the default');
+    assert.deepStrictEqual(await quota.assistantEstimate(new Date('2031-03-25T06:30:00.000Z')), { baseMs: 4000, perStepMs: 500, measured: false }, 'older than 7 days is not used');
+    // One stuck answer is capped, so it cannot blow up the estimate.
+    await quota.takeAssistantMessage(v, 25, now);
+    await quota.recordAssistantAnswer(v, day, 10 * 60_000, 12);
+    const row = await prisma.flowAssistantDaily.findUnique({ where: { userId_day: { userId: v, day } } });
+    assert.strictEqual(row.answerMs, 6 * 20000 + 120000);
+    assert.strictEqual(row.modelMs, 6 * 10000 + 10000);
   });
 
   await test('data retention removes finished runs and old log entries, keeps runs in progress', async () => {

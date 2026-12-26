@@ -2,7 +2,10 @@ import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { AppError } from '../types/errors';
 import { generateText } from '../services/ai/textModel';
-import { assistantPlanAllowed, ASSISTANT_PLAN_MESSAGE, followUpsPlanAllowed } from './access';
+import { assistantPlanAllowed, ASSISTANT_PLAN_MESSAGE, followUpsPlanAllowed, isAdminAccount } from './access';
+import {
+  ASSISTANT_DAILY_LIMIT, AssistantEstimate, AssistantUsage, assistantEstimate, giveBackAssistantMessage, recordAssistantAnswer, takeAssistantMessage,
+} from './assistantQuota';
 import { Draft, toDraft } from './generator';
 import { NodeType } from './types';
 
@@ -67,7 +70,12 @@ export type AssistantResult = {
   notes: string[];
   callFlow: CallFlow | null;
   followUps: (Pick<Draft, 'graph' | 'rules' | 'issues'>) | null;
+  /** Today's messages after this one, how long this one took, and the estimate for the next one. */
+  usage: AssistantUsage & { tookMs: number };
+  estimate: AssistantEstimate;
 };
+
+type TurnResult = Omit<AssistantResult, 'usage' | 'estimate'>;
 
 const clean = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').slice(0, max);
 const idOk = (v: unknown) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(v);
@@ -316,6 +324,36 @@ export async function assistFlow(userId: string, input: AssistantInput): Promise
   const current = readCallFlow(input.callFlow);
   const fuIn: any = input.followUps && typeof input.followUps === 'object' ? input.followUps : null;
   const currentFollowUps = followUpsAvailable && fuIn?.graph ? toDraft(fuIn.graph, { rules: fuIn.rules }) : null;
+
+  // Daily limit (owner 2026-12-26): counted only once the request is valid; given back when the
+  // platform's side fails, so the business never loses a message to our error.
+  const limit = isAdminAccount(owner) ? null : ASSISTANT_DAILY_LIMIT;
+  const slot = await takeAssistantMessage(userId, limit);
+  if (!slot) {
+    throw new AppError(429, 'ASSISTANT_DAILY_LIMIT', `You have used today's ${ASSISTANT_DAILY_LIMIT} assistant messages. They come back at midnight (India time). You can still change the flow by hand.`);
+  }
+  const steps = current.nodes.length + (currentFollowUps?.graph.nodes.length ?? 0);
+  const started = Date.now();
+  let turn: TurnResult;
+  try {
+    turn = await assistantTurn({ userId, input, message, owner, agent, followUpsAvailable, current, fuIn, currentFollowUps });
+  } catch (err) {
+    await giveBackAssistantMessage(userId, slot.day).catch((e) => logger.warn('Flow assistant: message not given back', { error: String(e).slice(0, 120) }));
+    throw err;
+  }
+  const tookMs = Date.now() - started;
+  await recordAssistantAnswer(userId, slot.day, tookMs, steps).catch(() => {});
+  const estimate = await assistantEstimate().catch(() => ({ baseMs: 4000, perStepMs: 500, measured: false }));
+  return { ...turn, usage: { used: slot.used, limit, tookMs }, estimate };
+}
+
+/** One call of the model (with one retry), checked; nothing saved. */
+async function assistantTurn(ctx: {
+  userId: string; input: AssistantInput; message: string; owner: { accountType: string | null } | null;
+  agent: { id: string; name: string } | null; followUpsAvailable: boolean; current: CallFlow; fuIn: any;
+  currentFollowUps: ReturnType<typeof toDraft> | null;
+}): Promise<TurnResult> {
+  const { userId, input, message, agent, followUpsAvailable, current, fuIn, currentFollowUps } = ctx;
 
   const [agents, accountAgentIds, connections, knowledge] = await Promise.all([
     prisma.agent.findMany({ where: { userId, status: { not: 'archived' } }, select: { id: true, name: true }, orderBy: { createdAt: 'desc' }, take: 30 }),
